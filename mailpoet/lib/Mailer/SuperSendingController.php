@@ -2,6 +2,7 @@
 
 namespace MailPoet\Mailer;
 
+use MailPoet\Analytics\TracksEventSender;
 use MailPoet\Settings\SettingsController;
 
 /**
@@ -13,13 +14,18 @@ class SuperSendingController {
   public const SETTING_NAME = 'mss_super_sending';
   public const SOURCE_DEFAULT = 'default';
   public const SOURCE_MANUAL = 'manual';
+  public const TOGGLED_EVENT = 'mailpoet_super_sending_toggled';
 
   private SettingsController $settings;
 
+  private TracksEventSender $tracksEventSender;
+
   public function __construct(
-    SettingsController $settings
+    SettingsController $settings,
+    TracksEventSender $tracksEventSender
   ) {
     $this->settings = $settings;
+    $this->tracksEventSender = $tracksEventSender;
   }
 
   public function isEnabled(): bool {
@@ -40,6 +46,10 @@ class SuperSendingController {
     $this->settings->set(self::SETTING_NAME, [
       'enabled' => $isEnabled ? '1' : '',
       'source' => self::SOURCE_MANUAL,
+    ]);
+    $this->tracksEventSender->send(self::TOGGLED_EVENT, [
+      'enabled' => $isEnabled,
+      'from_source' => $previousValue['source'] ?? self::SOURCE_DEFAULT,
     ]);
   }
 }
