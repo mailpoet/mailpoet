@@ -5,6 +5,7 @@ namespace MailPoet\Services\Bridge;
 use MailPoet\Entities\LogEntity;
 use MailPoet\Logging\LoggerFactory;
 use MailPoet\Logging\LogRepository;
+use MailPoet\Mailer\MailerError;
 use MailPoet\Settings\SettingsController;
 use MailPoet\WP\Functions as WPFunctions;
 use MailPoetVendor\Monolog\Logger;
@@ -418,6 +419,39 @@ class BridgeApiTest extends \MailPoetTest {
       ],
     ]);
     verify($result['status'])->equals(API::RESPONSE_STATUS_OK);
+  }
+
+  public function testItReportsATimeoutAsTheErrorType() {
+    $this->wpMock->method('wpRemotePost')->willReturn(new \WP_Error('http_request_failed', 'cURL error 28: Operation timed out after 20001 milliseconds with 0 bytes received'));
+    $this->wpMock->method('isWpError')->willReturn(true);
+
+    $result = $this->api->sendTemplateMessages(['format' => API::SENDING_FORMAT_TEMPLATE_BATCH, 'messages' => []]);
+
+    verify($result['status'])->equals(API::SENDING_STATUS_CONNECTION_ERROR);
+    verify($result['error_type'] ?? null)->equals(MailerError::ERROR_TYPE_TIMEOUT);
+  }
+
+  public function testItReportsOtherFailedRequestsAsConnectionErrors() {
+    $this->wpMock->method('wpRemotePost')->willReturn(new \WP_Error('http_request_failed', 'cURL error 6: Could not resolve host: public-api.wordpress.com'));
+    $this->wpMock->method('isWpError')->willReturn(true);
+
+    $result = $this->api->sendMessages([['to' => ['address' => 'test@example.com']]]);
+
+    verify($result['status'])->equals(API::SENDING_STATUS_CONNECTION_ERROR);
+    verify($result['error_type'] ?? null)->equals(MailerError::ERROR_TYPE_CONNECTION);
+  }
+
+  public function testItReportsTheHttpStatusClassAsTheErrorType() {
+    $this->wpMock->method('wpRemoteRetrieveResponseCode')->willReturnOnConsecutiveCalls(413, 503);
+    $this->wpMock->method('wpRemoteRetrieveBody')->willReturn('error');
+
+    $result = $this->api->sendTemplateMessages(['format' => API::SENDING_FORMAT_TEMPLATE_BATCH, 'messages' => []]);
+    verify($result['status'])->equals(API::SENDING_STATUS_SEND_ERROR);
+    verify($result['error_type'] ?? null)->equals(MailerError::ERROR_TYPE_HTTP_4XX);
+
+    $result = $this->api->sendTemplateMessages(['format' => API::SENDING_FORMAT_TEMPLATE_BATCH, 'messages' => []]);
+    verify($result['status'])->equals(API::SENDING_STATUS_SEND_ERROR);
+    verify($result['error_type'] ?? null)->equals(MailerError::ERROR_TYPE_HTTP_5XX);
   }
 
   public function testItStoresMaxMessagesPerRequestFromSuccessResponse() {

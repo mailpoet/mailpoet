@@ -80,7 +80,7 @@ class MailPoet implements MailerMethod {
 
     switch ($result['status']) {
       case API::SENDING_STATUS_CONNECTION_ERROR:
-        $error = $this->errorMapper->getConnectionError($result['message']);
+        $error = $this->errorMapper->getConnectionError($result['message'], $result['error_type'] ?? null);
         return Mailer::formatMailerErrorResult($error);
       case API::SENDING_STATUS_SEND_ERROR:
         $error = $this->processSendError($result, $subscriber, $newsletter);
