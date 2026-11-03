@@ -5,14 +5,19 @@ namespace MailPoet\Test\Cron\Workers;
 use Codeception\Stub;
 use Codeception\Stub\Expected;
 use MailPoet\Cron\Workers\SendingQueue\SendingErrorHandler;
+use MailPoet\Cron\Workers\SendingQueue\SendingThrottlingHandler;
 use MailPoet\Entities\ScheduledTaskEntity;
 use MailPoet\Entities\SendingQueueEntity;
 use MailPoet\Logging\LoggerFactory;
+use MailPoet\Mailer\Mailer;
 use MailPoet\Mailer\MailerError;
+use MailPoet\Mailer\MailerLog;
+use MailPoet\Mailer\MssSendingIssueTracker;
 use MailPoet\Mailer\SubscriberError;
 use MailPoet\Newsletter\Sending\ScheduledTaskSubscribersRepository;
 use MailPoet\Newsletter\Sending\SendingQueuesRepository;
 use MailPoet\Services\AuthorizedSenderDomainController;
+use MailPoet\Settings\SettingsController;
 use MailPoet\Test\DataFactories\Newsletter as NewsletterFactory;
 use MailPoetVendor\Monolog\Logger;
 
@@ -133,6 +138,60 @@ class SendingErrorHandlerTest extends \MailPoetTest {
     $this->entityManager->refresh($task);
     verify($task->getStatus())->notEquals(ScheduledTaskEntity::STATUS_PAUSED);
     verify($task->getPauseReason())->null();
+  }
+
+  public function testItTracksWhenAnMssErrorPausesSending() {
+    SettingsController::getInstance()->set('mta.method', Mailer::METHOD_MAILPOET);
+    $this->setRetryAttempt(MailerLog::RETRY_ATTEMPTS_LIMIT - 1);
+    $tracker = $this->createMock(MssSendingIssueTracker::class);
+    $tracker->expects($this->once())->method('trackPause')->with(MailerError::ERROR_TYPE_HTTP_4XX, true, 2);
+    $errorHandler = $this->getErrorHandlerWithTracker($tracker, true);
+
+    $this->expectExceptionMessage('Sending has been paused.');
+    $this->processHardError($errorHandler);
+  }
+
+  public function testItDoesNotTrackRetriesBeforeSendingPauses() {
+    SettingsController::getInstance()->set('mta.method', Mailer::METHOD_MAILPOET);
+    $this->setRetryAttempt(MailerLog::RETRY_ATTEMPTS_LIMIT - 2);
+    $tracker = $this->createMock(MssSendingIssueTracker::class);
+    $tracker->expects($this->never())->method('trackPause');
+    $errorHandler = $this->getErrorHandlerWithTracker($tracker, true);
+
+    $this->expectExceptionMessage('Sending is waiting to be retried.');
+    $this->processHardError($errorHandler);
+  }
+
+  public function testItDoesNotTrackPausesOfOtherSendingMethods() {
+    SettingsController::getInstance()->set('mta.method', Mailer::METHOD_SMTP);
+    $this->setRetryAttempt(MailerLog::RETRY_ATTEMPTS_LIMIT - 1);
+    $tracker = $this->createMock(MssSendingIssueTracker::class);
+    $tracker->expects($this->never())->method('trackPause');
+    $errorHandler = $this->getErrorHandlerWithTracker($tracker, false);
+
+    $this->expectExceptionMessage('Sending has been paused.');
+    $this->processHardError($errorHandler);
+  }
+
+  private function getErrorHandlerWithTracker(MssSendingIssueTracker $tracker, bool $isUsingTemplatedSending): SendingErrorHandler {
+    return $this->getServiceWithOverrides(
+      SendingErrorHandler::class,
+      [
+        'sendingIssueTracker' => $tracker,
+        'throttlingHandler' => Stub::makeEmpty(SendingThrottlingHandler::class, ['isUsingTemplatedSending' => $isUsingTemplatedSending]),
+      ]
+    );
+  }
+
+  private function setRetryAttempt(int $retryAttempt): void {
+    $mailerLog = MailerLog::getMailerLog();
+    $mailerLog['retry_attempt'] = $retryAttempt;
+    MailerLog::updateMailerLog($mailerLog);
+  }
+
+  private function processHardError(SendingErrorHandler $errorHandler): void {
+    $error = new MailerError(MailerError::OPERATION_SEND, MailerError::LEVEL_HARD, 'Bad request', null, [], MailerError::ERROR_TYPE_HTTP_4XX);
+    $errorHandler->processError($error, new ScheduledTaskEntity(), [1, 2], ['a@example.com', 'b@example.com']);
   }
 
   private function createTaskWithQueue(): ScheduledTaskEntity {
