@@ -12,6 +12,8 @@ use MailPoet\Entities\DynamicSegmentFilterData;
 use MailPoet\Entities\FormEntity;
 use MailPoet\Form\FormsRepository;
 use MailPoet\Listing\ListingDefinition;
+use MailPoet\Mailer\Mailer;
+use MailPoet\Mailer\SuperSendingController;
 use MailPoet\Newsletter\NewslettersRepository;
 use MailPoet\Segments\DynamicSegments\DynamicSegmentFilterRepository;
 use MailPoet\Segments\DynamicSegments\Filters\AutomationsEvents;
@@ -158,6 +160,8 @@ class Reporter {
     $inactiveSubscribersMonths = (int)round((int)$this->settings->get('deactivate_subscriber_after_inactive_days') / 30);
     $inactiveSubscribersStatus = $inactiveSubscribersMonths === 0 ? 'never' : "$inactiveSubscribersMonths months";
     $activeFormCounts = $this->formsRepository->getActiveFormsCountByType();
+    $superSending = $this->settings->get(SuperSendingController::SETTING_NAME, []);
+    $isSuperSendingEnabled = !empty($superSending['enabled']);
 
     $result = [
       'PHP version' => PHP_VERSION,
@@ -174,6 +178,10 @@ class Reporter {
       'Total number of subscribers' => $this->subscribersFeature->getSubscribersCount(),
       'Sending Method' => $mta['method'] ?? null,
       "Send all site's emails with" => $this->settings->get('send_transactional_emails') ? 'current sending method' : 'default WordPress sending method',
+      'Super Sending enabled' => $isSuperSendingEnabled,
+      'Super Sending source' => $superSending['source'] ?? SuperSendingController::SOURCE_DEFAULT,
+      // The setting stays on after switching away from MSS, where it has no effect.
+      'Super Sending active' => $isSuperSendingEnabled && ($mta['method'] ?? null) === Mailer::METHOD_MAILPOET,
       'Date of plugin installation' => $this->settings->get('installed_at'),
       'Subscribe in comments' => (bool)$this->settings->get('subscribe.on_comment.enabled', false),
       'Subscribe in registration form' => (bool)$this->settings->get('subscribe.on_register.enabled', false),
