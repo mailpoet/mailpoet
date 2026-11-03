@@ -4,6 +4,7 @@ namespace MailPoet\Services\Bridge;
 
 use MailPoet\Config\Env;
 use MailPoet\Logging\LoggerFactory;
+use MailPoet\Mailer\MailerError;
 use MailPoet\Settings\SettingsController;
 use MailPoet\WP\Functions as WPFunctions;
 use WP_Error;
@@ -184,7 +185,7 @@ class API {
 
   /**
    * @param mixed $messageBody
-   * @return array{status: string, message?: string, code?: int, error?: mixed}
+   * @return array{status: string, message?: string, code?: int, error?: mixed, error_type?: string}
    */
   private function postMessages(string $url, $messageBody, int $timeout, bool $advertisesMaxMessagesPerRequest = false): array {
     $this->curlHandle = null;
@@ -198,6 +199,7 @@ class API {
       return [
         'status' => self::SENDING_STATUS_CONNECTION_ERROR,
         'message' => $result->get_error_message(),
+        'error_type' => $this->isTimeout($result) ? MailerError::ERROR_TYPE_TIMEOUT : MailerError::ERROR_TYPE_CONNECTION,
       ];
     }
 
@@ -208,9 +210,21 @@ class API {
     }
     if ($responseCode !== 201) {
       $response = $responseBody ?: $this->wp->wpRemoteRetrieveResponseMessage($result);
-      return $this->createErrorResponse((int)$responseCode, $response, self::SENDING_STATUS_SEND_ERROR);
+      $statusCode = (int)$responseCode;
+      $errorResponse = $this->createErrorResponse($statusCode, $response, self::SENDING_STATUS_SEND_ERROR);
+      if ($statusCode >= 500) {
+        $errorResponse['error_type'] = MailerError::ERROR_TYPE_HTTP_5XX;
+      } elseif ($statusCode >= 400) {
+        $errorResponse['error_type'] = MailerError::ERROR_TYPE_HTTP_4XX;
+      }
+      return $errorResponse;
     }
     return ['status' => self::RESPONSE_STATUS_OK];
+  }
+
+  private function isTimeout(WP_Error $error): bool {
+    // WordPress reports cURL failures as "cURL error <number>: <description>"; 28 is CURLE_OPERATION_TIMEDOUT.
+    return strpos($error->get_error_message(), 'cURL error 28:') === 0;
   }
 
   /**
