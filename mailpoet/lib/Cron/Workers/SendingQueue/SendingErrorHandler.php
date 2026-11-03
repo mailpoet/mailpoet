@@ -5,11 +5,14 @@ namespace MailPoet\Cron\Workers\SendingQueue;
 use MailPoet\Entities\ScheduledTaskEntity;
 use MailPoet\Entities\SendingQueueEntity;
 use MailPoet\Logging\LoggerFactory;
+use MailPoet\Mailer\Mailer;
 use MailPoet\Mailer\MailerError;
 use MailPoet\Mailer\MailerLog;
+use MailPoet\Mailer\MssSendingIssueTracker;
 use MailPoet\Newsletter\Sending\ScheduledTaskSubscribersRepository;
 use MailPoet\Newsletter\Sending\SendingQueuesRepository;
 use MailPoet\Services\AuthorizedSenderDomainController;
+use MailPoet\Settings\SettingsController;
 
 class SendingErrorHandler {
   /** @var ScheduledTaskSubscribersRepository */
@@ -27,18 +30,28 @@ class SendingErrorHandler {
   /** @var AuthorizedSenderDomainController */
   private $senderDomainController;
 
+  /** @var MssSendingIssueTracker */
+  private $sendingIssueTracker;
+
+  /** @var SettingsController */
+  private $settings;
+
   public function __construct(
     ScheduledTaskSubscribersRepository $scheduledTaskSubscribersRepository,
     SendingThrottlingHandler $throttlingHandler,
     SendingQueuesRepository $sendingQueuesRepository,
     LoggerFactory $loggerFactory,
-    AuthorizedSenderDomainController $senderDomainController
+    AuthorizedSenderDomainController $senderDomainController,
+    MssSendingIssueTracker $sendingIssueTracker,
+    SettingsController $settings
   ) {
     $this->scheduledTaskSubscribersRepository = $scheduledTaskSubscribersRepository;
     $this->throttlingHandler = $throttlingHandler;
     $this->sendingQueuesRepository = $sendingQueuesRepository;
     $this->loggerFactory = $loggerFactory;
     $this->senderDomainController = $senderDomainController;
+    $this->sendingIssueTracker = $sendingIssueTracker;
+    $this->settings = $settings;
   }
 
   public function processError(
@@ -48,12 +61,12 @@ class SendingErrorHandler {
     array $preparedSubscribers
   ) {
     if ($error->getLevel() === MailerError::LEVEL_HARD) {
-      return $this->processHardError($error);
+      return $this->processHardError($error, count($preparedSubscribers));
     }
     $this->processSoftError($error, $task, $preparedSubscribersIds, $preparedSubscribers);
   }
 
-  private function processHardError(MailerError $error) {
+  private function processHardError(MailerError $error, int $batchSize) {
     if ($error->getRetryInterval() !== null) {
       MailerLog::processNonBlockingError($error->getOperation(), $error->getMessageWithFailedSubscribers(), $error->getRetryInterval());
     } else {
@@ -61,8 +74,22 @@ class SendingErrorHandler {
       if ($error->getOperation() === MailerError::OPERATION_CONNECT) {
         $throttledBatchSize = $this->throttlingHandler->throttleBatchSize();
       }
-      MailerLog::processError($error->getOperation(), $error->getMessageWithFailedSubscribers(), null, false, $throttledBatchSize);
+      try {
+        MailerLog::processError($error->getOperation(), $error->getMessageWithFailedSubscribers(), null, false, $throttledBatchSize);
+      } finally {
+        // processError() always throws: sending either paused now or waits for a retry.
+        if (MailerLog::isSendingPaused()) {
+          $this->trackPause($error, $batchSize);
+        }
+      }
     }
+  }
+
+  private function trackPause(MailerError $error, int $batchSize): void {
+    if ($this->settings->get('mta.method') !== Mailer::METHOD_MAILPOET) {
+      return;
+    }
+    $this->sendingIssueTracker->trackPause($error->getErrorType(), $this->throttlingHandler->isUsingTemplatedSending(), $batchSize);
   }
 
   private function processSoftError(MailerError $error, ScheduledTaskEntity $task, $preparedSubscribersIds, $preparedSubscribers) {

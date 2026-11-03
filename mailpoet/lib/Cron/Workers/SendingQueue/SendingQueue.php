@@ -17,6 +17,7 @@ use MailPoet\InvalidStateException;
 use MailPoet\Logging\LoggerFactory;
 use MailPoet\Mailer\MailerLog;
 use MailPoet\Mailer\MetaInfo;
+use MailPoet\Mailer\MssSendingIssueTracker;
 use MailPoet\Mailer\SuperSendingController;
 use MailPoet\Newsletter\Sending\NewsletterReplayMetadata;
 use MailPoet\Newsletter\Sending\OverdueCampaignHold;
@@ -106,6 +107,9 @@ class SendingQueue {
   /** @var SuperSendingController */
   private $superSendingController;
 
+  /** @var MssSendingIssueTracker */
+  private $sendingIssueTracker;
+
   /** @var TimeZoneCampaignScheduler|null */
   private $timeZoneCampaignScheduler;
 
@@ -134,6 +138,7 @@ class SendingQueue {
     StatisticsNewslettersRepository $statisticsNewslettersRepository,
     AuthorizedEmailsController $authorizedEmailsController,
     SuperSendingController $superSendingController,
+    MssSendingIssueTracker $sendingIssueTracker,
     ?TimeZoneCampaignScheduler $timeZoneCampaignScheduler = null,
     $newsletterTask = false,
     ?NewsletterUrl $newsletterUrl = null,
@@ -159,6 +164,7 @@ class SendingQueue {
     $this->statisticsNewslettersRepository = $statisticsNewslettersRepository;
     $this->authorizedEmailsController = $authorizedEmailsController;
     $this->superSendingController = $superSendingController;
+    $this->sendingIssueTracker = $sendingIssueTracker;
     $this->timeZoneCampaignScheduler = $timeZoneCampaignScheduler;
     $this->newsletterUrl = $newsletterUrl ?? ContainerWrapper::getInstance()->get(NewsletterUrl::class);
     $this->overdueCampaignHold = $overdueCampaignHold ?? ContainerWrapper::getInstance()->get(OverdueCampaignHold::class);
@@ -512,6 +518,7 @@ class SendingQueue {
           $differingParts = $this->getDifferingTemplateParts($templateBatch->getTemplate(), $templatedNewsletter['newsletter']);
           $this->sendingQueuesRepository->disableTemplatedSending($sendingQueueEntity);
           $this->throttlingHandler->setUseTemplatedSending(false);
+          $this->sendingIssueTracker->trackFallback(MssSendingIssueTracker::ERROR_TYPE_TEMPLATE_MISMATCH, count($subscribers));
           $this->loggerFactory->getLogger(LoggerFactory::TOPIC_SENDING)->warning('Templated sending disabled for this email: a subscriber produced a different email template than the first subscriber of the batch; the email continues in the standard way on the next run', [
             'task_id' => $task->getId(),
             'newsletter_id' => $newsletter->getId(),
