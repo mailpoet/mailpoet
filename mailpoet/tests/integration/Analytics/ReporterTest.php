@@ -6,6 +6,9 @@ use MailPoet\Entities\CustomFieldEntity;
 use MailPoet\Entities\FormEntity;
 use MailPoet\Entities\NewsletterEntity;
 use MailPoet\Entities\SegmentEntity;
+use MailPoet\Mailer\Mailer;
+use MailPoet\Mailer\SuperSendingController;
+use MailPoet\Settings\SettingsController;
 use MailPoet\Test\DataFactories\CustomField;
 use MailPoet\Test\DataFactories\Form;
 use MailPoet\Test\DataFactories\Newsletter as NewsletterFactory;
@@ -215,6 +218,30 @@ class ReporterTest extends \MailPoetTest {
     $this->assertSame(1, $processed['Number of automations campaigns sent in the last 7 days']);
     $this->assertSame(2, $processed['Number of automations campaigns sent in the last 30 days']);
     $this->assertSame(3, $processed['Number of automations campaigns sent in the last 3 months']);
+  }
+
+  public function testItReportsSuperSendingThatWasNeverChanged(): void {
+    $processed = $this->reporter->getData();
+
+    $this->assertFalse($processed['Super Sending enabled']);
+    $this->assertSame(SuperSendingController::SOURCE_DEFAULT, $processed['Super Sending source']);
+    $this->assertFalse($processed['Super Sending active']);
+  }
+
+  public function testItReportsSuperSendingAsActiveOnlyWithTheSendingService(): void {
+    $settings = $this->diContainer->get(SettingsController::class);
+    $settings->set(SuperSendingController::SETTING_NAME, ['enabled' => '1', 'source' => SuperSendingController::SOURCE_MANUAL]);
+    $settings->set('mta.method', Mailer::METHOD_MAILPOET);
+
+    $processed = $this->reporter->getData();
+    $this->assertTrue($processed['Super Sending enabled']);
+    $this->assertSame(SuperSendingController::SOURCE_MANUAL, $processed['Super Sending source']);
+    $this->assertTrue($processed['Super Sending active']);
+
+    $settings->set('mta.method', Mailer::METHOD_SMTP);
+    $processed = $this->reporter->getData();
+    $this->assertTrue($processed['Super Sending enabled']);
+    $this->assertFalse($processed['Super Sending active']);
   }
 
   public function testItReportsSentCampaignTotals(): void {
