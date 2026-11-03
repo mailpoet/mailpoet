@@ -15,6 +15,13 @@ class MailerError {
   const LEVEL_HARD = 'hard';
   const LEVEL_SOFT = 'soft';
 
+  // Why sending through the MailPoet Sending Service failed. Set only by that sending method.
+  const ERROR_TYPE_TIMEOUT = 'timeout';
+  const ERROR_TYPE_CONNECTION = 'connection';
+  const ERROR_TYPE_HTTP_4XX = 'http_4xx';
+  const ERROR_TYPE_HTTP_5XX = 'http_5xx';
+  const ERROR_TYPE_INVALID_KEY = 'invalid_key';
+
   /** @var string */
   private $operation;
 
@@ -30,25 +37,31 @@ class MailerError {
   /** @var array */
   private $subscribersErrors = [];
 
+  /** @var string|null */
+  private $errorType;
+
   /**
    * @param string $operation
    * @param string $level
    * @param null|string $message
    * @param int|null $retryInterval
    * @param array $subscribersErrors
+   * @param string|null $errorType One of the ERROR_TYPE_* constants
    */
   public function __construct(
     $operation,
     $level,
     $message = null,
     $retryInterval = null,
-    array $subscribersErrors = []
+    array $subscribersErrors = [],
+    ?string $errorType = null
   ) {
     $this->operation = $operation;
     $this->level = $level;
     $this->message = $message;
     $this->retryInterval = $retryInterval;
     $this->subscribersErrors = $subscribersErrors;
+    $this->errorType = $errorType;
   }
 
   /**
@@ -84,6 +97,10 @@ class MailerError {
    */
   public function getSubscriberErrors() {
     return $this->subscribersErrors;
+  }
+
+  public function getErrorType(): ?string {
+    return $this->errorType;
   }
 
   public function getMessageWithFailedSubscribers() {

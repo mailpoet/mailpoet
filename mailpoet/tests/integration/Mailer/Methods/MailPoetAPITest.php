@@ -255,6 +255,21 @@ class MailPoetAPITest extends \MailPoetTest {
     verify($result['error']->getOperation())->equals(MailerError::OPERATION_CONNECT);
   }
 
+  public function testItKeepsTheConnectionErrorType() {
+    $this->mailer->api = Stub::makeEmpty(
+      'MailPoet\Services\Bridge\API',
+      ['sendMessages' => [
+        'status' => API::SENDING_STATUS_CONNECTION_ERROR,
+        'message' => 'cURL error 28: Operation timed out',
+        'error_type' => MailerError::ERROR_TYPE_TIMEOUT,
+      ]],
+      $this
+    );
+    $result = $this->mailer->send($this->newsletter, $this->subscriber);
+    verify($result['error'])->instanceOf(MailerError::class);
+    verify($result['error']->getErrorType())->equals(MailerError::ERROR_TYPE_TIMEOUT);
+  }
+
   public function testFormatErrorNotArray() {
     $this->mailer->api = Stub::makeEmpty(
       'MailPoet\Services\Bridge\API',
