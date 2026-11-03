@@ -3,6 +3,7 @@
 namespace MailPoet\Cron\Workers;
 
 use MailPoet\Analytics\Analytics;
+use MailPoet\Analytics\TracksEventSender;
 use MailPoet\Entities\ScheduledTaskEntity;
 
 class Tracks extends SimpleWorker {
@@ -10,13 +11,18 @@ class Tracks extends SimpleWorker {
   /** @var Analytics */
   private $analytics;
 
+  /** @var TracksEventSender */
+  private $tracksEventSender;
+
   const TASK_TYPE = 'tracks';
 
   public function __construct(
-    Analytics $analytics
+    Analytics $analytics,
+    TracksEventSender $tracksEventSender
   ) {
     parent::__construct();
     $this->analytics = $analytics;
+    $this->tracksEventSender = $tracksEventSender;
   }
 
   public function checkProcessingRequirements() {
@@ -43,7 +49,8 @@ class Tracks extends SimpleWorker {
 
     $data = $this->analytics->getAnalyticsData();
 
-    $success = $this->sendToTracksAPI($publicId, $data);
+    // Analytics data keys are readable labels; Tracks property names must be snake_case.
+    $success = $this->tracksEventSender->sendAndWait('mailpoet_user_profile', $this->convertKeysToSnakeCase($data));
 
     if ($success) {
       $this->analytics->recordTracksDataSent();
@@ -83,49 +90,6 @@ class Tracks extends SimpleWorker {
     $key = str_replace(' ', '_', (string)$key);
 
     return $key;
-  }
-
-  private function sendToTracksAPI(string $publicId, array $data): bool {
-    $url = 'https://public-api.wordpress.com/rest/v1.1/tracks/record';
-
-    // Convert Analytics data keys to snake_case for consistency
-    $convertedData = $this->convertKeysToSnakeCase($data);
-
-    $payload = [
-      'commonProps' => array_merge([
-        'public_id' => $publicId,
-      ], $convertedData),
-      'events' => [[
-        '_ut' => 'anon',
-        '_ui' => $publicId,
-        '_en' => 'mailpoet_user_profile',
-      ]],
-    ];
-
-    $jsonPayload = json_encode($payload);
-    if ($jsonPayload === false) {
-      return false;
-    }
-
-    $args = [
-      'method' => 'POST',
-      'headers' => [
-        'Content-Type' => 'application/json',
-        'Accept' => 'application/json',
-        'User-Agent' => 'MailPoet Plugin',
-      ],
-      'body' => $jsonPayload,
-      'timeout' => 30,
-    ];
-
-    $response = wp_remote_request($url, $args);
-
-    if (is_wp_error($response)) {
-      return false;
-    }
-
-    $statusCode = wp_remote_retrieve_response_code($response);
-    return $statusCode >= 200 && $statusCode < 300;
   }
 
   public function getNextRunDate() {
