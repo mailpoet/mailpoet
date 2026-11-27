@@ -134,7 +134,7 @@ export function woocommerceSection(): SettingsSection {
             __('Subscribe past WooCommerce customers', 'mailpoet'),
             {
               description: __(
-                'Subscribe all past customers who agreed to receive marketing emails.',
+                'Subscribes all past customers. Turn this on only if they agreed to receive marketing emails from you.',
                 'mailpoet',
               ),
             },
