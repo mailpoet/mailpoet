@@ -99,22 +99,27 @@ function SettingsForm({
     }),
   );
 
-  const isFirstTarget = useRef(true);
+  // The link the page was loaded with; its cards start open.
+  const initialTarget = useRef(target);
   const [cardsToReopen, setCardsToReopen] = useState<CardId[]>([]);
   useEffect(() => {
     if (!target) {
       return undefined;
     }
-    if (isFirstTarget.current) {
-      // The cards already start open.
-      isFirstTarget.current = false;
-    } else {
+    if (target !== initialTarget.current) {
       // A card opens when its isOpened setting changes. The user may have
-      // closed a linked card since, so mark it closed first; the effect
+      // closed a linked card since, so mark the closed ones closed first; the effect
       // below opens it once that render is done.
+      const closed = target.open.filter(
+        (id) =>
+          document
+            .querySelector(`[data-card-id="${id}"]`)
+            ?.closest('.dataforms-layouts-card__field')
+            ?.querySelector('[aria-expanded]')
+            ?.getAttribute('aria-expanded') !== 'true',
+      );
       setOpenCards(
-        (current) =>
-          new Set([...current].filter((id) => !target.open.includes(id))),
+        (current) => new Set([...current].filter((id) => !closed.includes(id))),
       );
       setCardsToReopen(target.open);
     }
