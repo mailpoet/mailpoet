@@ -25,6 +25,8 @@ export const CARD_IDS = [
   'troubleshooting',
 ] as const;
 
+export type CardId = typeof CARD_IDS[number];
+
 // The settings page used to have tabs; links to them still exist in emails,
 // help articles and other admin pages. Each old tab opens the cards that now
 // hold its settings.
@@ -55,7 +57,9 @@ const LEGACY_TABS: Record<string, string[]> = {
 };
 
 export function resolveHashTarget(path: string): HashTarget | null {
-  const [key, showModal] = path.replace(/^\//, '').split('/');
+  const [key, showModal] = (path.startsWith('/') ? path.slice(1) : path).split(
+    '/',
+  );
   const open =
     LEGACY_TABS[key] ??
     ((CARD_IDS as readonly string[]).includes(key) ? [key] : null);
