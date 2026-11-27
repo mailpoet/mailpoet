@@ -44,9 +44,10 @@ import { CaptchaOnSignup } from '../pages/advanced/captcha-on-signup';
 import { Reinstall } from '../pages/advanced/reinstall';
 import { Logging } from '../pages/advanced/logging';
 import { hasKeyProblem } from './key-status';
+import { CardId } from './navigation';
 
 export type CardDefinition = {
-  id: string;
+  id: CardId;
   title: string;
   description: string;
   Summary?: () => ReactNode;
