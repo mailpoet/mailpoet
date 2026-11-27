@@ -8,7 +8,6 @@ import {
   TestEmailState,
 } from './types';
 import { normalizeSettings } from './normalize-settings';
-import { setErrorSource } from './error-sources';
 
 export function createReducer(defaultValue: State) {
   let keyActivation: KeyActivationState;
@@ -46,11 +45,13 @@ export function createReducer(defaultValue: State) {
         return newState;
       }
       case 'SET_ERROR_FLAG': {
-        const errorSources = setErrorSource(
-          state.flags.errorSources ?? {},
-          action.source,
-          !!action.value,
-        );
+        // Every card stays mounted on the one-page settings, so each setting
+        // reports its error under its own name and one valid setting can't
+        // clear an error another one reported.
+        const errorSources = {
+          ...state.flags.errorSources,
+          [action.source]: !!action.value,
+        };
         return {
           ...state,
           flags: {
