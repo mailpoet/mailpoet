@@ -180,3 +180,65 @@ ul.sending-method-benefits {
 .mailpoet-verify-key-button {
   height: 36px;
 }
+
+// One-page settings: sections of collapsible cards. Setting rows inside a
+// card stack the label above its controls instead of the two-column grid.
+.mailpoet-settings-header .mailpoet-page-header-content {
+  align-items: center;
+  display: flex;
+  justify-content: space-between;
+
+  .mailpoet-settings-save {
+    margin: 0;
+    padding: 0;
+  }
+}
+
+.mailpoet-settings-onepage {
+  margin: 0 auto;
+  max-width: 800px;
+
+  > .mailpoet-settings-save {
+    margin: 0;
+    padding: var(--wpds-dimension-padding-lg) 0;
+    text-align: right;
+  }
+}
+
+.mailpoet-settings-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wpds-dimension-gap-md);
+  margin-top: var(--wpds-dimension-gap-2xl);
+}
+
+.mailpoet-settings-card-summary {
+  color: var(--wpds-color-foreground-content-neutral-weak);
+}
+
+.mailpoet-settings-card .mailpoet-settings-grid {
+  display: block;
+  margin: 0;
+
+  .mailpoet-settings-label,
+  .mailpoet-settings-inputs {
+    background: none;
+    padding: 0;
+  }
+
+  .mailpoet-settings-label {
+    border-top: 1px solid var(--wpds-color-stroke-surface-neutral-weak);
+    margin-top: var(--wpds-dimension-gap-lg);
+    padding-top: var(--wpds-dimension-gap-lg);
+  }
+
+  > .mailpoet-settings-label:first-child {
+    border-top: 0;
+    margin-top: 0;
+    padding-top: 0;
+  }
+
+  .mailpoet-settings-inputs {
+    margin-top: var(--wpds-dimension-gap-sm);
+  }
+}
