@@ -71,6 +71,7 @@ export function DefaultSender({ showModal }) {
       invalidSenderEmail ||
         invalidReplyToEmail ||
         (!isAuthorized && isMssActive && !skipAuthorization),
+      'default-sender',
     );
   }, [
     invalidReplyToEmail,

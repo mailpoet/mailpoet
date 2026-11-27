@@ -295,6 +295,7 @@ export type State = {
     builtInCaptcha: boolean;
     newUser: boolean;
     error: boolean;
+    errorSources?: Record<string, boolean>;
   };
   save: {
     inProgress: boolean;
@@ -335,7 +336,7 @@ export type Action =
   | { type: 'SET_SETTING'; value: any; path: string[] }
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   | { type: 'SET_SETTINGS'; value: any }
-  | { type: 'SET_ERROR_FLAG'; value: boolean }
+  | { type: 'SET_ERROR_FLAG'; value: boolean; source: string }
   | { type: 'SAVE_STARTED' }
   | { type: 'SAVE_DONE' }
   | { type: 'FULL_SAVE_DONE' }
