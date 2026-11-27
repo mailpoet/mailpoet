@@ -21,8 +21,8 @@ export function markSettingsSaved(paths: string[][]): Action {
   return { type: 'MARK_SETTINGS_SAVED', paths };
 }
 
-export function setErrorFlag(value: boolean): Action {
-  return { type: 'SET_ERROR_FLAG', value };
+export function setErrorFlag(value: boolean, source: string): Action {
+  return { type: 'SET_ERROR_FLAG', value, source };
 }
 
 export function setReEngagement(value: ReEngagement): Action {

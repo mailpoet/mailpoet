@@ -17,7 +17,7 @@ export function StatsNotifications() {
     (enabled === '1' || automated === '1') && email.trim() === '';
   const invalidEmail = email && !isEmail(email);
   useEffect(() => {
-    void setErrorFlag(hasError || invalidEmail);
+    void setErrorFlag(hasError || invalidEmail, 'stats-notifications');
   }, [hasError, invalidEmail, setErrorFlag]);
 
   return (
