@@ -16,6 +16,8 @@
    3. [Xdebug for integration tests](#xdebug-for-integration-tests)
 5. [Husky hooks](#husky-hooks)
 6. [Code formatting](#code-formatting)
+7. [Settings page](#settings-page)
+   1. [Adding a setting](#adding-a-setting)
 
 ## MailPoet
 
@@ -243,3 +245,20 @@ We use [Prettier](https://prettier.io/) for consistent formatting:
 pnpm format          # Auto-format all files (Prettier write)
 pnpm qa:prettier     # Check formatting (read-only)
 ```
+
+## Settings page
+
+The Settings page lives in `mailpoet/assets/js/src/settings/`. It is moving from six tabs to one page of task-based sections with collapsible cards. The one-page layout is behind the `settings_one_page` feature flag (MailPoet › Experimental features), so the tabbed page is still the default.
+
+- `one-page/cards.tsx` – the sections and their cards. Each card has an id, a title, a short description, an optional summary (the current value shown on a closed card) and the setting components it holds.
+- `one-page/navigation.ts` – the card ids (`CARD_IDS`) and the old tab links (`LEGACY_TABS`). `#/<card-id>` opens one card; old links such as `#/basics` or `#/advanced` open the cards that now hold that tab’s settings.
+- `one-page/settings-page.tsx` – renders the page, opens linked cards and opens the License key card when the key needs attention.
+- `pages/` – the setting components. Both layouts use them.
+
+### Adding a setting
+
+1. Build the setting as a component in `pages/<area>/` and read and write its value with `useSetting()`.
+2. Add it to the card where a user would look for it in `one-page/cards.tsx`. Group by what the user wants to do, not by how technical the setting is. Use the Advanced section only for settings most sites never change.
+3. While the feature flag exists, also add it to the matching tab component in `pages/` (for example `pages/advanced/advanced.tsx`).
+4. If the setting validates its input, call `setErrorFlag(hasError, '<setting-name>')` with a name no other setting uses. Every card stays mounted on the one-page layout, so a shared name lets one valid setting clear another setting’s error.
+5. For a new card, add its id to `CARD_IDS`, add the card in `getSections()` with a description, and add a summary when its value helps at a glance. Link to it with `admin.php?page=mailpoet-settings#/<card-id>`.
