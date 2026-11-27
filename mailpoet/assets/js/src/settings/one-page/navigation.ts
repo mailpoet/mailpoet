@@ -1,0 +1,70 @@
+export type HashTarget = {
+  scrollTo: string;
+  open: string[];
+  showModal?: string;
+};
+
+export const CARD_IDS = [
+  'license-key',
+  'sending-service',
+  'sender',
+  'wordpress-emails',
+  'emails-to-you',
+  'signup-checkboxes',
+  'signup-confirmation',
+  'spam-protection',
+  'subscription-pages',
+  'list-cleanup',
+  'tracking',
+  'sharing',
+  'woocommerce-emails',
+  'checkout',
+  'background-tasks',
+  'access',
+  'shortcodes',
+  'troubleshooting',
+] as const;
+
+// The settings page used to have tabs; links to them still exist in emails,
+// help articles and other admin pages. Each old tab opens the cards that now
+// hold its settings.
+const LEGACY_TABS: Record<string, string[]> = {
+  basics: [
+    'sender',
+    'signup-checkboxes',
+    'subscription-pages',
+    'emails-to-you',
+    'shortcodes',
+    'sharing',
+  ],
+  signup: ['signup-confirmation', 'list-cleanup'],
+  mta: ['sending-service'],
+  woocommerce: ['woocommerce-emails', 'checkout'],
+  advanced: [
+    'background-tasks',
+    'sender',
+    'access',
+    'tracking',
+    'wordpress-emails',
+    'list-cleanup',
+    'sharing',
+    'spam-protection',
+    'troubleshooting',
+  ],
+  premium: ['license-key'],
+};
+
+export function resolveHashTarget(path: string): HashTarget | null {
+  const [key, showModal] = path.replace(/^\//, '').split('/');
+  const open =
+    LEGACY_TABS[key] ??
+    ((CARD_IDS as readonly string[]).includes(key) ? [key] : null);
+  if (!open) {
+    return null;
+  }
+  return {
+    scrollTo: open[0],
+    open,
+    ...(key === 'basics' && showModal ? { showModal } : {}),
+  };
+}
