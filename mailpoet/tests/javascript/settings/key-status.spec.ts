@@ -38,6 +38,12 @@ describe('license key problem', () => {
         mssAccessRestriction: 'subscribers_limit_reached',
       }),
     ).to.equal(true);
+    expect(
+      hasKeyProblem({
+        ...validKey,
+        premiumAccessRestriction: 'insufficient_privileges',
+      }),
+    ).to.equal(true);
   });
 
   it('is a problem when sending uses MailPoet but the key cannot use it', () => {
