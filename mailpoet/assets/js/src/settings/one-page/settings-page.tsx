@@ -1,65 +1,105 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useLocation } from 'react-router-dom';
-import { CollapsibleCard, Stack, Text } from '@wordpress/ui';
-import { useSelector } from 'settings/store/hooks';
+import { merge, cloneDeep } from 'lodash';
+import { DataForm, useFormValidity } from '@wordpress/dataviews';
+import { VisuallyHidden } from '@wordpress/ui';
+import { useAction, useSelector } from 'settings/store/hooks';
+import type { Settings } from 'settings/store/types';
 import { SaveButton } from 'settings/components';
-import { CardDefinition, getSections, useKeyProblem } from './cards';
 import { resolveHashTarget } from './navigation';
+import { editsToSettingChanges } from './form/edits';
+import { getFields, sectionForm } from './form/build-form';
+import { initialOpenCards } from './form/open-cards';
+import { useKeyProblem } from './form/license';
+import { recommendedFrequencyChanges } from './form/sending-method';
+import { SenderProvider, useSenderStatus } from './form/sender-context';
+import { sendingSection } from './form/sections/sending';
+import { signupSection } from './form/sections/signup';
+import { subscribersSection } from './form/sections/subscribers';
+import { privacySection } from './form/sections/privacy';
+import { woocommerceSection } from './form/sections/woocommerce';
+import { advancedSection } from './form/sections/advanced';
+import type { SettingsContext } from './form/types';
 
-type CardProps = {
-  card: CardDefinition;
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  showModal?: string;
-};
-
-function SettingsCard({ card, open, onOpenChange, showModal }: CardProps) {
-  const { Summary, Content } = card;
-  return (
-    <CollapsibleCard.Root
-      id={card.id}
-      className="mailpoet-settings-card"
-      open={open}
-      onOpenChange={onOpenChange}
-    >
-      <CollapsibleCard.Header
-        render={({ children, ...props }) => <h3 {...props}>{children}</h3>}
-      >
-        <Stack direction="column" gap="xs">
-          <Stack direction="row" justify="space-between" gap="md" wrap="wrap">
-            <Text variant="heading-md">{card.title}</Text>
-            {Summary && (
-              <CollapsibleCard.HeaderDescription className="mailpoet-settings-card-summary">
-                <Summary />
-              </CollapsibleCard.HeaderDescription>
-            )}
-          </Stack>
-          <CollapsibleCard.HeaderDescription>
-            {card.description}
-          </CollapsibleCard.HeaderDescription>
-        </Stack>
-      </CollapsibleCard.Header>
-      <CollapsibleCard.Content>
-        <div className="mailpoet-settings-grid">
-          <Content showModal={showModal} />
-        </div>
-      </CollapsibleCard.Content>
-    </CollapsibleCard.Root>
+function useSettingsContext(): SettingsContext {
+  const hasWooCommerce = useSelector('hasWooCommerce');
+  const hasMembersPlugin = useSelector('hasMembersPlugin');
+  const environmentType = useSelector('getEnvironmentType');
+  const isBuiltInCaptchaSupported = useSelector('isBuiltInCaptchaSupported');
+  const pages = useSelector('getPages');
+  const segments = useSelector('getSegments');
+  const paths = useSelector('getPaths');
+  const webHosts = useSelector('getWebHosts');
+  const amazonSes = useSelector('getAmazonSesOptions');
+  const sendGrid = useSelector('getSendGridOptions');
+  const settings = useSelector('getSettings');
+  // Read once: the Disabled choice stays while the user changes the value.
+  const [isCronDisabled] = useState(
+    () => settings.cron_trigger.method === 'Disabled',
+  );
+  return useMemo(
+    () => ({
+      hasWooCommerce,
+      hasMembersPlugin,
+      environmentType,
+      isBuiltInCaptchaSupported,
+      pages,
+      segments,
+      paths,
+      webHosts,
+      hosts: {
+        web: webHosts,
+        smtp: { AmazonSES: amazonSes, SendGrid: sendGrid },
+      },
+      isCronDisabled,
+    }),
+    [
+      hasWooCommerce,
+      hasMembersPlugin,
+      environmentType,
+      isBuiltInCaptchaSupported,
+      pages,
+      segments,
+      paths,
+      webHosts,
+      amazonSes,
+      sendGrid,
+      isCronDisabled,
+    ],
   );
 }
 
-export function SettingsPage() {
-  const hasWooCommerce = useSelector('hasWooCommerce');
-  const sections = useMemo(() => getSections(hasWooCommerce), [hasWooCommerce]);
-  const { pathname } = useLocation();
-  const target = useMemo(() => resolveHashTarget(pathname), [pathname]);
+function SettingsForm({
+  target,
+}: {
+  target: ReturnType<typeof resolveHashTarget>;
+}) {
+  const settings = useSelector('getSettings');
+  const context = useSettingsContext();
+  const setSetting = useAction('setSetting');
+  const setErrorFlag = useAction('setErrorFlag');
   const keyProblem = useKeyProblem();
-  const [openCards, setOpenCards] = useState<Set<string>>(
-    () =>
-      new Set([
-        ...(keyProblem ? ['license-key'] : []),
-        ...(target?.open ?? []),
-      ]),
+  const senderStatus = useSenderStatus(settings.sender.address);
+
+  const sections = useMemo(
+    () => [
+      sendingSection(context),
+      signupSection(context),
+      subscribersSection(context),
+      privacySection(),
+      ...(context.hasWooCommerce ? [woocommerceSection(context)] : []),
+      advancedSection(context),
+    ],
+    [context],
+  );
+  const fields = useMemo(() => getFields(sections), [sections]);
+
+  const [openCards, setOpenCards] = useState(() =>
+    initialOpenCards({
+      keyProblem,
+      senderNotAuthorized: senderStatus === 'not-authorized',
+      target,
+    }),
   );
 
   useEffect(() => {
@@ -71,53 +111,83 @@ export function SettingsPage() {
     // position while they expand.
     const timer = window.setTimeout(() => {
       document
-        .getElementById(target.scrollTo)
+        .querySelector(`[data-card-id="${target.scrollTo}"]`)
+        ?.closest('.dataforms-layouts-card__field')
         ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      if (target.scrollTo === 'license-key') {
+        document
+          .getElementById('mailpoet_premium_key')
+          ?.focus({ preventScroll: true });
+      }
     }, 300);
     return () => window.clearTimeout(timer);
   }, [target]);
 
-  const setCardOpen = (id: string, open: boolean) =>
-    setOpenCards((current) => {
-      const next = new Set(current);
-      if (open) {
-        next.add(id);
-      } else {
-        next.delete(id);
-      }
-      return next;
+  const sectionForms = useMemo(
+    () => sections.map((section) => sectionForm(section, settings, openCards)),
+    [sections, settings, openCards],
+  );
+  const form = useMemo(() => ({ fields: sectionForms }), [sectionForms]);
+  const { validity, isValid } = useFormValidity(settings, fields, form);
+
+  useEffect(() => {
+    void setErrorFlag(!isValid, 'settings-form');
+  }, [isValid, setErrorFlag]);
+
+  // The Sending Service won't send from an address that isn't authorized.
+  useEffect(() => {
+    void setErrorFlag(senderStatus === 'not-authorized', 'default-sender');
+  }, [senderStatus, setErrorFlag]);
+
+  const onChange = (edits: Record<string, unknown>) => {
+    const changes = [
+      ...editsToSettingChanges(edits),
+      ...recommendedFrequencyChanges(
+        merge(cloneDeep(settings), edits) as Settings,
+        context.hosts,
+      ),
+    ];
+    changes.forEach(([path, value]) => {
+      void setSetting(path, value);
     });
+  };
 
   return (
-    <div className="mailpoet-settings-onepage">
-      {sections.map((section) => (
+    <>
+      {sections.map((section, index) => (
         <section
           key={section.id}
-          id={section.id}
           className="mailpoet-settings-section"
-          aria-labelledby={`${section.id}-heading`}
+          aria-labelledby={`mailpoet-settings-${section.id}`}
         >
-          <Text
-            variant="heading-lg"
+          <VisuallyHidden
             render={({ children, ...props }) => <h2 {...props}>{children}</h2>}
-            id={`${section.id}-heading`}
+            id={`mailpoet-settings-${section.id}`}
           >
-            {section.title}
-          </Text>
-          <Stack direction="column" gap="sm">
-            {section.cards.map((card) => (
-              <SettingsCard
-                key={card.id}
-                card={card}
-                open={openCards.has(card.id)}
-                onOpenChange={(open) => setCardOpen(card.id, open)}
-                showModal={card.id === 'sender' ? target?.showModal : undefined}
-              />
-            ))}
-          </Stack>
+            {section.label}
+          </VisuallyHidden>
+          <DataForm<Settings>
+            data={settings}
+            fields={fields}
+            form={{ fields: [sectionForms[index]] }}
+            onChange={onChange}
+            validity={validity}
+          />
         </section>
       ))}
-      <SaveButton />
-    </div>
+    </>
+  );
+}
+
+export function SettingsPage() {
+  const { pathname } = useLocation();
+  const target = useMemo(() => resolveHashTarget(pathname), [pathname]);
+  return (
+    <SenderProvider showModal={target?.showModal}>
+      <div className="mailpoet-settings-onepage">
+        <SettingsForm target={target} />
+        <SaveButton />
+      </div>
+    </SenderProvider>
   );
 }
