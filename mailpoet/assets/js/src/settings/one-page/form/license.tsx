@@ -1,23 +1,12 @@
 import { __, sprintf } from '@wordpress/i18n';
 import { dateI18n } from '@wordpress/date';
 import { useSelector, useSetting } from 'settings/store/hooks';
-import { MssStatus } from 'settings/store/types';
 import { KeyInput } from 'common/premium-key/key-input';
 import { KeyActivationButton } from 'common/premium-key/key-activation-button';
 import { FromAddressModal } from '../../pages/key-activation/key-activation';
-import { hasKeyProblem } from '../key-status';
+import { hasKeyProblem, isKeyValidForMss } from '../key-status';
 import { getLicenseStatus, LicenseStatus } from './license-status';
 import { ExternalLink, StatusBadge } from './parts';
-
-// The status from the last key check says whether the Sending Service was
-// the method then. Choosing it now doesn't recheck, so a key that works
-// with the Sending Service counts as active for it.
-function isKeyValidForMss(status: MssStatus | null): boolean {
-  return (
-    status === MssStatus.VALID_MSS_ACTIVE ||
-    status === MssStatus.VALID_MSS_NOT_ACTIVE
-  );
-}
 
 export function useKeyProblem(): boolean {
   const state = useSelector('getKeyActivationState');
