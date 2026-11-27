@@ -72,16 +72,23 @@ function EditorButton({
   help,
   buttonText,
   onClick,
+  disabled = false,
 }: {
   label: string;
   help: string;
   buttonText: string;
   onClick: () => void;
+  disabled?: boolean;
 }) {
   return (
     <SettingBlock label={label} help={help}>
       <div>
-        <Button variant="secondary" onClick={onClick} __next40pxDefaultSize>
+        <Button
+          variant="secondary"
+          onClick={onClick}
+          disabled={disabled}
+          __next40pxDefaultSize
+        >
           {buttonText}
         </Button>
       </div>
@@ -106,13 +113,19 @@ export function ConfirmationEmailControl({ data }: ControlProps) {
 export function WooCommerceEmailControl({ data }: ControlProps) {
   const saveSettings = useAction('saveSettings');
   const openWoocommerceCustomizer = useAction('openWoocommerceCustomizer');
+  // The same rule as the Save button: don't save settings with errors.
+  const hasError = useSelector('hasErrorFlag');
   return (
     <EditorButton
       label={__('Email template', 'mailpoet')}
       help={__('Saves your changes first.', 'mailpoet')}
       buttonText={__('Save and edit email', 'mailpoet')}
+      disabled={hasError}
       onClick={async () => {
-        await saveSettings();
+        const result = (await saveSettings()) as unknown as { type: string };
+        if (result?.type !== 'SAVE_DONE') {
+          return;
+        }
         await openWoocommerceCustomizer(
           data.woocommerce.transactional_email_id,
         );
