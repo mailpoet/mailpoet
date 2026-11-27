@@ -1,5 +1,6 @@
 import { ReactElement } from 'react';
 import { get } from 'lodash';
+import { __ } from '@wordpress/i18n';
 import type { Field, FormField, Option } from '@wordpress/dataviews';
 import type { Settings } from 'settings/store/types';
 
@@ -7,6 +8,11 @@ export type SettingsField = Field<Settings>;
 export type SettingsFormField = FormField | string;
 
 type Description = string | ReactElement;
+
+// The HTML5 rule for email inputs, which DataForm also uses.
+const EMAIL =
+  /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$/;
+const isEmail = (value: string) => EMAIL.test(value);
 
 type CommonOptions = {
   description?: Description;
@@ -104,7 +110,14 @@ export function textField(
         ? {
             required: options.required,
             custom: options.validate
-              ? (item: Settings) => options.validate(item)
+              ? (item: Settings) => {
+                  // A custom check replaces DataForm's own email check.
+                  const value = get(item, id) as string;
+                  if (options.type === 'email' && value && !isEmail(value)) {
+                    return __('Enter a valid email address.', 'mailpoet');
+                  }
+                  return options.validate(item);
+                }
               : undefined,
           }
         : undefined,
