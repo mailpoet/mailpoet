@@ -1,4 +1,8 @@
-import { hasKeyProblem } from '../../../assets/js/src/settings/one-page/key-status';
+import { MssStatus } from '../../../assets/js/src/settings/store/types';
+import {
+  hasKeyProblem,
+  isKeyValidForMss,
+} from '../../../assets/js/src/settings/one-page/key-status';
 
 const validKey = {
   isKeyValid: true,
@@ -61,5 +65,15 @@ describe('license key problem', () => {
         isMssActiveForKey: true,
       }),
     ).to.equal(false);
+  });
+});
+
+describe('key that works with the Sending Service', () => {
+  it('counts a key that is valid for it but was not its method then', () => {
+    expect(isKeyValidForMss(MssStatus.VALID_MSS_NOT_ACTIVE)).to.equal(true);
+  });
+
+  it('does not count an invalid key', () => {
+    expect(isKeyValidForMss(MssStatus.INVALID)).to.equal(false);
   });
 });
