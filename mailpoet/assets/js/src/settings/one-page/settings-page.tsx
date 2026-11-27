@@ -27,7 +27,6 @@ function useSettingsContext(): SettingsContext {
   const environmentType = useSelector('getEnvironmentType');
   const isBuiltInCaptchaSupported = useSelector('isBuiltInCaptchaSupported');
   const pages = useSelector('getPages');
-  const segments = useSelector('getSegments');
   const paths = useSelector('getPaths');
   const webHosts = useSelector('getWebHosts');
   const amazonSes = useSelector('getAmazonSesOptions');
@@ -44,7 +43,6 @@ function useSettingsContext(): SettingsContext {
       environmentType,
       isBuiltInCaptchaSupported,
       pages,
-      segments,
       paths,
       webHosts,
       hosts: {
@@ -59,7 +57,6 @@ function useSettingsContext(): SettingsContext {
       environmentType,
       isBuiltInCaptchaSupported,
       pages,
-      segments,
       paths,
       webHosts,
       amazonSes,
@@ -87,7 +84,7 @@ function SettingsForm({
       signupSection(context),
       subscribersSection(context),
       privacySection(),
-      ...(context.hasWooCommerce ? [woocommerceSection(context)] : []),
+      ...(context.hasWooCommerce ? [woocommerceSection()] : []),
       advancedSection(context),
     ],
     [context],
