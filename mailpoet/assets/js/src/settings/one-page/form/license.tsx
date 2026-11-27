@@ -9,6 +9,16 @@ import { hasKeyProblem } from '../key-status';
 import { getLicenseStatus, LicenseStatus } from './license-status';
 import { ExternalLink, StatusBadge } from './parts';
 
+// The status from the last key check says whether the Sending Service was
+// the method then. Choosing it now doesn't recheck, so a key that works
+// with the Sending Service counts as active for it.
+function isKeyValidForMss(status: MssStatus | null): boolean {
+  return (
+    status === MssStatus.VALID_MSS_ACTIVE ||
+    status === MssStatus.VALID_MSS_NOT_ACTIVE
+  );
+}
+
 export function useKeyProblem(): boolean {
   const state = useSelector('getKeyActivationState');
   const [method] = useSetting('mta', 'method');
@@ -17,7 +27,7 @@ export function useKeyProblem(): boolean {
     mssAccessRestriction: state.mssAccessRestriction,
     premiumAccessRestriction: state.premiumAccessRestriction,
     isMssTheSendingMethod: method === 'MailPoet',
-    isMssActiveForKey: state.mssStatus === MssStatus.VALID_MSS_ACTIVE,
+    isMssActiveForKey: isKeyValidForMss(state.mssStatus),
   });
 }
 
@@ -31,10 +41,9 @@ export function useLicenseStatus(): LicenseStatus {
     isKeyValid: state.isKeyValid,
     keyProblem,
     isMssTheSendingMethod: method === 'MailPoet',
-    isMssActiveForKey: state.mssStatus === MssStatus.VALID_MSS_ACTIVE,
     isApproved: keyState?.data?.is_approved !== false,
     keyState: keyState?.state ?? null,
-    expiresAt: (keyState?.data?.expire_at as string) ?? null,
+    expiresAt: keyState?.data?.expire_at ?? null,
   });
 }
 

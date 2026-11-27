@@ -13,7 +13,6 @@ type LicenseInput = {
   // doesn't cover the Sending Service while it is the sending method.
   keyProblem: boolean;
   isMssTheSendingMethod: boolean;
-  isMssActiveForKey: boolean;
   isApproved: boolean;
   keyState: string | null;
   expiresAt: string | null;
