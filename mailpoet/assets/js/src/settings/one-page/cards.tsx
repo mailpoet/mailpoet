@@ -1,5 +1,5 @@
 import { ReactNode } from 'react';
-import { __, sprintf } from '@wordpress/i18n';
+import { __, _n, sprintf } from '@wordpress/i18n';
 import { t } from 'common/functions';
 import { useSelector, useSetting } from 'settings/store/hooks';
 import { MssStatus } from 'settings/store/types';
@@ -115,13 +115,21 @@ function SpamProtectionSummary() {
 
 function ListCleanupSummary() {
   const [days] = useSetting('deactivate_subscriber_after_inactive_days');
-  if (!days) {
+  const [trackingLevel] = useSetting('tracking', 'level');
+  // Without open and click tracking MailPoet can't tell who is inactive.
+  if (!days || trackingLevel === 'basic') {
     return __('Off', 'mailpoet');
   }
+  const months = Math.round(Number(days) / 30);
   return sprintf(
     // translators: %d is a number of months.
-    __('Inactive after %d months', 'mailpoet'),
-    Math.round(Number(days) / 30),
+    _n(
+      'Inactive after %d month',
+      'Inactive after %d months',
+      months,
+      'mailpoet',
+    ),
+    months,
   );
 }
 
@@ -150,9 +158,10 @@ function CheckoutSummary() {
 function BackgroundTasksSummary() {
   const [method] = useSetting('cron_trigger', 'method');
   const labels: Record<string, string> = {
-    'Action Scheduler': 'Action Scheduler',
+    'Action Scheduler': __('Action Scheduler (recommended)', 'mailpoet'),
     WordPress: __('Visitors to your website', 'mailpoet'),
-    'Linux Cron': __('Server side cron', 'mailpoet'),
+    'Linux Cron': __('Server side cron (Linux cron)', 'mailpoet'),
+    Disabled: __('Disabled', 'mailpoet'),
   };
   return labels[method] ?? null;
 }
