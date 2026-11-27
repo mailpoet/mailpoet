@@ -1,6 +1,6 @@
 export type HashTarget = {
-  scrollTo: string;
-  open: string[];
+  scrollTo: CardId;
+  open: CardId[];
   showModal?: string;
 };
 
@@ -30,7 +30,7 @@ export type CardId = typeof CARD_IDS[number];
 // The settings page used to have tabs; links to them still exist in emails,
 // help articles and other admin pages. Each old tab opens the cards that now
 // hold its settings.
-const LEGACY_TABS: Record<string, string[]> = {
+const LEGACY_TABS: Record<string, CardId[]> = {
   basics: [
     'sender',
     'signup-checkboxes',
@@ -56,13 +56,15 @@ const LEGACY_TABS: Record<string, string[]> = {
   premium: ['license-key'],
 };
 
+function isCardId(value: string): value is CardId {
+  return (CARD_IDS as readonly string[]).includes(value);
+}
+
 export function resolveHashTarget(path: string): HashTarget | null {
   const [key, showModal] = (path.startsWith('/') ? path.slice(1) : path).split(
     '/',
   );
-  const open =
-    LEGACY_TABS[key] ??
-    ((CARD_IDS as readonly string[]).includes(key) ? [key] : null);
+  const open = LEGACY_TABS[key] ?? (isCardId(key) ? [key] : null);
   if (!open) {
     return null;
   }
