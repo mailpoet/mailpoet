@@ -1,6 +1,7 @@
 import { ReactElement } from 'react';
 import { get } from 'lodash';
 import { __ } from '@wordpress/i18n';
+import { isEmail } from 'common/functions/is-email';
 import type { Field, FormField, Option } from '@wordpress/dataviews';
 import type { Settings } from 'settings/store/types';
 
@@ -8,11 +9,6 @@ export type SettingsField = Field<Settings>;
 export type SettingsFormField = FormField | string;
 
 type Description = string | ReactElement;
-
-// The HTML5 rule for email inputs, which DataForm also uses.
-const EMAIL =
-  /^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$/;
-const isEmail = (value: string) => EMAIL.test(value);
 
 type CommonOptions = {
   description?: Description;
