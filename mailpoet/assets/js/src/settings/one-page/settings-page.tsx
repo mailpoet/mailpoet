@@ -55,17 +55,26 @@ export function SettingsPage() {
   const target = useMemo(() => resolveHashTarget(pathname), [pathname]);
   const keyProblem = useKeyProblem();
   const [openCards, setOpenCards] = useState<Set<string>>(
-    () => new Set(keyProblem ? ['license-key'] : []),
+    () =>
+      new Set([
+        ...(keyProblem ? ['license-key'] : []),
+        ...(target?.open ?? []),
+      ]),
   );
 
   useEffect(() => {
     if (!target) {
-      return;
+      return undefined;
     }
     setOpenCards((current) => new Set([...current, ...target.open]));
-    document
-      .getElementById(target.scrollTo)
-      ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    // Scroll once the cards have opened; cards above the target change its
+    // position while they expand.
+    const timer = window.setTimeout(() => {
+      document
+        .getElementById(target.scrollTo)
+        ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 300);
+    return () => window.clearTimeout(timer);
   }, [target]);
 
   const setCardOpen = (id: string, open: boolean) =>
