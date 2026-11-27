@@ -5,6 +5,7 @@ type NormalizeSettingsModule = {
   normalizeSettings: (data: Record<string, unknown>) => {
     subscribe: Record<'on_comment' | 'on_register', { label: string }>;
     allow_sending_in_non_production: string;
+    mta: { mailpoet_api_key_state: { data: { expire_at?: string } } };
   };
 };
 type ModuleLoader = (
@@ -108,5 +109,23 @@ describe('normalizeSettings non-production sending', () => {
 
   it('keeps sending off when the setting is empty', () => {
     expect(normalize({ allow_sending_in_non_production: '' })).to.equal('');
+  });
+});
+
+describe('normalizeSettings key state', () => {
+  before(loadWithMockedCommon);
+
+  it('keeps the expiry date of an expiring key', () => {
+    const { mta } = normalizeSettingsModule.normalizeSettings({
+      mta: {
+        mailpoet_api_key_state: {
+          state: 'expiring',
+          data: { expire_at: '2026-12-12 00:00:00' },
+        },
+      },
+    });
+    expect(mta.mailpoet_api_key_state.data.expire_at).to.equal(
+      '2026-12-12 00:00:00',
+    );
   });
 });
