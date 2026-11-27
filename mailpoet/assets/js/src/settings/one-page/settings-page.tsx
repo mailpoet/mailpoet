@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { merge, cloneDeep } from 'lodash';
 import { DataForm, useFormValidity } from '@wordpress/dataviews';
@@ -6,7 +6,7 @@ import { VisuallyHidden } from '@wordpress/ui';
 import { useAction, useSelector } from 'settings/store/hooks';
 import type { Settings } from 'settings/store/types';
 import { SaveButton } from 'settings/components';
-import { resolveHashTarget } from './navigation';
+import { CardId, resolveHashTarget } from './navigation';
 import { editsToSettingChanges } from './form/edits';
 import { getFields, sectionForm } from './form/build-form';
 import { initialOpenCards } from './form/open-cards';
@@ -99,11 +99,25 @@ function SettingsForm({
     }),
   );
 
+  const isFirstTarget = useRef(true);
+  const [cardsToReopen, setCardsToReopen] = useState<CardId[]>([]);
   useEffect(() => {
     if (!target) {
       return undefined;
     }
-    setOpenCards((current) => new Set([...current, ...target.open]));
+    if (isFirstTarget.current) {
+      // The cards already start open.
+      isFirstTarget.current = false;
+    } else {
+      // A card opens when its isOpened setting changes. The user may have
+      // closed a linked card since, so mark it closed first; the effect
+      // below opens it once that render is done.
+      setOpenCards(
+        (current) =>
+          new Set([...current].filter((id) => !target.open.includes(id))),
+      );
+      setCardsToReopen(target.open);
+    }
     // Scroll once the cards have opened; cards above the target change its
     // position while they expand.
     const timer = window.setTimeout(() => {
@@ -119,6 +133,13 @@ function SettingsForm({
     }, 300);
     return () => window.clearTimeout(timer);
   }, [target]);
+
+  useEffect(() => {
+    if (cardsToReopen.length) {
+      setOpenCards((current) => new Set([...current, ...cardsToReopen]));
+      setCardsToReopen([]);
+    }
+  }, [cardsToReopen]);
 
   const sectionForms = useMemo(
     () => sections.map((section) => sectionForm(section, settings, openCards)),
@@ -177,8 +198,12 @@ function SettingsForm({
 }
 
 export function SettingsPage() {
-  const { pathname } = useLocation();
-  const target = useMemo(() => resolveHashTarget(pathname), [pathname]);
+  // The key changes on every link click, also to the page already open.
+  const { pathname, key } = useLocation();
+  const target = useMemo(() => {
+    const resolved = resolveHashTarget(pathname);
+    return resolved && { ...resolved, linkId: key };
+  }, [pathname, key]);
   return (
     <SenderProvider showModal={target?.showModal}>
       <div className="mailpoet-settings-onepage">
