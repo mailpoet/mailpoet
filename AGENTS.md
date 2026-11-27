@@ -44,10 +44,10 @@ Paths are relative to `mailpoet/`.
 
 The Settings page (`assets/js/src/settings/`) is moving to one page of sections and collapsible cards behind the `settings_one_page` feature flag; the tabbed page is still the default. See “Settings page” in the root `README.md` for the structure.
 
-- Put a new setting in the card where users would look for it (`one-page/cards.tsx`), grouped by task, not by how technical it is. Use Advanced only for settings most sites never change.
+- Settings are DataForm fields declared in `one-page/form/sections/`. Put a new setting in the card where users would look for it, grouped by task, not by how technical it is. Use Advanced only for settings most sites never change.
+- Build fields with the helpers in `one-page/form/fields.ts`; validate with field rules, not `setErrorFlag()`.
 - While the flag exists, add it to the matching tab component in `pages/` too.
-- A setting that validates input calls `setErrorFlag(hasError, '<setting-name>')` with its own name.
-- A new card needs an id in `one-page/navigation.ts` (`CARD_IDS`), a description, and a summary when its value helps at a glance. Link to settings with `admin.php?page=mailpoet-settings#/<card-id>`, not old tab names.
+- A new card needs an id in `one-page/navigation.ts` (`CARD_IDS`), a description, and a `Status` or `Value` when its value helps at a glance. Link to settings with `admin.php?page=mailpoet-settings#/<card-id>`, not old tab names.
 
 ## Code rules
 
