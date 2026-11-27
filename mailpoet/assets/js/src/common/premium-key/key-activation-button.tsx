@@ -19,7 +19,7 @@ type KeyActivationButtonPropType = {
 };
 
 const reloadPageAfterKeyActivation = () => {
-  if (!window.location.href.includes('/premium')) return; // only reload on settings page
+  if (!window.location.href.includes('page=mailpoet-settings')) return; // only reload on settings page
   setTimeout(() => window.location.reload(), 100); // using setTimeout to add a little delay
 };
 
