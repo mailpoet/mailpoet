@@ -57,6 +57,9 @@ export function SaveButton() {
           showReEngagementNotice(reEngagementAction, showError, showSuccess);
         }
       }
+      // The page has a Save button in the header and one at the bottom; reset
+      // so this button doesn't repeat the notice when the other one saves.
+      setClicked(false);
     }
   }, [
     clicked,
