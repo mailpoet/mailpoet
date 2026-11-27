@@ -10,7 +10,6 @@ export type SettingsContext = {
   environmentType: string;
   isBuiltInCaptchaSupported: boolean;
   pages: State['pages'];
-  segments: State['segments'];
   paths: State['paths'];
   hosts: State['hosts'];
   webHosts: Record<string, { name: string; emails: number; interval: number }>;

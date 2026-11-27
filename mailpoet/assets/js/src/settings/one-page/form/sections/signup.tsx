@@ -1,6 +1,7 @@
 import { createInterpolateElement } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 import type { Settings } from 'settings/store/types';
+import { ListsControl } from '../lists-control';
 import {
   checkboxField,
   choiceField,
@@ -20,20 +21,15 @@ import type { SettingsContext, SettingsSection, SummaryProps } from '../types';
 export function listsField(
   id: string,
   label: string,
-  context: SettingsContext,
   options: { description?: string; isVisible?: (s: Settings) => boolean } = {},
 ): SettingsField {
   return {
     id,
     label,
     type: 'array',
-    elements: context.segments
-      .filter((segment) => segment.type === 'default')
-      .map((segment) => ({ value: segment.id, label: segment.name })),
+    Edit: ListsControl,
     description: options.description,
     isVisible: options.isVisible,
-    // Deleted lists stay in saved settings until the next save.
-    isValid: { elements: false },
   };
 }
 
@@ -41,7 +37,6 @@ function subscribeOnFields(
   event: 'on_comment' | 'on_register',
   label: string,
   description: string,
-  context: SettingsContext,
 ): SettingsField[] {
   const isEnabled = (settings: Settings) =>
     settings.subscribe[event].enabled === '1';
@@ -54,12 +49,9 @@ function subscribeOnFields(
       required: true,
       isVisible: isEnabled,
     }),
-    listsField(
-      `subscribe.${event}.segments`,
-      __('Subscribe to', 'mailpoet'),
-      context,
-      { isVisible: isEnabled },
-    ),
+    listsField(`subscribe.${event}.segments`, __('Subscribe to', 'mailpoet'), {
+      isVisible: isEnabled,
+    }),
   ];
 }
 
@@ -156,7 +148,6 @@ export function signupSection(context: SettingsContext): SettingsSection {
               'Visitors that comment on a post can subscribe via a checkbox. Only works with the native WordPress comment form.',
               'mailpoet',
             ),
-            context,
           ),
           ...subscribeOnFields(
             'on_register',
@@ -165,7 +156,6 @@ export function signupSection(context: SettingsContext): SettingsSection {
               'People who register as a WordPress user can also subscribe to a MailPoet list.',
               'mailpoet',
             ),
-            context,
           ),
         ],
         children: [
