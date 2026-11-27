@@ -1,0 +1,212 @@
+import { useContext, useState } from 'react';
+import { __ } from '@wordpress/i18n';
+import { Button } from '@wordpress/components';
+import type { DataFormControlProps } from '@wordpress/dataviews';
+import { AlertDialog, CheckboxControl } from '@wordpress/ui';
+import { MailPoet } from 'mailpoet';
+import { GlobalContext } from 'context';
+import { useAction, useSelector } from 'settings/store/hooks';
+import type { Settings } from 'settings/store/types';
+import { SettingBlock, WithLink } from './parts';
+
+type ControlProps = DataFormControlProps<Settings>;
+
+// Turning sign-up confirmation off asks first, because unconfirmed
+// addresses hurt deliverability. The Sending Service requires it.
+export function SignupConfirmationControl({ data, onChange }: ControlProps) {
+  const [isConfirming, setIsConfirming] = useState(false);
+  const isMssActive = useSelector('isMssActive');
+  const enabled = data.signup_confirmation.enabled === '1';
+  const setEnabled = (value: boolean) =>
+    onChange({ signup_confirmation: { enabled: value ? '1' : '' } });
+
+  return (
+    <>
+      <CheckboxControl
+        label={__('Enable sign-up confirmation', 'mailpoet')}
+        checked={enabled}
+        disabled={isMssActive && enabled}
+        onCheckedChange={(checked) =>
+          checked ? setEnabled(true) : setIsConfirming(true)
+        }
+        details={
+          <>
+            <WithLink
+              text={__(
+                'New subscribers get an email to confirm before they receive newsletters.',
+                'mailpoet',
+              )}
+              href="https://kb.mailpoet.com/article/128-signup-confirmation-double-opt-in-feature"
+              link={__('Read more about double opt-in', 'mailpoet')}
+            />
+            {isMssActive && (
+              <>
+                {' '}
+                {__('The MailPoet Sending Service requires it.', 'mailpoet')}
+              </>
+            )}
+          </>
+        }
+      />
+      <AlertDialog.Root
+        open={isConfirming}
+        onOpenChange={setIsConfirming}
+        onConfirm={() => setEnabled(false)}
+      >
+        <AlertDialog.Popup
+          title={__('Turn off sign-up confirmation?', 'mailpoet')}
+          description={__(
+            'New subscribers will be confirmed automatically, without confirming by email. This isn’t recommended: unconfirmed addresses hurt your deliverability.',
+            'mailpoet',
+          )}
+          cancelButtonText={__('Keep it on', 'mailpoet')}
+          confirmButtonText={__('Turn off', 'mailpoet')}
+        />
+      </AlertDialog.Root>
+    </>
+  );
+}
+
+function EditorButton({
+  label,
+  help,
+  buttonText,
+  onClick,
+}: {
+  label: string;
+  help: string;
+  buttonText: string;
+  onClick: () => void;
+}) {
+  return (
+    <SettingBlock label={label} help={help}>
+      <div>
+        <Button variant="secondary" onClick={onClick} __next40pxDefaultSize>
+          {buttonText}
+        </Button>
+      </div>
+    </SettingBlock>
+  );
+}
+
+export function ConfirmationEmailControl({ data }: ControlProps) {
+  const openEmailCustomizer = useAction('openEmailCustomizer');
+  return (
+    <EditorButton
+      label={__('Confirmation email', 'mailpoet')}
+      help={__('Opens in the MailPoet email editor.', 'mailpoet')}
+      buttonText={__('Edit email', 'mailpoet')}
+      onClick={() =>
+        openEmailCustomizer(data.signup_confirmation.transactional_email_id)
+      }
+    />
+  );
+}
+
+export function WooCommerceEmailControl({ data }: ControlProps) {
+  const saveSettings = useAction('saveSettings');
+  const openWoocommerceCustomizer = useAction('openWoocommerceCustomizer');
+  return (
+    <EditorButton
+      label={__('Email template', 'mailpoet')}
+      help={__('Saves your changes first.', 'mailpoet')}
+      buttonText={__('Save and edit email', 'mailpoet')}
+      onClick={async () => {
+        await saveSettings();
+        await openWoocommerceCustomizer(
+          data.woocommerce.transactional_email_id,
+        );
+      }}
+    />
+  );
+}
+
+export function RecalculateScoresControl() {
+  const [isBusy, setIsBusy] = useState(false);
+  const recalculateSubscribersScore = useAction('recalculateSubscribersScore');
+  const { notices } = useContext(GlobalContext);
+  return (
+    <SettingBlock
+      label={__('Recalculate subscriber scores', 'mailpoet')}
+      help={__(
+        'Recalculates engagement scores for all subscribers in the background. This can take a while.',
+        'mailpoet',
+      )}
+    >
+      <div>
+        <Button
+          variant="secondary"
+          isBusy={isBusy}
+          disabled={isBusy}
+          onClick={async () => {
+            setIsBusy(true);
+            await recalculateSubscribersScore();
+            setIsBusy(false);
+            notices.info(
+              <p>
+                {__(
+                  'Recalculating subscriber scores. This can take a while.',
+                  'mailpoet',
+                )}
+              </p>,
+              { scroll: true },
+            );
+          }}
+          __next40pxDefaultSize
+        >
+          {__('Recalculate scores', 'mailpoet')}
+        </Button>
+      </div>
+    </SettingBlock>
+  );
+}
+
+type ReinstallResult = { type: 'SAVE_FAILED' | 'SAVE_DONE'; error?: string[] };
+
+export function ReinstallControl() {
+  const [isConfirming, setIsConfirming] = useState(false);
+  const reinstall = useAction('reinstall');
+  return (
+    <SettingBlock
+      label={__('Reinstall from scratch', 'mailpoet')}
+      help={__(
+        'Deletes all MailPoet data and reinstalls the plugin.',
+        'mailpoet',
+      )}
+    >
+      <div>
+        <Button
+          variant="secondary"
+          isDestructive
+          onClick={() => setIsConfirming(true)}
+          data-automation-id="reinstall-button"
+          __next40pxDefaultSize
+        >
+          {__('Reinstall now', 'mailpoet')}
+        </Button>
+      </div>
+      <AlertDialog.Root
+        open={isConfirming}
+        onOpenChange={setIsConfirming}
+        onConfirm={async () => {
+          const result = (await reinstall()) as unknown as ReinstallResult;
+          if (result.type === 'SAVE_FAILED') {
+            return { close: false, error: result.error.join(' ') };
+          }
+          window.location.href = `admin.php?page=${MailPoet.mainPageSlug}`;
+          return { close: false };
+        }}
+      >
+        <AlertDialog.Popup
+          intent="irreversible"
+          title={__('Reinstall MailPoet?', 'mailpoet')}
+          description={__(
+            'This permanently deletes all MailPoet data, including subscribers, lists, emails, forms and settings, then reinstalls the plugin.',
+            'mailpoet',
+          )}
+          confirmButtonText={__('Delete and reinstall', 'mailpoet')}
+        />
+      </AlertDialog.Root>
+    </SettingBlock>
+  );
+}
