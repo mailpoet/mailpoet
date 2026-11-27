@@ -208,6 +208,7 @@ export function normalizeSettings(data: Record<string, unknown>): Settings {
         ),
         data: asObject({
           is_approved: isTruthy,
+          expire_at: asIs,
         }),
         code: asIs,
         access_restriction: accessRestriction,

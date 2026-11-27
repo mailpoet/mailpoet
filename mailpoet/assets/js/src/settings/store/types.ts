@@ -130,6 +130,7 @@ export type Settings = {
         support_tier: string;
         site_active_subscriber_limit: number;
         is_approved: boolean;
+        expire_at?: string;
       };
       code: number;
       access_restriction: AccessRestriction | null;
