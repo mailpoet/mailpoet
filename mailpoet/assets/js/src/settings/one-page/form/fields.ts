@@ -101,22 +101,20 @@ export function textField(
     type: options.type ?? 'text',
     placeholder: options.placeholder,
     Edit: options.textarea ? { control: 'textarea', rows: 10 } : undefined,
-    isValid:
-      options.required || options.validate
-        ? {
-            required: options.required,
-            custom: options.validate
-              ? (item: Settings) => {
-                  // A custom check replaces DataForm's own email check.
-                  const value = get(item, id) as string;
-                  if (options.type === 'email' && value && !isEmail(value)) {
-                    return __('Enter a valid email address.', 'mailpoet');
-                  }
-                  return options.validate(item);
-                }
-              : undefined,
-          }
-        : undefined,
+    isValid: {
+      required: options.required,
+      // Email fields use MailPoet's email rule, like the rest of MailPoet.
+      custom:
+        options.type === 'email' || options.validate
+          ? (item: Settings) => {
+              const value = get(item, id) as string;
+              if (options.type === 'email' && value && !isEmail(value)) {
+                return __('Enter a valid email address.', 'mailpoet');
+              }
+              return options.validate?.(item) ?? null;
+            }
+          : undefined,
+    },
     getValue: ({ item }) => (get(item, id) as unknown) ?? '',
     setValue: ({ value }) =>
       partialSettings(

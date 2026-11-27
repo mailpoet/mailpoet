@@ -78,4 +78,16 @@ describe('settings text fields', () => {
     expect(validate('')).to.equal('Enter the address to send stats to.');
     expect(validate('me@example.com')).to.equal(null);
   });
+
+  it('checks the format of an email field without its own check', () => {
+    const replyTo = loadFields().textField('reply.address', 'Reply-to email', {
+      type: 'email',
+    });
+    expect(
+      replyTo.isValid.custom(
+        { reply: { address: 'not-an-email' } } as unknown as Settings,
+        undefined,
+      ),
+    ).to.be.a('string');
+  });
 });
