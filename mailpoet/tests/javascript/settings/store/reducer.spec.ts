@@ -3,8 +3,8 @@ import { isTruthy } from 'common/utils';
 
 type Reducer = (
   state: unknown,
-  action: { type: 'SET_ERROR_FLAG'; value: boolean; source: string },
-) => { flags: { error: boolean } };
+  action: { type: string } & Record<string, unknown>,
+) => { flags: { error: boolean }; save: { hasUnsavedChanges: boolean } };
 type ModuleLoader = (
   request: string,
   parent: unknown,
@@ -76,5 +76,34 @@ describe('settings error flag', () => {
       false,
     );
     expect(state.flags.error).to.equal(false);
+  });
+});
+
+describe('settings unsaved changes', () => {
+  before(loadReducerWithMockedCommon);
+
+  after(() => {
+    delete testRequire.cache[testRequire.resolve(createReducerPath)];
+    delete testRequire.cache[testRequire.resolve(normalizeSettingsPath)];
+  });
+
+  it('compares changes with the last saved settings', () => {
+    const loaded = {
+      data: { logging: 'errors' },
+      originalData: { logging: 'errors' },
+      save: { inProgress: false, error: null, hasUnsavedChanges: false },
+    };
+    const changed = reducer(loaded, {
+      type: 'SET_SETTING',
+      path: ['logging'],
+      value: 'everything',
+    });
+    const saved = reducer(changed, { type: 'SAVE_DONE' });
+    const changedBack = reducer(saved, {
+      type: 'SET_SETTING',
+      path: ['logging'],
+      value: 'errors',
+    });
+    expect(changedBack.save.hasUnsavedChanges).to.equal(true);
   });
 });
