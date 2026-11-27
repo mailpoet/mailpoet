@@ -53,6 +53,7 @@ class AssetsController {
 
   public function setupSettingsDependencies(): void {
     $this->enqueueJsEntrypoint('settings');
+    $this->setupDataViewsDependencies();
   }
 
   public function setupTagsDependencies(): void {
