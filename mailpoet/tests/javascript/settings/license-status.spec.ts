@@ -5,7 +5,6 @@ const activeKey = {
   isKeyValid: true,
   keyProblem: false,
   isMssTheSendingMethod: true,
-  isMssActiveForKey: true,
   isApproved: true,
   keyState: 'valid',
   expiresAt: null,
