@@ -9,7 +9,7 @@ import {
 } from '../fields';
 import { WooCommerceEmailControl } from '../action-controls';
 import { OnOffBadge } from '../parts';
-import type { SettingsContext, SettingsSection, SummaryProps } from '../types';
+import type { SettingsSection, SummaryProps } from '../types';
 import { listsField } from './signup';
 
 function WooCommerceEmailsBadge({ item }: SummaryProps) {
@@ -26,7 +26,7 @@ function CheckoutBadge({ item }: SummaryProps) {
   );
 }
 
-export function woocommerceSection(context: SettingsContext): SettingsSection {
+export function woocommerceSection(): SettingsSection {
   const optinEnabled = (settings: Settings) =>
     settings.woocommerce.optin_on_checkout.enabled === '1';
   return {
@@ -89,7 +89,6 @@ export function woocommerceSection(context: SettingsContext): SettingsSection {
           listsField(
             'woocommerce.optin_on_checkout.segments',
             __('Also subscribe to', 'mailpoet'),
-            context,
             {
               description: __(
                 'Leave empty to subscribe only to “WooCommerce Customers”.',
