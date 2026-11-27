@@ -183,10 +183,17 @@ ul.sending-method-benefits {
 
 // One-page settings: sections of collapsible cards. Setting rows inside a
 // card stack the label above its controls instead of the two-column grid.
-.mailpoet-settings-header .mailpoet-page-header-content {
-  align-items: center;
-  display: flex;
-  justify-content: space-between;
+.mailpoet-settings-header {
+  background: var(--wpds-color-background-surface-neutral-strong);
+  position: sticky;
+  top: var(--wp-admin--admin-bar--height, 32px);
+  z-index: 10;
+
+  .mailpoet-page-header-content {
+    align-items: center;
+    display: flex;
+    justify-content: space-between;
+  }
 
   .mailpoet-settings-save {
     margin: 0;
@@ -196,49 +203,105 @@ ul.sending-method-benefits {
 
 .mailpoet-settings-onepage {
   margin: 0 auto;
-  max-width: 800px;
+  max-width: 760px;
 
   > .mailpoet-settings-save {
     margin: 0;
     padding: var(--wpds-dimension-padding-lg) 0;
     text-align: right;
   }
+
+  // Linked cards land below the sticky header.
+  .dataforms-layouts-card__field {
+    scroll-margin-top: 120px;
+  }
+
+  // Title and badges on the first line, the description under them.
+  .dataforms-layouts-card__field-header-content {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--wpds-dimension-gap-xs) var(--wpds-dimension-gap-sm);
+    width: 100%;
+
+    > :first-child {
+      flex: 1 1 auto;
+    }
+  }
+
+  .dataforms-layouts-card__field-header-content-description,
+  .dataforms-layouts-card__field-summary {
+    display: contents;
+  }
+
+  .mailpoet-settings-card-description {
+    color: var(--wpds-color-foreground-content-neutral-weak);
+    flex-basis: 100%;
+    order: 2;
+  }
+
+  .mailpoet-settings-card-summary {
+    order: 1;
+  }
+
+  .mailpoet-settings-card-value {
+    border: 1px solid var(--wpds-color-stroke-surface-neutral);
+    border-radius: 2px;
+    padding: 0 var(--wpds-dimension-padding-xs);
+  }
+
+  // Settings that belong to the setting above them.
+  .dataforms-layouts-card__field
+    .dataforms-layouts-card__field
+    .dataforms-layouts__wrapper
+    .dataforms-layouts__wrapper:not(:empty):not(:has(> .dataforms-layouts-row__field)) {
+    border-left: 1px solid var(--wpds-color-stroke-surface-neutral-weak);
+    padding-left: var(--wpds-dimension-padding-lg);
+  }
+
+  // A titled group is a sub-section, not a child setting.
+  .dataforms-layouts-regular__header + .dataforms-layouts__wrapper {
+    border-left: 0;
+    padding-left: 0;
+  }
 }
 
-.mailpoet-settings-section {
+.mailpoet-settings-section + .mailpoet-settings-section {
+  margin-top: var(--wpds-dimension-gap-xl);
+}
+
+.mailpoet-settings-onepage,
+.dataforms-layouts-panel__modal {
+  .mailpoet-settings-field-help,
+  .mailpoet-settings-note {
+    color: var(--wpds-color-foreground-content-neutral-weak);
+    margin: 0;
+  }
+
+  .mailpoet-settings-note {
+    display: block;
+  }
+
+  .mailpoet-settings-inline-row,
+  .mailpoet-settings-license-key-row {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--wpds-dimension-gap-sm);
+  }
+
+  .mailpoet-settings-license-key-row .key-activation-messages {
+    flex-basis: 100%;
+  }
+
+  .mailpoet-settings-shortcode {
+    padding: var(--wpds-dimension-padding-xs) var(--wpds-dimension-padding-sm);
+  }
+}
+
+.mailpoet-settings-modal-footer {
   display: flex;
-  flex-direction: column;
-  gap: var(--wpds-dimension-gap-md);
-  margin-top: var(--wpds-dimension-gap-2xl);
-}
-
-.mailpoet-settings-card-summary {
-  color: var(--wpds-color-foreground-content-neutral-weak);
-}
-
-.mailpoet-settings-card .mailpoet-settings-grid {
-  display: block;
-  margin: 0;
-
-  .mailpoet-settings-label,
-  .mailpoet-settings-inputs {
-    background: none;
-    padding: 0;
-  }
-
-  .mailpoet-settings-label {
-    border-top: 1px solid var(--wpds-color-stroke-surface-neutral-weak);
-    margin-top: var(--wpds-dimension-gap-lg);
-    padding-top: var(--wpds-dimension-gap-lg);
-  }
-
-  > .mailpoet-settings-label:first-child {
-    border-top: 0;
-    margin-top: 0;
-    padding-top: 0;
-  }
-
-  .mailpoet-settings-inputs {
-    margin-top: var(--wpds-dimension-gap-sm);
-  }
+  gap: var(--wpds-dimension-gap-sm);
+  justify-content: flex-end;
+  margin-top: var(--wpds-dimension-gap-lg);
 }
