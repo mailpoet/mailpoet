@@ -151,8 +151,11 @@ Module.updateEditedTemplate = function () {
 
 // Template mode: autosave saves the body, so the thumbnail is updated once
 // the user stops editing. Making a thumbnail on every autosave is too slow.
-Module.scheduleTemplateThumbnail = _.debounce(function () {
-  if (Module.isSavingTemplate) return;
+Module._updateTemplateThumbnail = _.debounce(function () {
+  if (Module.isSavingTemplate) {
+    Module.isThumbnailPending = false;
+    return;
+  }
   fromNewsletter(App.toJSON())
     .then(function (thumbnail) {
       return MailPoet.Ajax.post({
@@ -167,8 +170,21 @@ Module.scheduleTemplateThumbnail = _.debounce(function () {
     })
     .catch(function () {
       // The template keeps its old thumbnail until the next save.
+    })
+    .then(function () {
+      Module.isThumbnailPending = false;
     });
 }, 5000);
+
+Module.scheduleTemplateThumbnail = function () {
+  Module.isThumbnailPending = true;
+  Module._updateTemplateThumbnail();
+};
+
+Module.cancelTemplateThumbnail = function () {
+  Module._updateTemplateThumbnail.cancel();
+  Module.isThumbnailPending = false;
+};
 
 Module.exportTemplate = function (options) {
   return fromNewsletter(App.toJSON()).then(function (thumbnail) {
@@ -449,7 +465,7 @@ Module.SaveView = Marionette.View.extend({
     if (Module.isSavingTemplate) return;
     Module.isSavingTemplate = true;
     Module._cancelAutosave();
-    Module.scheduleTemplateThumbnail.cancel();
+    Module.cancelTemplateThumbnail();
     Module.save()
       .then(Module.updateEditedTemplate)
       .then(function () {
@@ -768,7 +784,8 @@ Module.onHistoryUpdate = function onHistoryUpdate() {
 Module.beforeExitWithUnsavedChanges = function (e) {
   var message;
   var event;
-  if (saveTimeout) {
+  // The template thumbnail is made in this tab, so leaving loses it.
+  if (saveTimeout || Module.isThumbnailPending || Module.isSavingTemplate) {
     message = __(
       'There are unsaved changes which will be lost if you leave this page.',
       'mailpoet',
