@@ -54,6 +54,7 @@ export function Captcha() {
         missingRecaptchaInvisibleToken ||
         missingTurnstileToken ||
         missingTurnstileSecret,
+      'captcha',
     );
   }, [
     missingRecaptchaCheckboxSecret,

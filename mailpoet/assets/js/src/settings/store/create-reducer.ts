@@ -8,6 +8,7 @@ import {
   TestEmailState,
 } from './types';
 import { normalizeSettings } from './normalize-settings';
+import { setErrorSource } from './error-sources';
 
 export function createReducer(defaultValue: State) {
   let keyActivation: KeyActivationState;
@@ -44,8 +45,21 @@ export function createReducer(defaultValue: State) {
 
         return newState;
       }
-      case 'SET_ERROR_FLAG':
-        return { ...state, flags: { ...state.flags, error: !!action.value } };
+      case 'SET_ERROR_FLAG': {
+        const errorSources = setErrorSource(
+          state.flags.errorSources ?? {},
+          action.source,
+          !!action.value,
+        );
+        return {
+          ...state,
+          flags: {
+            ...state.flags,
+            errorSources,
+            error: Object.values(errorSources).some(Boolean),
+          },
+        };
+      }
       case 'SAVE_STARTED':
         return {
           ...state,
