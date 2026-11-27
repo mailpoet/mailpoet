@@ -40,6 +40,15 @@ Paths are relative to `mailpoet/`.
 - `assets/js/src/` – admin and public frontend, compiled to `assets/dist/`. `views/` – Twig templates.
 - `tests/` – `unit/`, `integration/`, `acceptance/`, `javascript/`, `performance/`; data factories in `tests/DataFactories/`.
 
+## Settings page
+
+The Settings page (`assets/js/src/settings/`) is moving to one page of sections and collapsible cards behind the `settings_one_page` feature flag; the tabbed page is still the default. See “Settings page” in the root `README.md` for the structure.
+
+- Put a new setting in the card where users would look for it (`one-page/cards.tsx`), grouped by task, not by how technical it is. Use Advanced only for settings most sites never change.
+- While the flag exists, add it to the matching tab component in `pages/` too.
+- A setting that validates input calls `setErrorFlag(hasError, '<setting-name>')` with its own name.
+- A new card needs an id in `one-page/navigation.ts` (`CARD_IDS`), a description, and a summary when its value helps at a glance. Link to settings with `admin.php?page=mailpoet-settings#/<card-id>`, not old tab names.
+
 ## Code rules
 
 Paths are relative to `mailpoet/`.
