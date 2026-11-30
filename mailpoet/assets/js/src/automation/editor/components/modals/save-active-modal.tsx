@@ -27,8 +27,8 @@ export function SaveActiveModal({
   );
   const [isBusy, setIsBusy] = useState<boolean>(false);
 
-  // translators: %s is the name of the automation.
   const title = sprintf(
+    // translators: %s is the name of the automation.
     __('Save changes to the "%s" automation?', 'mailpoet'),
     automationName,
   );

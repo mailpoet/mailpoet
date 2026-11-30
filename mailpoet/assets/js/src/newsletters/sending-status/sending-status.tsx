@@ -68,8 +68,9 @@ const statusLabels = {
   failed: __('Failed', 'mailpoet'),
 };
 
-// translators: an email sending status: unprocessed, sent or failed
-const sendingStatusLabel = __('Sending status', 'mailpoet');
+const sendingStatusLabel =
+  // translators: an email sending status: unprocessed, sent or failed
+  __('Sending status', 'mailpoet');
 
 function StatsLink({ newsletter }: { newsletter: Newsletter }) {
   if (!newsletter.id || !newsletter.subject || !newsletter.sent) return null;

@@ -37,8 +37,12 @@ function ReviewRequest({
   return (
     <div className="mailpoet_review_request">
       <img src={reviewRequestIllustrationUrl} height="280" width="280" alt="" />
-      {/* translators: After a user gives us positive feedback via the NPS poll, we ask them to review our plugin on WordPress.org. */}
-      <h2>{__('Thank you! Time to tell the world?', 'mailpoet')}</h2>
+      <h2>
+        {
+          // translators: After a user gives us positive feedback via the NPS poll, we ask them to review our plugin on WordPress.org.
+          __('Thank you! Time to tell the world?', 'mailpoet')
+        }
+      </h2>
       <p>
         {sprintf(
           __(
@@ -56,8 +60,10 @@ function ReviewRequest({
           rel="noopener noreferrer"
           className="button button-primary"
         >
-          {/* translators: Review our plugin on WordPress.org. */}
-          {__('Rate us now', 'mailpoet')}
+          {
+            // translators: Review our plugin on WordPress.org.
+            __('Rate us now', 'mailpoet')
+          }
         </a>
       </p>
       <p>

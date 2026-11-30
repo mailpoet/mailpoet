@@ -28,8 +28,10 @@ function getFormPlacement(settings: FormListingItem['settings']): string {
   if (placements.length > 0) {
     return placements.join(', ');
   }
-  // translators: form placement via theme widget
-  return __('Others (widget)', 'mailpoet');
+  return (
+    // translators: form placement via theme widget
+    __('Others (widget)', 'mailpoet')
+  );
 }
 
 function renderDateTime(value: string | null): JSX.Element {
