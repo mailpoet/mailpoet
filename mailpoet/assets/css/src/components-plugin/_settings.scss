@@ -213,6 +213,23 @@ ul.sending-method-benefits {
     justify-content: space-between;
   }
 
+  h1.wp-heading-inline {
+    font-size: 15px;
+    font-weight: 500;
+    padding: 0;
+  }
+
+  // The MailPoet mark in the brand orange of the MailPoet logo.
+  .mailpoet-settings-header-logo {
+    display: flex;
+
+    svg {
+      fill: #ff5301;
+      height: 24px;
+      width: 24px;
+    }
+  }
+
   .mailpoet-settings-save {
     margin: 0;
     padding: 0;
@@ -283,6 +300,41 @@ ul.sending-method-benefits {
   .dataforms-layouts-regular__header + .dataforms-layouts__wrapper {
     border-left: 0;
     padding-left: 0;
+  }
+}
+
+// Like the design: each section is one card, its settings are rows
+// split by lines, not cards inside the card.
+.mailpoet-settings-section > .dataforms-layouts__wrapper {
+  > .dataforms-layouts-card__field {
+    // The section title.
+    > :first-child {
+      border-bottom: 1px solid var(--wpds-color-stroke-surface-neutral-weak);
+    }
+
+    > :last-child {
+      padding: 0;
+
+      > .dataforms-layouts__wrapper {
+        gap: 0;
+
+        // A setting row.
+        > .dataforms-layouts-card__field {
+          border: 0;
+          border-radius: 0;
+
+          + .dataforms-layouts-card__field {
+            border-top: 1px solid var(--wpds-color-stroke-surface-neutral-weak);
+          }
+
+          // The row's header, inside its heading wrapper.
+          > :first-child > :first-child {
+            padding-bottom: var(--wpds-dimension-padding-lg);
+            padding-top: var(--wpds-dimension-padding-lg);
+          }
+        }
+      }
+    }
   }
 }
 
