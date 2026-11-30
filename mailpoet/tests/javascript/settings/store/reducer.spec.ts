@@ -106,4 +106,20 @@ describe('settings unsaved changes', () => {
     });
     expect(changedBack.save.hasUnsavedChanges).to.equal(true);
   });
+
+  it('marks only the given settings saved when something else saved them', () => {
+    const edited = setLogging(
+      reducer(loaded, {
+        type: 'SET_SETTING',
+        path: ['sender', 'address'],
+        value: 'shop@example.com',
+      }),
+      'everything',
+    );
+    const saved = reducer(edited, {
+      type: 'SETTINGS_SAVED',
+      paths: [['sender', 'address']],
+    });
+    expect(saved.save.hasUnsavedChanges).to.equal(true);
+  });
 });

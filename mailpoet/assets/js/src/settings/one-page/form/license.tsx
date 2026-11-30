@@ -6,6 +6,7 @@ import { KeyInput } from 'common/premium-key/key-input';
 import { KeyActivationButton } from 'common/premium-key/key-activation-button';
 import { FromAddressModal } from '../../pages/key-activation/key-activation';
 import { hasKeyProblem, isKeyValidForMss } from '../key-status';
+import { useSenderContext } from './sender-context';
 import { getLicenseStatus, LicenseStatus } from './license-status';
 import { ExternalLink, StatusBadge } from './parts';
 
@@ -99,6 +100,7 @@ export function useIsSendingPausedByKey(): boolean {
 
 export function LicenseKeyControl() {
   const isPaused = useIsSendingPausedByKey();
+  const { addAuthorizedEmail } = useSenderContext();
   return (
     <div className="mailpoet-settings-license-key">
       {isPaused && <SendingPausedNotice />}
@@ -121,7 +123,7 @@ export function LicenseKeyControl() {
           {__('Get your activation key', 'mailpoet')}
         </ExternalLink>
       </p>
-      <FromAddressModal />
+      <FromAddressModal onAuthorized={addAuthorizedEmail} />
     </div>
   );
 }
