@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { __, _n, sprintf } from '@wordpress/i18n';
-import { Button } from '@wordpress/components';
 import type { DataFormControlProps } from '@wordpress/dataviews';
 import {
+  Button,
+  Link as UiLink,
   Field,
   Fieldset,
   InputControl,
@@ -71,9 +72,9 @@ function MssKeyLine() {
         <ExternalLink href={sendingWindow.mailpoet_free_plan_url}>
           {__('Get a free plan', 'mailpoet')}
         </ExternalLink>{' '}
-        <Link className="mailpoet-link" to="/premium">
+        <UiLink render={<Link to="/premium" />}>
           {__('Enter your key', 'mailpoet')}
-        </Link>
+        </UiLink>
       </p>
     );
   }
@@ -124,15 +125,15 @@ function MethodSummary({
   const webHosts = useSelector('getWebHosts');
   const { name, detail } = methodSummary(data, webHosts);
   return (
-    <div className="mailpoet-settings-method">
+    <Stack direction="row" align="center" gap="sm" wrap="wrap">
       <span>
         <strong>{name}</strong>
         {detail && <> · {detail}</>}
       </span>
-      <Button variant="secondary" size="compact" onClick={onChange}>
+      <Button variant="outline" size="compact" onClick={onChange}>
         {__('Change sending method', 'mailpoet')}
       </Button>
-    </div>
+    </Stack>
   );
 }
 
@@ -309,7 +310,7 @@ export function TestEmailControl({ data }: ControlProps) {
         'mailpoet',
       )}
     >
-      <div className="mailpoet-settings-inline-row">
+      <Stack direction="row" align="center" gap="sm">
         <InputControl
           type="email"
           label={__('Send the test to', 'mailpoet')}
@@ -318,18 +319,17 @@ export function TestEmailControl({ data }: ControlProps) {
           onValueChange={(value) => setEmail(`${value}`)}
         />
         <Button
-          variant="secondary"
-          disabled={!email || isSending}
-          isBusy={isSending}
+          variant="outline"
+          disabled={!email}
+          loading={isSending}
           onClick={() => {
             setSentTo(email);
             void sendTestEmail(email, data.mta);
           }}
-          __next40pxDefaultSize
         >
           {__('Send test email', 'mailpoet')}
         </Button>
-      </div>
+      </Stack>
       {/* Only results of a test sent from this dialog. */}
       {sentTo && state === TestEmailState.SUCCESS && (
         <Notice.Root intent="success">

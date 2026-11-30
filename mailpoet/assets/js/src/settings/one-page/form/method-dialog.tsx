@@ -1,10 +1,9 @@
 import { useContext, useMemo, useState } from 'react';
 import { merge, cloneDeep, get, set } from 'lodash';
 import { __ } from '@wordpress/i18n';
-import { Button, Modal } from '@wordpress/components';
 import { DataForm, useFormValidity } from '@wordpress/dataviews';
 import type { Form } from '@wordpress/dataviews';
-import { Notice } from '@wordpress/ui';
+import { Button, Dialog, Notice } from '@wordpress/ui';
 import { GlobalContext } from 'context';
 import { t } from 'common/functions/t';
 import { useAction, useSelector } from 'settings/store/hooks';
@@ -81,52 +80,58 @@ export function MethodDialog({
   };
 
   return (
-    <Modal
-      title={__('Sending method', 'mailpoet')}
-      onRequestClose={cancel}
-      size="medium"
+    <Dialog.Root
+      open
+      onOpenChange={(open) => {
+        if (!open) {
+          cancel();
+        }
+      }}
     >
-      <DataForm<Settings>
-        data={draft}
-        fields={methodForm.fields}
-        form={methodForm.form}
-        validity={validity}
-        onChange={(edits) => setChanges((current) => merge({}, current, edits))}
-      />
-      {errors.length > 0 && (
-        <Notice.Root intent="error">
-          <Notice.Description>{errors.join(' ')}</Notice.Description>
-        </Notice.Root>
-      )}
-      {hasPageError && (
-        <p className="mailpoet-settings-field-help">
-          {__(
-            'Fix the errors on the Settings page first, then save here.',
-            'mailpoet',
+      <Dialog.Popup size="medium" className="mailpoet-settings-dialog">
+        <Dialog.Header>
+          <Dialog.Title>{__('Sending method', 'mailpoet')}</Dialog.Title>
+          <Dialog.CloseIconButton disabled={isSaving} />
+        </Dialog.Header>
+        <Dialog.Content>
+          <DataForm<Settings>
+            data={draft}
+            fields={methodForm.fields}
+            form={methodForm.form}
+            validity={validity}
+            onChange={(edits) =>
+              setChanges((current) => merge({}, current, edits))
+            }
+          />
+          {errors.length > 0 && (
+            <Notice.Root intent="error">
+              <Notice.Description>{errors.join(' ')}</Notice.Description>
+            </Notice.Root>
           )}
-        </p>
-      )}
-      <div className="mailpoet-settings-modal-footer">
-        <Button
-          variant="tertiary"
-          onClick={cancel}
-          disabled={isSaving}
-          __next40pxDefaultSize
-        >
-          {__('Cancel', 'mailpoet')}
-        </Button>
-        <Button
-          variant="primary"
-          disabled={!isValid || hasPageError || isSaving}
-          isBusy={isSaving}
-          onClick={() => {
-            void save();
-          }}
-          __next40pxDefaultSize
-        >
-          {__('Save', 'mailpoet')}
-        </Button>
-      </div>
-    </Modal>
+          {hasPageError && (
+            <p className="mailpoet-settings-field-help">
+              {__(
+                'Fix the errors on the Settings page first, then save here.',
+                'mailpoet',
+              )}
+            </p>
+          )}
+        </Dialog.Content>
+        <Dialog.Footer>
+          <Button variant="minimal" onClick={cancel} disabled={isSaving}>
+            {__('Cancel', 'mailpoet')}
+          </Button>
+          <Button
+            disabled={!isValid || hasPageError}
+            loading={isSaving}
+            onClick={() => {
+              void save();
+            }}
+          >
+            {__('Save', 'mailpoet')}
+          </Button>
+        </Dialog.Footer>
+      </Dialog.Popup>
+    </Dialog.Root>
   );
 }
