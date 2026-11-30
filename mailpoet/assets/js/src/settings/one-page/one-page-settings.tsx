@@ -6,8 +6,10 @@ import { PageHeader } from 'common/page-header/page-header';
 import MailPoetIcon from 'mailpoet-custom-email-editor-blocks/powered-by-mailpoet/mailpoet-icon';
 import { SaveButton } from '../components';
 import { SettingsPage } from './settings-page';
+import { useIsSendingPausedByKey } from './form/license';
 
 export function OnePageSettings() {
+  const isPausedByKey = useIsSendingPausedByKey();
   return (
     <HashRouter>
       <Routes>
@@ -29,7 +31,8 @@ export function OnePageSettings() {
                   label={__('Save changes', 'mailpoet')}
                 />
               </PageHeader>
-              <MssAccessNotices />
+              {/* The License key card explains an invalid key. */}
+              <MssAccessNotices hideInvalidKeyNotice={isPausedByKey} />
               <UnsavedChangesNotice storeName="mailpoet-settings" />
               <SettingsPage />
             </>

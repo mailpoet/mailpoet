@@ -16,6 +16,8 @@ type KeyState = {
 type KeyActivationButtonPropType = {
   label: string;
   isFullWidth?: boolean;
+  // For pages that explain the key's state themselves.
+  hideMessages?: boolean;
 };
 
 const reloadPageAfterKeyActivation = () => {
@@ -28,6 +30,7 @@ const reloadPageAfterKeyActivation = () => {
 export function KeyActivationButton({
   label,
   isFullWidth = false,
+  hideMessages = false,
 }: KeyActivationButtonPropType) {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { notices } = useContext<any>(GlobalContext);
@@ -105,7 +108,8 @@ export function KeyActivationButton({
       >
         {label}
       </Button>
-      {state.isKeyValid !== null &&
+      {!hideMessages &&
+        state.isKeyValid !== null &&
         Messages(
           state,
           showPendingApprovalNotice,
