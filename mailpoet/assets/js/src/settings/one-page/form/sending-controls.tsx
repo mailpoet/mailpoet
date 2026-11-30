@@ -90,8 +90,6 @@ function MssKeyLine() {
   );
 }
 
-// Choosing the Sending Service needs a key that covers it. Without one,
-// the choice takes the user to the License key card instead.
 function methodSummary(
   data: Settings,
   webHosts: Record<string, { name: string }>,
@@ -136,6 +134,8 @@ function MethodSummary({
   );
 }
 
+// Choosing the Sending Service needs a key that covers it. Without one,
+// the choice takes the user to the License key card instead.
 export function SendWithControl({
   data,
   onChange,
