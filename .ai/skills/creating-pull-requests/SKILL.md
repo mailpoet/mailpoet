@@ -39,7 +39,7 @@ Create pull requests ready for review, not as drafts, and follow the repositoryâ
 
 6. **Push and create the PR** â€” `git push -u origin <branch>`, then `gh pr create` with the filled template as the body. Add `--draft` only when asked for a draft
 7. **Follow template sections exactly** - Not all sections are mandatory, use `_N/A_` for non-applicable ones
-8. There are some checkboxes on the bottom of the template, only check the ones that are applicable.
+8. There are some checkboxes on the bottom of the template, only check the ones that are applicable. Tick the translations box only after checking every new or changed string against `AGENTS.md` (Strings and names).
 
 ## Code Review Notes Section
 

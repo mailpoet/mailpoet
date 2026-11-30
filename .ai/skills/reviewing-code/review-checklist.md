@@ -21,6 +21,8 @@ Used by Step 3 of the `reviewing-code` skill.
 - **PHP:** Is DI used correctly? Are WordPress functions called via `WP\Functions`? Are entities/repositories following Doctrine patterns?
 - **Frontend:** Are components well-structured? Is state management appropriate? Are named exports used?
 - **Other file types:** Are they written properly, named according the correct standards?
+- Strings: does every new or changed user-facing string use the name the UI already has for that thing? Flag a new term for an existing concept, and a new term the PR doesn’t name in Code review notes.
+- Strings: does a string with a word that has several meanings (issue, post, list, send…) or that points outside the sentence (“this one”, “the next one”) have a `translators:` comment directly above `__(` (in JS inside the expression, see `AGENTS.md`), or `_x()` where one English word needs two translations? Is the translations checkbox ticked only when the strings were checked?
 - Is the code well-organized -- right files, right namespaces, right directories?
 - Are there any design concerns?
 - Scalability: will any new or changed query stay fast at scale (large subscriber, sending, and statistics tables)? Watch for non-sargable `LIKE '%term%'`, JOINs added to listing/count queries, N+1 loops, unbounded scans, and missing indexes -- see the `sql-performance` skill.
