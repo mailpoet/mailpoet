@@ -55,6 +55,7 @@ class ShortcodesHelper {
           'shortcode' => '[newsletter:post_title]',
         ],
         [
+          /* translators: Shortcode label. A post notification regularly sends an email with the latest posts; the number counts those emails: 1 for the first, 2 for the second, and so on. */
           'text' => __('Issue Number', 'mailpoet'),
           'shortcode' => '[newsletter:number]',
         ],
