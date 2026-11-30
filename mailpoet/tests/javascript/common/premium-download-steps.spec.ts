@@ -336,7 +336,19 @@ describe('Premium download steps', function premiumDownloadSteps() {
       findByText('a', 'Open the upload screen').getAttribute('href'),
     ).to.equal('https://example.com/wp-admin/plugin-install.php?tab=upload');
     expect(findByText('button', 'Add MailPoet Premium')).to.equal(undefined);
-    expect(ajaxActions).to.deep.equal(['getDownloadForm']);
+    expect(ajaxActions).to.have.members(['getDownloadForm', 'getStatus']);
+  });
+
+  it('goes straight to Activate when Premium was installed before the modal opened', async () => {
+    status.premium_plugin_installed = true;
+    const received: PremiumPluginStatus[] = [];
+
+    await renderSteps({
+      type: 'download',
+      onInstalled: (s) => received.push(s),
+    });
+
+    expect(received).to.deep.equal([status]);
   });
 
   it('tracks download clicks and upload screen opens', async () => {

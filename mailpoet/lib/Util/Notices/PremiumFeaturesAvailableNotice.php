@@ -93,7 +93,7 @@ class PremiumFeaturesAvailableNotice {
   private function renderUploadStep(): string {
     return Helpers::replaceLinkTags(
       esc_html__('Then upload it under [link]Plugins → Add New → Upload Plugin[/link].', 'mailpoet'),
-      esc_url($this->wp->adminUrl('plugin-install.php?tab=upload')),
+      esc_url($this->wp->networkAdminUrl('plugin-install.php?tab=upload')),
       []
     );
   }

@@ -68,11 +68,12 @@ export function PremiumDownloadSteps({
     }
   }, [action]);
 
-  // The upload happens in another tab, so check again whenever the merchant comes back.
+  // The upload happens in another tab, and the page-load data goes stale, so check on open and on return.
   useEffect(() => {
     const onFocus = () => {
       void checkStatus();
     };
+    onFocus();
     window.addEventListener('focus', onFocus);
     return () => window.removeEventListener('focus', onFocus);
   }, [checkStatus]);

@@ -134,6 +134,10 @@ class Functions {
     return admin_url($path, $scheme);
   }
 
+  public function networkAdminUrl($path = '', $scheme = 'admin') {
+    return network_admin_url($path, $scheme);
+  }
+
   public function getAvatarUrl($idOrEmail, $args = null) {
     return get_avatar_url($idOrEmail, $args);
   }

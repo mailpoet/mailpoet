@@ -57,7 +57,7 @@ class Premium extends APIEndpoint {
     return $this->successResponse([
       'url' => $this->premiumInstaller->buildDownloadUrl(),
       'api_key' => $this->premiumInstaller->getPremiumKey(),
-      'upload_url' => $this->wp->adminUrl('plugin-install.php?tab=upload'),
+      'upload_url' => $this->wp->networkAdminUrl('plugin-install.php?tab=upload'),
       'is_dotcom' => $this->dotcomHelperFunctions->isDotcom(),
     ]);
   }

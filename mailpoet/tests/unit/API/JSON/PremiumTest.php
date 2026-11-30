@@ -18,7 +18,7 @@ class PremiumTest extends \MailPoetUnitTest {
     ]);
     $wp = $this->makeEmpty(WPFunctions::class, [
       'currentUserCan' => true,
-      'adminUrl' => function ($path) {
+      'networkAdminUrl' => function ($path) {
         return 'https://example.com/wp-admin/' . $path;
       },
     ]);

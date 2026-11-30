@@ -51,7 +51,7 @@ class PremiumFeaturesAvailableNoticeTest extends \MailPoetTest {
     $displayedNotice->displayWPNotice();
     $output = ob_get_clean();
 
-    $this->assertHtmlHasTag((string)$output, 'a', ['href' => admin_url('plugin-install.php?tab=upload')]);
+    $this->assertHtmlHasTag((string)$output, 'a', ['href' => network_admin_url('plugin-install.php?tab=upload')]);
   }
 
   public function testActivateLinkIsShownWhenPluginIsAlreadyInstalled(): void {
