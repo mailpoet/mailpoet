@@ -205,7 +205,8 @@ ul.sending-method-benefits {
   }
 
   // wp-admin pads every .wrap h1; the Page title aligns on its own.
-  h1 {
+  // .wrap matches wp-admin's own rule, which may load after this file.
+  .wrap & h1 {
     padding: 0;
   }
 
