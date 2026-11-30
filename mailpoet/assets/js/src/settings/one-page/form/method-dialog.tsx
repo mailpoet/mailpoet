@@ -82,8 +82,9 @@ export function MethodDialog({
   return (
     <Dialog.Root
       open
-      onOpenChange={(open) => {
-        if (!open) {
+      onOpenChange={(open, details) => {
+        // A field inside, such as list suggestions, already used this Esc.
+        if (!open && !details.event?.defaultPrevented) {
           cancel();
         }
       }}
@@ -122,7 +123,7 @@ export function MethodDialog({
             {__('Cancel', 'mailpoet')}
           </Button>
           <Button
-            disabled={!isValid || hasPageError}
+            disabled={!isValid || hasPageError || isSaving}
             loading={isSaving}
             onClick={() => {
               void save();
