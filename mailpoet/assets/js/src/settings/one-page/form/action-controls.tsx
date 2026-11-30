@@ -1,8 +1,9 @@
 import { useContext, useState } from 'react';
 import { __ } from '@wordpress/i18n';
-import { Button } from '@wordpress/components';
+// @wordpress/ui has no destructive button style yet.
+import { Button as ComponentsButton } from '@wordpress/components';
 import type { DataFormControlProps } from '@wordpress/dataviews';
-import { AlertDialog, CheckboxControl } from '@wordpress/ui';
+import { AlertDialog, Button, CheckboxControl } from '@wordpress/ui';
 import { MailPoet } from 'mailpoet';
 import { GlobalContext } from 'context';
 import { useAction, useSelector } from 'settings/store/hooks';
@@ -83,12 +84,7 @@ function EditorButton({
   return (
     <SettingBlock label={label} help={help}>
       <div>
-        <Button
-          variant="secondary"
-          onClick={onClick}
-          disabled={disabled}
-          __next40pxDefaultSize
-        >
+        <Button variant="outline" onClick={onClick} disabled={disabled}>
           {buttonText}
         </Button>
       </div>
@@ -148,9 +144,8 @@ export function RecalculateScoresControl() {
     >
       <div>
         <Button
-          variant="secondary"
-          isBusy={isBusy}
-          disabled={isBusy}
+          variant="outline"
+          loading={isBusy}
           onClick={async () => {
             setIsBusy(true);
             const result = (await recalculateSubscribersScore()) as unknown as {
@@ -178,7 +173,6 @@ export function RecalculateScoresControl() {
               { scroll: true },
             );
           }}
-          __next40pxDefaultSize
         >
           {__('Recalculate scores', 'mailpoet')}
         </Button>
@@ -201,7 +195,7 @@ export function ReinstallControl() {
       )}
     >
       <div>
-        <Button
+        <ComponentsButton
           variant="secondary"
           isDestructive
           onClick={() => setIsConfirming(true)}
@@ -209,7 +203,7 @@ export function ReinstallControl() {
           __next40pxDefaultSize
         >
           {__('Reinstall now', 'mailpoet')}
-        </Button>
+        </ComponentsButton>
       </div>
       <AlertDialog.Root
         open={isConfirming}

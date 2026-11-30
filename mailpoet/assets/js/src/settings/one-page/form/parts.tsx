@@ -1,7 +1,7 @@
 import { ComponentProps, ReactNode } from 'react';
 import { get } from 'lodash';
 import { __ } from '@wordpress/i18n';
-import { Badge, Field, Stack } from '@wordpress/ui';
+import { Badge, Field, Link, Stack } from '@wordpress/ui';
 import { useSelector } from 'settings/store/hooks';
 
 export function StatusBadge({
@@ -53,17 +53,14 @@ export function ExternalLink({
   children: ReactNode;
 }) {
   return (
-    <a
-      className="mailpoet-link"
+    <Link
       href={href}
-      target="_blank"
-      rel="noopener noreferrer"
+      openInNewTab
       // Links also sit in card headers, which open and close on click.
       onClick={(event) => event.stopPropagation()}
     >
       {children}
-      <span aria-hidden="true"> ↗</span>
-    </a>
+    </Link>
   );
 }
 
