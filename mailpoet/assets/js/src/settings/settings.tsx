@@ -90,7 +90,8 @@ export function Settings() {
   );
   return (
     <>
-      <TopBar />
+      {/* The one-page layout has its own header with the logo. */}
+      {!isOnePage && <TopBar />}
       {isSaving && <Loading />}
       <GlobalNotices />
       <Notices />

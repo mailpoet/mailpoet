@@ -33,9 +33,10 @@ const showReEngagementNotice = (action, showError, showSuccess) => {
 type Props = {
   // The one-page settings header offers Save only once something changed.
   onlyWithChanges?: boolean;
+  label?: string;
 };
 
-export function SaveButton({ onlyWithChanges = false }: Props) {
+export function SaveButton({ onlyWithChanges = false, label }: Props) {
   const [clicked, setClicked] = useState(false);
   const isSaving = useSelector('isSaving');
   const hasUnsavedChanges = useSelector('hasUnsavedChanges');
@@ -90,7 +91,7 @@ export function SaveButton({ onlyWithChanges = false }: Props) {
         }
         onClick={onClick}
       >
-        {MailPoet.I18n.t('saveSettings')}
+        {label ?? MailPoet.I18n.t('saveSettings')}
       </Button>
     </div>
   );
