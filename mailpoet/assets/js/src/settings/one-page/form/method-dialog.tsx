@@ -95,15 +95,18 @@ export function MethodDialog({
           <Dialog.CloseIconButton disabled={isSaving} />
         </Dialog.Header>
         <Dialog.Content>
-          <DataForm<Settings>
-            data={draft}
-            fields={methodForm.fields}
-            form={methodForm.form}
-            validity={validity}
-            onChange={(edits) =>
-              setChanges((current) => merge({}, current, edits))
-            }
-          />
+          {/* The save already has these values; later edits would be lost. */}
+          <fieldset className="mailpoet-settings-fieldset" disabled={isSaving}>
+            <DataForm<Settings>
+              data={draft}
+              fields={methodForm.fields}
+              form={methodForm.form}
+              validity={validity}
+              onChange={(edits) =>
+                setChanges((current) => merge({}, current, edits))
+              }
+            />
+          </fieldset>
           {errors.length > 0 && (
             <Notice.Root intent="error">
               <Notice.Description>{errors.join(' ')}</Notice.Description>

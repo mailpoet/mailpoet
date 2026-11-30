@@ -358,6 +358,14 @@ ul.sending-method-benefits {
     flex-basis: 100%;
   }
 
+  // Only groups fields so they can be disabled together.
+  .mailpoet-settings-fieldset {
+    border: 0;
+    margin: 0;
+    min-width: 0;
+    padding: 0;
+  }
+
   .mailpoet-settings-shortcode {
     padding: var(--wpds-dimension-padding-xs) var(--wpds-dimension-padding-sm);
   }
