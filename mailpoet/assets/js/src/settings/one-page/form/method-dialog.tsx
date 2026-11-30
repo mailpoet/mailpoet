@@ -7,13 +7,11 @@ import { Button, Dialog, Notice } from '@wordpress/ui';
 import { GlobalContext } from 'context';
 import { t } from 'common/functions/t';
 import { useAction, useSelector } from 'settings/store/hooks';
-import type { Settings } from 'settings/store/types';
+import type { SaveResult, Settings } from 'settings/store/types';
 import type { SettingsField } from './fields';
 import { editsToSettingChanges } from './edits';
 
 export type MethodForm = { fields: SettingsField[]; form: Form };
-
-type SaveResult = { type: string; error?: string[] };
 
 // Edits the sending method on a copy of the settings. Save applies the
 // changes and saves all settings, like the Save button; Cancel drops them.
@@ -72,7 +70,7 @@ export function MethodDialog({
     if (result?.type !== 'SAVE_DONE') {
       // Keep the values from before the first failed save.
       setUndoApplied((previous) => merge({}, undo, previous));
-      setErrors(result?.error ?? []);
+      setErrors(result?.type === 'SAVE_FAILED' ? result.error ?? [] : []);
       return;
     }
     notices.success(<p>{t('settingsSaved')}</p>, { scroll: true });
