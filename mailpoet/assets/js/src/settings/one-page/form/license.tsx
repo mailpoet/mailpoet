@@ -1,6 +1,6 @@
 import { __, sprintf } from '@wordpress/i18n';
 import { dateI18n } from '@wordpress/date';
-import { Notice } from '@wordpress/ui';
+import { Notice, Stack } from '@wordpress/ui';
 import { useSelector, useSetting } from 'settings/store/hooks';
 import { KeyInput } from 'common/premium-key/key-input';
 import { KeyActivationButton } from 'common/premium-key/key-activation-button';
@@ -110,13 +110,19 @@ export function LicenseKeyControl() {
       >
         {__('Activation key', 'mailpoet')}
       </label>
-      <div className="mailpoet-settings-license-key-row">
+      <Stack
+        direction="row"
+        align="center"
+        gap="sm"
+        wrap="wrap"
+        className="mailpoet-settings-license-key-row"
+      >
         <KeyInput />
         <KeyActivationButton
           label={__('Verify', 'mailpoet')}
           hideMessages={isPaused}
         />
-      </div>
+      </Stack>
       <p className="mailpoet-settings-field-help">
         {__('It’s in your MailPoet account.', 'mailpoet')}{' '}
         <ExternalLink href="https://account.mailpoet.com/account?utm_source=plugin&utm_medium=settings&utm_campaign=activate-existing-plan&ref=settings-key-activation">

@@ -1,5 +1,5 @@
 import { __ } from '@wordpress/i18n';
-import { InputControl } from '@wordpress/ui';
+import { InputControl, Link } from '@wordpress/ui';
 import { useSelector } from 'settings/store/hooks';
 import { choiceField, customField } from '../fields';
 import { ReinstallControl } from '../action-controls';
@@ -49,9 +49,9 @@ function LinuxCronCommand() {
 function RolesControl() {
   const hasMembersPlugin = useSelector('hasMembersPlugin');
   return hasMembersPlugin ? (
-    <a className="mailpoet-link" href="?page=roles">
+    <Link href="?page=roles">
       {__('Manage roles and capabilities', 'mailpoet')}
-    </a>
+    </Link>
   ) : (
     <ExternalLink href="https://wordpress.org/plugins/members/">
       {__('Get the Members plugin', 'mailpoet')}
@@ -205,9 +205,9 @@ export function advancedSection(context: SettingsContext): SettingsSection {
               description: (
                 <>
                   {__('Logs plugin behaviour for diagnostics.', 'mailpoet')}{' '}
-                  <a className="mailpoet-link" href="?page=mailpoet-help#/logs">
+                  <Link href="?page=mailpoet-help#/logs">
                     {__('See the logs', 'mailpoet')}
-                  </a>
+                  </Link>
                 </>
               ),
             },
