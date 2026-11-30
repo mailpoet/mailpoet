@@ -7,7 +7,7 @@ import { AlertDialog, Button, CheckboxControl } from '@wordpress/ui';
 import { MailPoet } from 'mailpoet';
 import { GlobalContext } from 'context';
 import { useAction, useSelector } from 'settings/store/hooks';
-import type { Settings } from 'settings/store/types';
+import type { SaveResult, Settings } from 'settings/store/types';
 import { SettingBlock, WithLink } from './parts';
 
 type ControlProps = DataFormControlProps<Settings>;
@@ -94,14 +94,27 @@ function EditorButton({
 
 export function ConfirmationEmailControl({ data }: ControlProps) {
   const openEmailCustomizer = useAction('openEmailCustomizer');
+  const { notices } = useContext(GlobalContext);
   return (
     <EditorButton
       label={__('Confirmation email', 'mailpoet')}
       help={__('Opens in the MailPoet email editor.', 'mailpoet')}
       buttonText={__('Edit email', 'mailpoet')}
-      onClick={() =>
-        openEmailCustomizer(data.signup_confirmation.transactional_email_id)
-      }
+      onClick={async () => {
+        // It opens the editor on success; it only returns on a failure.
+        const result = (await openEmailCustomizer(
+          data.signup_confirmation.transactional_email_id,
+        )) as unknown as SaveResult | null;
+        if (result?.type === 'SAVE_FAILED') {
+          notices.error(
+            <p>
+              {result.error?.join(' ') ||
+                __('Couldn’t open the email editor. Try again.', 'mailpoet')}
+            </p>,
+            { scroll: true },
+          );
+        }
+      }}
     />
   );
 }
@@ -119,10 +132,7 @@ export function WooCommerceEmailControl({ data }: ControlProps) {
       buttonText={__('Save and edit email', 'mailpoet')}
       disabled={hasError}
       onClick={async () => {
-        const result = (await saveSettings()) as unknown as {
-          type: string;
-          error?: string[];
-        };
+        const result = (await saveSettings()) as unknown as SaveResult;
         if (result?.type !== 'SAVE_DONE') {
           notices.error(
             <p>
@@ -159,10 +169,8 @@ export function RecalculateScoresControl() {
           loading={isBusy}
           onClick={async () => {
             setIsBusy(true);
-            const result = (await recalculateSubscribersScore()) as unknown as {
-              type: string;
-              error?: string[];
-            };
+            const result =
+              (await recalculateSubscribersScore()) as unknown as SaveResult;
             setIsBusy(false);
             if (result?.type !== 'SAVE_DONE') {
               notices.error(
@@ -192,8 +200,6 @@ export function RecalculateScoresControl() {
   );
 }
 
-type ReinstallResult = { type: 'SAVE_FAILED' | 'SAVE_DONE'; error?: string[] };
-
 export function ReinstallControl() {
   const [isConfirming, setIsConfirming] = useState(false);
   const reinstall = useAction('reinstall');
@@ -220,7 +226,7 @@ export function ReinstallControl() {
         open={isConfirming}
         onOpenChange={setIsConfirming}
         onConfirm={async () => {
-          const result = (await reinstall()) as unknown as ReinstallResult;
+          const result = (await reinstall()) as unknown as SaveResult;
           if (result.type === 'SAVE_FAILED') {
             return { close: false, error: result.error.join(' ') };
           }
