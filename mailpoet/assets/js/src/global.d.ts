@@ -150,7 +150,10 @@ type MailPoetPreferencesPersistence = {
 };
 
 type MailPoetWpGlobal = {
-  i18n: { getLocaleData: typeof import('@wordpress/i18n').getLocaleData };
+  i18n: {
+    getLocaleData: typeof import('@wordpress/i18n').getLocaleData;
+    subscribe: typeof import('@wordpress/i18n').subscribe;
+  };
   date: Record<string, unknown>;
   preferencesPersistence?: MailPoetPreferencesPersistence;
 };
