@@ -168,8 +168,18 @@ class AbilityUsageTrackerTest extends \MailPoetTest {
     $this->loginAsAdmin();
     $this->getAbility('mailpoet/get-sending-status')->execute();
     $this->getAbility('mailpoet/get-newsletter-draft')->execute(['id' => 999999]);
+    // Invalid input doesn't run the permission check (a capability check) again either.
+    $permissionChecks = 0;
+    $countPermissionChecks = function ($result) use (&$permissionChecks) {
+      $permissionChecks++;
+      return $result;
+    };
+    add_filter('user_has_cap', $countPermissionChecks);
+    $this->tracker->recordInvalidInput(new \WP_Error('ability_invalid_input'), 'abc', 'mailpoet/get-newsletter-draft');
+    remove_filter('user_has_cap', $countPermissionChecks);
     $this->tracker->flush();
 
+    verify($permissionChecks)->equals(0);
     verify($this->requests)->arrayCount(0);
   }
 
