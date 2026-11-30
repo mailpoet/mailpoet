@@ -131,7 +131,12 @@ class EditorPageRenderer {
         return;
       }
     }
-    $this->dependencyNotice->checkDependenciesAndEventuallyShowNotice();
+    $dependenciesMissing = $this->dependencyNotice->checkDependenciesAndEventuallyShowNotice();
+    // Core takes the post lock on load only for its own editor, and replace_editor returns
+    // before that, so take it here. Otherwise there is none until the first heartbeat.
+    if (!$dependenciesMissing && !$this->wp->wpCheckPostLock($postId)) {
+      $this->wp->wpSetPostLock($postId);
+    }
 
     // load analytics (mixpanel) library
     if ($this->analytics->isEnabled()) {
