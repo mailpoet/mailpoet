@@ -112,6 +112,7 @@ class AbilityUsageTracker {
       // so one error per ability is recorded per REST request. Elsewhere (e.g. the MCP adapter's STDIO server) each
       // validation is a separate call.
       || ($this->inRestRequest && isset($this->invalidInputRecorded[$abilityName]))
+      || !$this->isAnalyticsEnabled()
     ) {
       return $isValid;
     }
@@ -139,10 +140,10 @@ class AbilityUsageTracker {
     if (strpos($abilityName, self::ABILITY_PREFIX) !== 0 || count($this->events) >= self::MAX_EVENTS_PER_REQUEST) {
       return;
     }
+    if (!$this->isAnalyticsEnabled()) {
+      return;
+    }
     try {
-      if (!$this->analytics->isEnabled()) {
-        return;
-      }
       $publicId = $this->analytics->getPublicId();
     } catch (\Throwable $e) {
       // Usage data must never break an ability call.
@@ -167,6 +168,15 @@ class AbilityUsageTracker {
     if (!$this->flushScheduled) {
       $this->flushScheduled = true;
       $this->wp->addAction('shutdown', [$this, 'flush']);
+    }
+  }
+
+  private function isAnalyticsEnabled(): bool {
+    try {
+      return $this->analytics->isEnabled();
+    } catch (\Throwable $e) {
+      // Usage data must never break an ability call.
+      return false;
     }
   }
 
