@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
+import { __ } from '@wordpress/i18n';
 import { merge, cloneDeep } from 'lodash';
 import { DataForm, useFormValidity } from '@wordpress/dataviews';
 import { VisuallyHidden } from '@wordpress/ui';
@@ -213,7 +214,7 @@ export function SettingsPage() {
     <SenderProvider showModal={target?.showModal}>
       <div className="mailpoet-settings-onepage">
         <SettingsForm target={target} />
-        <SaveButton />
+        <SaveButton label={__('Save changes', 'mailpoet')} />
       </div>
     </SenderProvider>
   );
