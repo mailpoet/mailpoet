@@ -25,6 +25,7 @@ import {
   TestEmailControl,
 } from '../sending-controls';
 import { sendingMethodFromProvider } from '../sending-method';
+import type { MethodForm } from '../method-dialog';
 import type { SettingsContext, SettingsSection, SummaryProps } from '../types';
 
 function providerLabels(): Record<Settings['smtp_provider'], string> {
@@ -213,6 +214,35 @@ function sendingMethodFields(context: SettingsContext) {
 }
 
 export function sendingSection(context: SettingsContext): SettingsSection {
+  const methodForm: MethodForm = {
+    fields: sendingMethodFields(context),
+    form: {
+      fields: [
+        'smtp_provider',
+        'web_host',
+        'mta.host',
+        'mta.port',
+        'mta.encryption',
+        'mta.authentication',
+        indented('smtp-login', ['mta.login', 'mta.password']),
+        'mta.region',
+        'mta.access_key',
+        'mta.secret_key',
+        'mta.api_key',
+        'mailpoet_sending_frequency',
+        'sending-speed-recommended',
+        indented('sending-speed-own', [
+          row('sending-speed-own-row', [
+            'mta.frequency.emails',
+            'mta.frequency.interval',
+          ]),
+          'sending-speed-custom',
+        ]),
+        'sending-method-test',
+        'sending-method-spf',
+      ],
+    },
+  };
   return {
     id: 'sending',
     label: __('Sending', 'mailpoet'),
@@ -243,12 +273,9 @@ export function sendingSection(context: SettingsContext): SettingsSection {
         ),
         Value: SendingServiceValue,
         fields: [
-          customField(
-            'send-with',
-            __('Send with', 'mailpoet'),
-            SendWithControl,
-          ),
-          ...sendingMethodFields(context),
+          customField('send-with', __('Send with', 'mailpoet'), (props) => (
+            <SendWithControl {...props} methodForm={methodForm} />
+          )),
           checkboxField(
             'allow_sending_in_non_production',
             __('Allow sending on this site', 'mailpoet'),
@@ -265,53 +292,7 @@ export function sendingSection(context: SettingsContext): SettingsSection {
             },
           ),
         ],
-        children: (settings) => [
-          'send-with',
-          ...(settings.mta.method === 'MailPoet'
-            ? []
-            : [
-                {
-                  id: 'sending-method',
-                  label: __('Sending method', 'mailpoet'),
-                  layout: {
-                    type: 'panel' as const,
-                    labelPosition: 'top' as const,
-                    editVisibility: 'always' as const,
-                    summary: 'smtp_provider',
-                    openAs: {
-                      type: 'modal' as const,
-                      applyLabel: __('Apply', 'mailpoet'),
-                      cancelLabel: __('Cancel', 'mailpoet'),
-                    },
-                  },
-                  children: [
-                    'smtp_provider',
-                    'web_host',
-                    'mta.host',
-                    'mta.port',
-                    'mta.encryption',
-                    'mta.authentication',
-                    indented('smtp-login', ['mta.login', 'mta.password']),
-                    'mta.region',
-                    'mta.access_key',
-                    'mta.secret_key',
-                    'mta.api_key',
-                    'mailpoet_sending_frequency',
-                    'sending-speed-recommended',
-                    indented('sending-speed-own', [
-                      row('sending-speed-own-row', [
-                        'mta.frequency.emails',
-                        'mta.frequency.interval',
-                      ]),
-                      'sending-speed-custom',
-                    ]),
-                    'sending-method-test',
-                    'sending-method-spf',
-                  ],
-                },
-              ]),
-          'allow_sending_in_non_production',
-        ],
+        children: ['send-with', 'allow_sending_in_non_production'],
       },
       {
         id: 'sender',
@@ -421,12 +402,11 @@ export function sendingSection(context: SettingsContext): SettingsSection {
                 'Newsletter stats arrive 24 hours after sending; Welcome and WooCommerce email stats every first Monday of the month.',
                 'mailpoet',
               ),
-              validate: (settings) =>
-                (settings.stats_notifications.enabled === '1' ||
-                  settings.stats_notifications.automated === '1') &&
-                !settings.stats_notifications.address.trim()
-                  ? __('Enter the address to send stats to.', 'mailpoet')
-                  : null,
+              required: true,
+              // Asked only once a stats email is chosen.
+              isVisible: (settings) =>
+                settings.stats_notifications.enabled === '1' ||
+                settings.stats_notifications.automated === '1',
             },
           ),
           checkboxField(
@@ -441,13 +421,7 @@ export function sendingSection(context: SettingsContext): SettingsSection {
           ),
           checkboxField(
             'subscriber_email_notification.enabled',
-            __('New subscriber notifications', 'mailpoet'),
-            {
-              description: __(
-                'Get an email when someone subscribes.',
-                'mailpoet',
-              ),
-            },
+            __('When someone subscribes', 'mailpoet'),
           ),
           textField(
             'subscriber_email_notification.address',
@@ -463,15 +437,24 @@ export function sendingSection(context: SettingsContext): SettingsSection {
           ),
         ],
         children: [
+          // Both groups: what you get first, then where it goes.
           group('stats-notifications', __('Stats notifications', 'mailpoet'), [
-            'stats_notifications.address',
             'stats_notifications.enabled',
             'stats_notifications.automated',
+            indented('stats-notifications-address', [
+              'stats_notifications.address',
+            ]),
           ]),
-          'subscriber_email_notification.enabled',
-          indented('new-subscriber-notifications', [
-            'subscriber_email_notification.address',
-          ]),
+          group(
+            'new-subscriber-notifications',
+            __('New subscriber notifications', 'mailpoet'),
+            [
+              'subscriber_email_notification.enabled',
+              indented('new-subscriber-notifications-address', [
+                'subscriber_email_notification.address',
+              ]),
+            ],
+          ),
         ],
       },
     ],
