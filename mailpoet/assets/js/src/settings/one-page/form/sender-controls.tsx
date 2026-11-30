@@ -23,7 +23,8 @@ export function SenderStatusControl({ data }: DataFormControlProps<Settings>) {
   } = useSenderContext();
   const domain = extractEmailDomain(address);
 
-  if (!isMssActive || !address) {
+  // Other sending methods still get the free-mail advice.
+  if (!address) {
     return null;
   }
   return (
