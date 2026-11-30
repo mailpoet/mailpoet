@@ -66,6 +66,14 @@ export function DefaultSender({ showModal }) {
   const skipAuthorization =
     window.mailpoet_sender_restrictions?.skipAuthorization;
 
+  // Other tabs unmount this one; its error must not block their Save.
+  useEffect(
+    () => () => {
+      void setErrorFlag(false, 'default-sender');
+    },
+    [setErrorFlag],
+  );
+
   useEffect(() => {
     void setErrorFlag(
       invalidSenderEmail ||
