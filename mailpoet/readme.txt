@@ -3,7 +3,7 @@ Contributors: mailpoet, woocommerce, automattic
 Tags: email marketing, post notification, woocommerce emails, email automation, newsletter
 Requires at least: 7.0
 Tested up to: 7.1
-Stable tag: 5.46.0
+Stable tag: 5.47.0
 Requires PHP: 7.4
 License: GPLv3
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
@@ -227,29 +227,18 @@ Check our [Knowledge Base](https://kb.mailpoet.com) or contact us through our [s
 
 == Changelog ==
 
-= 5.46.0 - 2026-11-24 =
-* Added: Experimental option to save block emails as presets and start new emails from them;
-* Added: Separator and Preformatted blocks in the new email editor;
-* Added: Optional “Unsubscribed on” column on the Subscribers page, showing when each subscriber unsubscribed;
-* Added: Option to hide pop-up, slide-in, fixed bar and below-page forms on specific pages and posts;
-* Updated: npm dependencies;
-* Improved: Recent emails in the email preset list now show the email name alongside the subject;
-* Improved: Form input padding can be cleared so form fields use the padding from the theme;
-* Improved: Personalization tags in the new email editor go in at the cursor, and clicking a tag edits that tag, also in captions and button text;
-* Improved: Automation emails in the block editor show their template in the sidebar, so it can be edited from there;
-* Improved: Support chat shows at the top that you are chatting with AI from MailPoet Support;
-* Changed: Reduced the size of admin scripts by loading React from WordPress;
-* Changed: MailPoet runs on Microsoft IIS web servers, with a notice that IIS isn’t officially supported;
-* Fixed: Shortcodes showing in post excerpts of the Latest Posts block in sent emails;
-* Fixed: Tracked links with several query parameters in emails made in the new editor leading to a broken URL;
-* Fixed: Analytics tasks filling the scheduled tasks table when sharing anonymous data is turned off;
-* Fixed: Scheduled newsletters being sent an hour early or late, and dates being shown an hour off, across a daylight saving time change;
-* Fixed: Several differences between the new email editor and sent emails, such as link and caption colors, bold text, font sizes, fallback fonts, product prices, and images in Apple Mail and Outlook;
-* Fixed: Endless loading after moving an email to the trash in the new email editor on WordPress 7.2;
-* Fixed: Italic choices not saving in the new email editor’s Styles sidebar;
-* Fixed: Paragraphs and headings with only a personalization tag going missing, and personalization tags breaking in the plain-text version of emails made in the new email editor;
-* Fixed: Fatal error when another plugin sends an HTTP request with a URL that is not a string;
-* Fixed: Part of a held email sent in subscribers’ time zones staying in the sending queue after choosing Don’t send;
-* Fixed: Large gaps between template cards on smaller screens.
+= 5.47.0 - 2026-11-30 =
+* Added: Experimental Email templates page to manage saved presets;
+* Added: Experimental ability for AI agents to send a test email of a newsletter draft to the current user;
+* Added: Send multiple To, CC and BCC recipients of WordPress emails through the MailPoet Sending Service;
+* Added: Experimental option to manage classic templates on the Email templates page;
+* Added: Option to schedule a newsletter for the same local time in each subscriber’s time zone, available on paid plans;
+* Improved: Screen readers now announce the number of subscribers after a status tab, filter or search change on the Subscribers page;
+* Improved: While your MailPoet Sending Service plan is in review, the notice shows whether we’re waiting for you or reviewing your plan;
+* Changed: Existing subscribers who sign up for more lists now confirm by email before they are added;
+* Fixed: Subscriber counts on the Subscribers page not updating after trashing, restoring, deleting, unsubscribing, moving or editing subscribers on sites with more than 2,000 subscribers;
+* Fixed: Subscribers page status tabs and Status filter showing site totals when filtered by a list;
+* Fixed: Trash count on the Subscribers page showing 0 when filtered by a segment that has trashed subscribers;
+* Fixed: Post notifications skipping posts published with an earlier date, such as posts by email with a time offset.
 
 [See the changelog for all versions.](https://github.com/mailpoet/mailpoet/blob/trunk/mailpoet/changelog.txt)
