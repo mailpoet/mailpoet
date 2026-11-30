@@ -481,7 +481,8 @@ class SendingQueue extends APIEndpoint {
     if ($heldTasks && $this->hasParentSender($newsletter) && $this->scheduledTasksRepository->hasActiveSiblingIssue($newsletter)) {
       return [
         'code' => APIError::BAD_REQUEST,
-        'message' => __('Another issue of this post notification is being sent. Wait until it finishes, then send this one.', 'mailpoet'),
+        /* translators: A post notification regularly sends an email with the latest posts. Two of its emails can’t be sent at the same time, so this held email has to wait until the one being sent finishes. */
+        'message' => __('Another email of this post notification is being sent. Wait until it finishes, then send this email.', 'mailpoet'),
         'status' => Response::STATUS_BAD_REQUEST,
       ];
     }

@@ -804,7 +804,7 @@ class SendingQueueTest extends \MailPoetTest {
 
     $this->assertSame(APIResponse::STATUS_BAD_REQUEST, $result->status);
     $this->assertSame(APIError::BAD_REQUEST, $result->errors[0]['error']);
-    $this->assertSame('Another issue of this post notification is being sent. Wait until it finishes, then send this one.', $result->errors[0]['message']);
+    $this->assertSame('Another email of this post notification is being sent. Wait until it finishes, then send this email.', $result->errors[0]['message']);
     $this->assertSame(ScheduledTaskEntity::STATUS_PAUSED, $heldTask->getStatus());
     $this->assertFalse($heldTask->isOverdueSendConfirmed());
   }
@@ -1036,7 +1036,7 @@ class SendingQueueTest extends \MailPoetTest {
     $this->assertSame([(int)$this->newsletter->getId()], $result->data['done']);
     $this->assertSame([[
       'id' => (int)$refused->getId(),
-      'message' => 'Another issue of this post notification is being sent. Wait until it finishes, then send this one.',
+      'message' => 'Another email of this post notification is being sent. Wait until it finishes, then send this email.',
     ]], $result->data['failed']);
     $this->entityManager->clear();
     $tasks = $this->diContainer->get(ScheduledTasksRepository::class);
