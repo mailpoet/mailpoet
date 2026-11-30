@@ -163,6 +163,23 @@ class AbilityUsageTrackerTest extends \MailPoetTest {
     ]);
   }
 
+  public function testItRecordsOutputThatFailsValidation(): void {
+    // Called directly, because WordPress before 7.1 doesn't apply the filter.
+    $error = new \WP_Error('ability_invalid_output');
+    verify($this->tracker->recordInvalidOutput($error, [], 'mailpoet/get-sending-status'))->same($error);
+    $this->tracker->recordInvalidOutput(false, [], 'mailpoet/get-sending-status');
+    $this->tracker->recordInvalidOutput(new \WP_Error(), [], 'mailpoet/get-sending-status');
+    $this->tracker->recordInvalidOutput(true, [], 'mailpoet/get-sending-status');
+    $this->tracker->flush();
+
+    $event = [
+      'ability_name' => 'mailpoet__get-sending-status',
+      'outcome' => 'error',
+      'error_code' => 'ability_invalid_output',
+    ];
+    verify($this->getSentProps())->equals([$event, $event]);
+  }
+
   public function testItSendsNothingWithoutAnalyticsConsent(): void {
     $this->diContainer->get(SettingsController::class)->set('analytics', ['enabled' => '']);
     $this->loginAsAdmin();

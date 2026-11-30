@@ -10,9 +10,9 @@ if (!defined('ABSPATH')) exit;
 /**
  * Sends a Tracks event for calls of MailPoet abilities on sites that opted in to analytics:
  * successful calls, errors and exceptions of the ability's callback (only for abilities registered
- * by AbilitiesRegistrar) and, on WordPress 7.1+, input that fails validation. Calls without
- * permission and output that fails validation are not recorded. Only the ability name and the
- * outcome are sent, never the input or the output.
+ * by AbilitiesRegistrar) and, on WordPress 7.1+, input and output that fail validation. Calls
+ * without permission are not recorded. Only the ability name and the outcome are sent, never the
+ * input or the output.
  * The props follow WooCommerce's `ability_called` event.
  */
 class AbilityUsageTracker {
@@ -53,6 +53,8 @@ class AbilityUsageTracker {
     $this->wp->addAction('wp_after_execute_ability', [$this, 'recordSuccess']);
     // WordPress 7.1+. Input that fails validation never reaches the ability's callback.
     $this->wp->addFilter('wp_ability_validate_input', [$this, 'recordInvalidInput'], PHP_INT_MAX, 3);
+    // WordPress 7.1+. Output is validated once per call, after the ability's callback succeeded.
+    $this->wp->addFilter('wp_ability_validate_output', [$this, 'recordInvalidOutput'], PHP_INT_MAX, 3);
     $this->wp->addFilter('rest_pre_dispatch', [$this, 'startRestRequest']);
   }
 
@@ -98,14 +100,15 @@ class AbilityUsageTracker {
   }
 
   /**
-   * @param true|\WP_Error $isValid
+   * @param mixed $isValid
    * @param mixed $input
    * @param mixed $abilityName
-   * @return true|\WP_Error
+   * @return mixed
    */
   public function recordInvalidInput($isValid, $input, $abilityName) {
+    $errorCode = $this->getValidationErrorCode($isValid, 'ability_invalid_input');
     if (
-      !$isValid instanceof \WP_Error
+      $errorCode === null
       || !is_string($abilityName)
       || strpos($abilityName, self::ABILITY_PREFIX) !== 0
       // The REST API validates the input of one call more than once, also after the response for the Allow header,
@@ -123,7 +126,21 @@ class AbilityUsageTracker {
       return $isValid;
     }
     $this->invalidInputRecorded[$abilityName] = true;
-    $this->record($abilityName, $this->getErrorCode($isValid));
+    $this->record($abilityName, $errorCode);
+    return $isValid;
+  }
+
+  /**
+   * @param mixed $isValid
+   * @param mixed $output
+   * @param mixed $abilityName
+   * @return mixed
+   */
+  public function recordInvalidOutput($isValid, $output, $abilityName) {
+    $errorCode = $this->getValidationErrorCode($isValid, 'ability_invalid_output');
+    if ($errorCode !== null && is_string($abilityName)) {
+      $this->record($abilityName, $errorCode);
+    }
     return $isValid;
   }
 
@@ -178,6 +195,21 @@ class AbilityUsageTracker {
       // Usage data must never break an ability call.
       return false;
     }
+  }
+
+  /**
+   * Like WordPress: false is invalid, and so is a WP_Error that holds an error.
+   *
+   * @param mixed $isValid
+   */
+  private function getValidationErrorCode($isValid, string $defaultCode): ?string {
+    if ($isValid === false) {
+      return $defaultCode;
+    }
+    if ($isValid instanceof \WP_Error && $isValid->has_errors()) {
+      return $this->getErrorCode($isValid);
+    }
+    return null;
   }
 
   private function getErrorCode(\WP_Error $error): string {
