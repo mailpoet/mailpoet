@@ -34,12 +34,18 @@ import { InvalidMssKeyNotice } from './invalid-mss-key-notice';
  * The notice is hidden when the MSS key has reached some of the limits.
  */
 
-export function MssAccessNotices() {
+type Props = {
+  // For pages that explain an invalid key themselves.
+  hideInvalidKeyNotice?: boolean;
+};
+
+export function MssAccessNotices({ hideInvalidKeyNotice = false }: Props) {
   return (
     <ErrorBoundary>
       {MailPoet.subscribersLimitReached && <SubscribersLimitNotice />}
       {MailPoet.emailVolumeLimitReached && <EmailVolumeLimitNotice />}
-      {!MailPoet.subscribersLimitReached &&
+      {!hideInvalidKeyNotice &&
+        !MailPoet.subscribersLimitReached &&
         !MailPoet.emailVolumeLimitReached && (
           <InvalidMssKeyNotice
             mssKeyInvalid={MailPoet.hasInvalidMssApiKey}
