@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { __, sprintf } from '@wordpress/i18n';
-import { Button, Modal } from '@wordpress/components';
+import { Button, Dialog, Stack } from '@wordpress/ui';
 import { DataForm } from '@wordpress/dataviews';
 import type { Field } from '@wordpress/dataviews';
 import { useCopyToClipboard } from '@wordpress/compose';
@@ -120,16 +120,16 @@ export function ShortcodeControl({ name, label, help, filtersLabel }: Props) {
 
   return (
     <SettingBlock label={label}>
-      <div className="mailpoet-settings-inline-row">
+      <Stack direction="row" align="center" gap="sm" wrap="wrap">
         <code id={`${name}-shortcode`} className="mailpoet-settings-shortcode">
           {shortcode}
         </code>
-        <Button variant="secondary" ref={copyRef} __next40pxDefaultSize>
+        <Button variant="outline" ref={copyRef}>
           {copied ? __('Copied', 'mailpoet') : __('Copy', 'mailpoet')}
         </Button>
-      </div>
+      </Stack>
       <p className="mailpoet-settings-field-help">{help}</p>
-      <div className="mailpoet-settings-inline-row">
+      <Stack direction="row" align="center" gap="sm" wrap="wrap">
         <span>
           {filtersLabel}:{' '}
           <strong>
@@ -140,7 +140,7 @@ export function ShortcodeControl({ name, label, help, filtersLabel }: Props) {
           </strong>
         </span>
         <Button
-          variant="tertiary"
+          variant="minimal"
           size="compact"
           onClick={() => setDraft(filters)}
           aria-label={sprintf(
@@ -151,42 +151,56 @@ export function ShortcodeControl({ name, label, help, filtersLabel }: Props) {
         >
           {__('Edit', 'mailpoet')}
         </Button>
-      </div>
+      </Stack>
       {draft && (
-        <Modal title={filtersLabel} onRequestClose={() => setDraft(null)}>
-          <DataForm<Filters>
-            data={draft}
-            fields={fields}
-            form={{
-              fields: isArchive
-                ? fields.map((field) => field.id)
-                : ['segments'],
-            }}
-            onChange={(edits) => {
-              const next = { ...draft, ...edits };
-              // A number of days replaces the dates.
-              if (edits.lastNDays) {
-                next.startDate = '';
-                next.endDate = '';
-              }
-              setDraft(next);
-            }}
-          />
-          <div className="mailpoet-settings-modal-footer">
-            <Button variant="tertiary" onClick={() => setDraft(null)}>
-              {__('Cancel', 'mailpoet')}
-            </Button>
-            <Button
-              variant="primary"
-              onClick={() => {
-                setFilters(draft);
-                setDraft(null);
-              }}
-            >
-              {__('Apply', 'mailpoet')}
-            </Button>
-          </div>
-        </Modal>
+        <Dialog.Root
+          open
+          onOpenChange={(open) => {
+            if (!open) {
+              setDraft(null);
+            }
+          }}
+        >
+          <Dialog.Popup size="medium" className="mailpoet-settings-dialog">
+            <Dialog.Header>
+              <Dialog.Title>{filtersLabel}</Dialog.Title>
+              <Dialog.CloseIconButton />
+            </Dialog.Header>
+            <Dialog.Content>
+              <DataForm<Filters>
+                data={draft}
+                fields={fields}
+                form={{
+                  fields: isArchive
+                    ? fields.map((field) => field.id)
+                    : ['segments'],
+                }}
+                onChange={(edits) => {
+                  const next = { ...draft, ...edits };
+                  // A number of days replaces the dates.
+                  if (edits.lastNDays) {
+                    next.startDate = '';
+                    next.endDate = '';
+                  }
+                  setDraft(next);
+                }}
+              />
+            </Dialog.Content>
+            <Dialog.Footer>
+              <Dialog.Action variant="minimal">
+                {__('Cancel', 'mailpoet')}
+              </Dialog.Action>
+              <Button
+                onClick={() => {
+                  setFilters(draft);
+                  setDraft(null);
+                }}
+              >
+                {__('Apply', 'mailpoet')}
+              </Button>
+            </Dialog.Footer>
+          </Dialog.Popup>
+        </Dialog.Root>
       )}
     </SettingBlock>
   );
