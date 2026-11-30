@@ -45,4 +45,8 @@ describe('settings hash navigation', () => {
     expect(resolveHashTarget('/')).to.equal(null);
     expect(resolveHashTarget('/nonsense')).to.equal(null);
   });
+
+  it('ignores names inherited by every object, such as constructor', () => {
+    expect(resolveHashTarget('/constructor')).to.equal(null);
+  });
 });
