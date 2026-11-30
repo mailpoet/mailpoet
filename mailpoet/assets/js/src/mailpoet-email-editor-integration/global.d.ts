@@ -2,6 +2,7 @@ interface Window {
   WooCommerceEmailEditor: {
     current_post_type: string;
     current_post_id: string;
+    active_post_lock?: string;
     current_wp_user_email: string;
     editor_settings: {
       [key: string]: string | boolean | number | object;
