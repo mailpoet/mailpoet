@@ -62,7 +62,9 @@ function speedLine(emails: string, interval: string): string {
 function MssKeyLine() {
   const status = useLicenseStatus();
   const keyProblem = useKeyProblem();
-  if (status.kind === 'not-activated') {
+  const { key } = useSelector('getKeyActivationState');
+  // Without a key, say how to get one, also when sending is already paused.
+  if (!key) {
     return (
       <p className="mailpoet-settings-field-help">
         {__('Needs an activation key.', 'mailpoet')}{' '}
@@ -291,6 +293,8 @@ export function CustomSpeed({ data }: ControlProps) {
 
 // Sends with the values in the dialog, including the ones not applied yet.
 export function TestEmailControl({ data }: ControlProps) {
+  // The address the last test went to, even if the field changed since.
+  const [sentTo, setSentTo] = useState('');
   const [email, setEmail] = useState(
     sendingWindow.mailpoet_current_user_email ?? '',
   );
@@ -318,6 +322,7 @@ export function TestEmailControl({ data }: ControlProps) {
           disabled={!email || isSending}
           isBusy={isSending}
           onClick={() => {
+            setSentTo(email);
             void sendTestEmail(email, data.mta);
           }}
           __next40pxDefaultSize
@@ -331,7 +336,7 @@ export function TestEmailControl({ data }: ControlProps) {
             {sprintf(
               // translators: %s is an email address.
               __('Test email sent to %s.', 'mailpoet'),
-              email,
+              sentTo,
             )}
           </Notice.Description>
         </Notice.Root>
