@@ -12,8 +12,8 @@ if (!defined('ABSPATH')) exit;
  * successful calls, errors and exceptions of the ability's callback (only for abilities registered
  * by AbilitiesRegistrar) and, on WordPress 7.1+, input and output that fail validation. Calls
  * without permission are not recorded. Only the ability name and the outcome are sent, never the
- * input or the output.
- * The props follow WooCommerce's `ability_called` event.
+ * input or the output, with the channel (mcp, rest, cron, cli or other) and whether the site is a
+ * test site. The props follow WooCommerce's `ability_called` event.
  */
 class AbilityUsageTracker {
   private const EVENT_NAME = 'mailpoet_ability_called';
@@ -21,6 +21,8 @@ class AbilityUsageTracker {
   private const ABILITY_PREFIX = 'mailpoet/';
   private const NONE = 'none';
   private const MAX_EVENTS_PER_REQUEST = 25;
+  private const ABILITIES_RUN_ROUTE_PREFIX = '/wp-abilities/v1/abilities/';
+  private const ABILITIES_RUN_ROUTE_SUFFIX = '/run';
 
   /** @var Analytics */
   private $analytics;
@@ -28,7 +30,7 @@ class AbilityUsageTracker {
   /** @var WPFunctions */
   private $wp;
 
-  /** @var array<int, array{public_id: string, ability_name: string, outcome: string, error_code: string}> */
+  /** @var array<int, array{public_id: string, ability_name: string, outcome: string, error_code: string, channel: string, is_test: string}> */
   private $events = [];
 
   /** @var array<string, true> */
@@ -36,6 +38,9 @@ class AbilityUsageTracker {
 
   /** @var bool */
   private $inRestRequest = false;
+
+  /** @var bool */
+  private $isAbilitiesRunRequest = false;
 
   /** @var bool */
   private $flushScheduled = false;
@@ -55,21 +60,27 @@ class AbilityUsageTracker {
     $this->wp->addFilter('wp_ability_validate_input', [$this, 'recordInvalidInput'], PHP_INT_MAX, 3);
     // WordPress 7.1+. Output is validated once per call, after the ability's callback succeeded.
     $this->wp->addFilter('wp_ability_validate_output', [$this, 'recordInvalidOutput'], PHP_INT_MAX, 3);
-    $this->wp->addFilter('rest_pre_dispatch', [$this, 'startRestRequest']);
+    $this->wp->addFilter('rest_pre_dispatch', [$this, 'startRestRequest'], 10, 3);
   }
 
   public function reset(): void {
     $this->invalidInputRecorded = [];
     $this->inRestRequest = false;
+    $this->isAbilitiesRunRequest = false;
   }
 
   /**
    * @param mixed $result
+   * @param mixed $server
+   * @param mixed $request
    * @return mixed
    */
-  public function startRestRequest($result) {
+  public function startRestRequest($result, $server = null, $request = null) {
     $this->invalidInputRecorded = [];
     $this->inRestRequest = true;
+    $route = $request instanceof \WP_REST_Request ? $request->get_route() : '';
+    $this->isAbilitiesRunRequest = strpos($route, self::ABILITIES_RUN_ROUTE_PREFIX) === 0
+      && substr($route, -strlen(self::ABILITIES_RUN_ROUTE_SUFFIX)) === self::ABILITIES_RUN_ROUTE_SUFFIX;
     return $result;
   }
 
@@ -172,6 +183,8 @@ class AbilityUsageTracker {
       'ability_name' => str_replace('/', '__', $abilityName),
       'outcome' => $errorCode === null ? 'success' : 'error',
       'error_code' => $errorCode ?? self::NONE,
+      'channel' => $this->getChannel(),
+      'is_test' => $this->wp->wpGetEnvironmentType() !== 'production' ? 'true' : 'false',
     ];
     // A WP-CLI process can serve many calls (the MCP adapter's STDIO server) and may never reach shutdown.
     if (defined('WP_CLI') && WP_CLI) {
@@ -186,6 +199,27 @@ class AbilityUsageTracker {
       $this->flushScheduled = true;
       $this->wp->addAction('shutdown', [$this, 'flush']);
     }
+  }
+
+  /**
+   * How the ability was called, like in WooCommerce. MCP clients send these headers over HTTP; the MCP adapter's
+   * STDIO server runs in WP-CLI.
+   */
+  private function getChannel(): string {
+    if (isset($_SERVER['HTTP_MCP_PROTOCOL_VERSION']) || isset($_SERVER['HTTP_MCP_SESSION_ID'])) {
+      return 'mcp';
+    }
+    if ($this->isAbilitiesRunRequest) {
+      return 'rest';
+    }
+    // Before WP-CLI: `wp cron event run` runs scheduled work, not an agent.
+    if ($this->wp->wpDoingCron()) {
+      return 'cron';
+    }
+    if (defined('WP_CLI') && WP_CLI) {
+      return 'cli';
+    }
+    return 'other';
   }
 
   private function isAnalyticsEnabled(): bool {
@@ -220,7 +254,7 @@ class AbilityUsageTracker {
     return preg_match('/^[A-Za-z0-9_:-]{1,64}\z/', $code) === 1 ? $code : 'other';
   }
 
-  /** @param array{public_id: string, ability_name: string, outcome: string, error_code: string} $event */
+  /** @param array{public_id: string, ability_name: string, outcome: string, error_code: string, channel: string, is_test: string} $event */
   private function send(array $event): void {
     $body = json_encode([
       'commonProps' => $event,

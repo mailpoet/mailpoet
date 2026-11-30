@@ -70,6 +70,8 @@ class AbilityUsageTrackerTest extends \MailPoetTest {
         'ability_name' => 'mailpoet__get-sending-status',
         'outcome' => 'success',
         'error_code' => 'none',
+        'channel' => 'other',
+        'is_test' => wp_get_environment_type() === 'production' ? 'false' : 'true',
       ],
       'events' => [[
         '_ut' => 'anon',
@@ -81,14 +83,17 @@ class AbilityUsageTrackerTest extends \MailPoetTest {
 
   public function testItSendsTheErrorCodeAnAbilityReturns(): void {
     $this->loginAsAdmin();
-    $result = $this->getAbility('mailpoet/get-newsletter-draft')->execute(['id' => 999999]);
-    $this->assertInstanceOf(\WP_Error::class, $result);
+    $request = new \WP_REST_Request('GET', '/wp-abilities/v1/abilities/mailpoet/get-newsletter-draft/run');
+    $request->set_query_params(['input' => ['id' => 999999]]);
+    $response = rest_do_request($request);
+    verify($response->get_status())->equals(404);
     $this->tracker->flush();
 
     verify($this->getSentProps())->equals([[
       'ability_name' => 'mailpoet__get-newsletter-draft',
       'outcome' => 'error',
       'error_code' => 'mailpoet_draft_not_found',
+      'channel' => 'rest',
     ]]);
   }
 
@@ -103,6 +108,7 @@ class AbilityUsageTrackerTest extends \MailPoetTest {
       'ability_name' => 'mailpoet__get-newsletter-draft',
       'outcome' => 'error',
       'error_code' => 'ability_invalid_input',
+      'channel' => 'rest',
     ]] : [];
     verify($this->getSentProps())->equals($expected);
   }
@@ -137,6 +143,7 @@ class AbilityUsageTrackerTest extends \MailPoetTest {
       'ability_name' => 'mailpoet__get-newsletter-draft',
       'outcome' => 'error',
       'error_code' => 'ability_invalid_input',
+      'channel' => 'other',
     ];
     verify($this->getSentProps())->equals([$event, $event, $event, $event]);
   }
@@ -158,8 +165,8 @@ class AbilityUsageTrackerTest extends \MailPoetTest {
     $this->tracker->flush();
 
     verify($this->getSentProps())->equals([
-      ['ability_name' => 'mailpoet__test-ability', 'outcome' => 'error', 'error_code' => 'exception'],
-      ['ability_name' => 'mailpoet__test-ability', 'outcome' => 'error', 'error_code' => 'other'],
+      ['ability_name' => 'mailpoet__test-ability', 'outcome' => 'error', 'error_code' => 'exception', 'channel' => 'other'],
+      ['ability_name' => 'mailpoet__test-ability', 'outcome' => 'error', 'error_code' => 'other', 'channel' => 'other'],
     ]);
   }
 
@@ -176,8 +183,27 @@ class AbilityUsageTrackerTest extends \MailPoetTest {
       'ability_name' => 'mailpoet__get-sending-status',
       'outcome' => 'error',
       'error_code' => 'ability_invalid_output',
+      'channel' => 'other',
     ];
     verify($this->getSentProps())->equals([$event, $event]);
+  }
+
+  public function testItSendsTheChannelOfMcpAndCronCalls(): void {
+    $callback = $this->tracker->wrapExecuteCallback('mailpoet/test-ability', function () {
+      return new \WP_Error('mailpoet_test_error');
+    });
+    $_SERVER['HTTP_MCP_PROTOCOL_VERSION'] = '2025-06-18';
+    try {
+      $callback();
+    } finally {
+      unset($_SERVER['HTTP_MCP_PROTOCOL_VERSION']);
+    }
+    add_filter('wp_doing_cron', '__return_true');
+    $callback();
+    remove_filter('wp_doing_cron', '__return_true');
+    $this->tracker->flush();
+
+    verify(array_column($this->getSentProps(), 'channel'))->equals(['mcp', 'cron']);
   }
 
   public function testItSendsNothingWithoutAnalyticsConsent(): void {
@@ -233,7 +259,8 @@ class AbilityUsageTrackerTest extends \MailPoetTest {
       $this->assertIsArray($body);
       $this->assertIsArray($body['commonProps']);
       $props = $body['commonProps'];
-      unset($props['public_id']);
+      // Checked in full in testItSendsAnEventForASuccessfulCall.
+      unset($props['public_id'], $props['is_test']);
       return $props;
     }, $this->requests);
   }
