@@ -1,4 +1,5 @@
 import { useContext } from 'react';
+import { __ } from '@wordpress/i18n';
 
 import { Button } from 'common/button/button';
 import { t } from 'common/functions';
@@ -11,7 +12,20 @@ export function RecalculateSubscriberScore(): JSX.Element {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { notices } = useContext<any>(GlobalContext);
   const onClick = async (): Promise<void> => {
-    await recalculateSubscribersScore();
+    const result = (await recalculateSubscribersScore()) as unknown as {
+      type: string;
+      error?: string[];
+    };
+    if (result?.type !== 'SAVE_DONE') {
+      notices.error(
+        <p>
+          {result?.error?.join(' ') ||
+            __('Couldn’t start recalculating. Try again.', 'mailpoet')}
+        </p>,
+        { scroll: true },
+      );
+      return;
+    }
     notices.info(<p>{t('recalculateSubscribersScoreNotice')}</p>, {
       scroll: true,
     });
