@@ -43,7 +43,12 @@ const premiumTabGetKey = ReactStringReplace(
 
 // After a key starts working with the Sending Service, MailPoet asks for a
 // sender address it may send from.
-export function FromAddressModal() {
+export function FromAddressModal({
+  onAuthorized,
+}: {
+  // Lets the page know about the authorized address.
+  onAuthorized?: (address: string) => void;
+} = {}) {
   const state = useSelector('getKeyActivationState');
   const setState = useAction('updateKeyActivationState');
   const sendCongratulatoryMssEmail = useAction('sendCongratulatoryMssEmail');
@@ -61,6 +66,7 @@ export function FromAddressModal() {
       ['sender', 'address'],
       ['authorized_emails_addresses_check'],
     ]);
+    onAuthorized?.(address);
   };
 
   const showFromAddressModal =
