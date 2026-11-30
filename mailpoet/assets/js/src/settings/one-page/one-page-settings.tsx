@@ -2,7 +2,7 @@ import { __ } from '@wordpress/i18n';
 import { HashRouter, Route, Routes } from 'react-router-dom';
 import { MssAccessNotices } from 'notices/mss-access-notices';
 import { UnsavedChangesNotice } from 'common/notices/unsaved-changes-notice';
-import { PageHeader } from 'common/page-header/page-header';
+import { Page } from '@wordpress/admin-ui';
 import MailPoetIcon from 'mailpoet-custom-email-editor-blocks/powered-by-mailpoet/mailpoet-icon';
 import { SaveButton } from '../components';
 import { SettingsPage } from './settings-page';
@@ -16,26 +16,27 @@ export function OnePageSettings() {
         <Route
           path="*"
           element={
-            <>
-              <PageHeader
-                heading={__('Settings', 'mailpoet')}
-                headingPrefix={
-                  <span className="mailpoet-settings-header-logo">
-                    <MailPoetIcon />
-                  </span>
-                }
-                className="mailpoet-settings-header"
-              >
+            <Page
+              className="mailpoet-settings-page"
+              visual={
+                <span className="mailpoet-settings-logo">
+                  <MailPoetIcon />
+                </span>
+              }
+              title={__('Settings', 'mailpoet')}
+              actions={
                 <SaveButton
                   onlyWithChanges
                   label={__('Save changes', 'mailpoet')}
                 />
-              </PageHeader>
+              }
+              showSidebarToggle={false}
+            >
               {/* The License key card explains an invalid key. */}
               <MssAccessNotices hideInvalidKeyNotice={isPausedByKey} />
               <UnsavedChangesNotice storeName="mailpoet-settings" />
               <SettingsPage />
-            </>
+            </Page>
           }
         />
       </Routes>
