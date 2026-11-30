@@ -1,5 +1,19 @@
 == Changelog ==
 
+= 5.47.0 - 2026-11-30 =
+* Added: Experimental Email templates page to manage saved presets;
+* Added: Experimental ability for AI agents to send a test email of a newsletter draft to the current user;
+* Added: Send multiple To, CC and BCC recipients of WordPress emails through the MailPoet Sending Service;
+* Added: Experimental option to manage classic templates on the Email templates page;
+* Added: Option to schedule a newsletter for the same local time in each subscriber’s time zone, available on paid plans;
+* Improved: Screen readers now announce the number of subscribers after a status tab, filter or search change on the Subscribers page;
+* Improved: While your MailPoet Sending Service plan is in review, the notice shows whether we’re waiting for you or reviewing your plan;
+* Changed: Existing subscribers who sign up for more lists now confirm by email before they are added;
+* Fixed: Subscriber counts on the Subscribers page not updating after trashing, restoring, deleting, unsubscribing, moving or editing subscribers on sites with more than 2,000 subscribers;
+* Fixed: Subscribers page status tabs and Status filter showing site totals when filtered by a list;
+* Fixed: Trash count on the Subscribers page showing 0 when filtered by a segment that has trashed subscribers;
+* Fixed: Post notifications skipping posts published with an earlier date, such as posts by email with a time offset.
+
 = 5.46.0 - 2026-11-24 =
 * Added: Experimental option to save block emails as presets and start new emails from them;
 * Added: Separator and Preformatted blocks in the new email editor;
