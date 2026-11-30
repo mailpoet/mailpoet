@@ -115,7 +115,7 @@ class NewsletterReportSummary {
       'click_rate' => ['type' => ['number', 'null'], 'description' => __('Percent of tracked_sent, null when nothing was tracked.', 'mailpoet')],
       'revenue' => [
         'type' => ['object', 'null'],
-        'description' => __('WooCommerce revenue attributed to the email, as in MailPoet stats: the totals of its orders, including shipping and tax. Null when WooCommerce is not active or no order was attributed to the email.', 'mailpoet'),
+        'description' => __('WooCommerce revenue attributed to the email, as in MailPoet stats: the totals of its orders, including shipping and tax, minus refunds. Null when WooCommerce is not active or no order was attributed to the email.', 'mailpoet'),
         'properties' => [
           'value' => ['type' => 'number'],
           'currency' => ['type' => 'string'],
