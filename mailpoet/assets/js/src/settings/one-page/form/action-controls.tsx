@@ -153,8 +153,21 @@ export function RecalculateScoresControl() {
           disabled={isBusy}
           onClick={async () => {
             setIsBusy(true);
-            await recalculateSubscribersScore();
+            const result = (await recalculateSubscribersScore()) as unknown as {
+              type: string;
+              error?: string[];
+            };
             setIsBusy(false);
+            if (result?.type !== 'SAVE_DONE') {
+              notices.error(
+                <p>
+                  {result?.error?.join(' ') ||
+                    __('Couldn’t start recalculating. Try again.', 'mailpoet')}
+                </p>,
+                { scroll: true },
+              );
+              return;
+            }
             notices.info(
               <p>
                 {__(
