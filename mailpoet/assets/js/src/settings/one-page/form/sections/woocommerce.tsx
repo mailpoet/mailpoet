@@ -100,7 +100,15 @@ export function woocommerceSection(): SettingsSection {
           textField(
             'woocommerce.optin_on_checkout.message',
             __('Checkbox message', 'mailpoet'),
-            { required: true, isVisible: optinEnabled },
+            {
+              required: true,
+              isVisible: optinEnabled,
+              // Saving trims spaces, so spaces alone would save an empty message.
+              validate: (settings) =>
+                settings.woocommerce.optin_on_checkout.message.trim()
+                  ? null
+                  : __('Enter the checkbox message.', 'mailpoet'),
+            },
           ),
           choiceField(
             'woocommerce.optin_on_checkout.position',
