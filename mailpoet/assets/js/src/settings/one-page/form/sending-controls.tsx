@@ -330,7 +330,8 @@ export function TestEmailControl({ data }: ControlProps) {
           {__('Send test email', 'mailpoet')}
         </Button>
       </div>
-      {state === TestEmailState.SUCCESS && (
+      {/* Only results of a test sent from this dialog. */}
+      {sentTo && state === TestEmailState.SUCCESS && (
         <Notice.Root intent="success">
           <Notice.Description>
             {sprintf(
@@ -341,7 +342,7 @@ export function TestEmailControl({ data }: ControlProps) {
           </Notice.Description>
         </Notice.Root>
       )}
-      {state === TestEmailState.FAILURE && (
+      {sentTo && state === TestEmailState.FAILURE && (
         <Notice.Root intent="error">
           <Notice.Description>{error.join(' ')}</Notice.Description>
         </Notice.Root>
