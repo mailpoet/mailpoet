@@ -34,8 +34,10 @@ export function CheckoutOptin() {
   return (
     <>
       <Label
-        // translators: settings area: add an email opt-in checkbox on the checkout page (e-commerce websites)
-        title={__('Opt-in on checkout', 'mailpoet')}
+        title={
+          // translators: settings area: add an email opt-in checkbox on the checkout page (e-commerce websites)
+          __('Opt-in on checkout', 'mailpoet')
+        }
         description={__(
           'Customers can subscribe to the "WooCommerce Customers" list and optionally other lists via a checkbox on the checkout page.',
           'mailpoet',
@@ -74,8 +76,10 @@ export function CheckoutOptin() {
       {enabled === '1' && (
         <>
           <Label
-            // translators: settings area: set the email opt-in message on the checkout page (e-commerce websites)
-            title={__('Checkbox opt-in message', 'mailpoet')}
+            title={
+              // translators: settings area: set the email opt-in message on the checkout page (e-commerce websites)
+              __('Checkbox opt-in message', 'mailpoet')
+            }
             description={__(
               'This is the checkbox message your customers will see on your WooCommerce checkout page to subscribe to the "WooCommerce Customers" list and lists selected in "Opt-in on checkout" setting.',
             )}
@@ -89,8 +93,10 @@ export function CheckoutOptin() {
               data-automation-id="mailpoet_wc_checkout_optin_message"
               value={message}
               onChange={onChange(setMessage)}
-              // translators: placeholder text for the WooCommerce checkout opt-in message
-              placeholder={__('Checkbox opt-in message', 'mailpoet')}
+              placeholder={
+                // translators: placeholder text for the WooCommerce checkout opt-in message
+                __('Checkbox opt-in message', 'mailpoet')
+              }
             />
             <br />
             {emptyMessage && (
@@ -104,8 +110,10 @@ export function CheckoutOptin() {
       {enabled === '1' && (
         <>
           <Label
-            // translators: settings area: choose the email opt-in position on the checkout page (e-commerce websites)
-            title={__('Checkbox opt-in position', 'mailpoet')}
+            title={
+              // translators: settings area: choose the email opt-in position on the checkout page (e-commerce websites)
+              __('Checkbox opt-in position', 'mailpoet')
+            }
             description={__(
               'Select where the marketing opt-in checkbox appears on the checkout page.',
               'mailpoet',

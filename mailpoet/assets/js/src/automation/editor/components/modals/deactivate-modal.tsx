@@ -71,8 +71,8 @@ export function DeactivateModal({
   >(AutomationStatus.DEACTIVATING);
   const [isBusy, setIsBusy] = useState<boolean>(false);
 
-  // translators: %s is the name of the automation.
   const title = sprintf(
+    // translators: %s is the name of the automation.
     __('Deactivate the "%s" automation?', 'mailpoet'),
     automationName,
   );
