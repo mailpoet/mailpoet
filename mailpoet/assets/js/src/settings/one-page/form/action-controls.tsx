@@ -101,7 +101,7 @@ export function ConfirmationEmailControl({ data }: ControlProps) {
       help={__('Opens in the MailPoet email editor.', 'mailpoet')}
       buttonText={__('Edit email', 'mailpoet')}
       onClick={async () => {
-        // It opens the editor on success; it only returns on a failure.
+        // It opens the editor on success; it only returns a result on a failure.
         const result = (await openEmailCustomizer(
           data.signup_confirmation.transactional_email_id,
         )) as unknown as SaveResult | null;
