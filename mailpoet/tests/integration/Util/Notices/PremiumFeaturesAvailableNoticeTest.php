@@ -41,6 +41,19 @@ class PremiumFeaturesAvailableNoticeTest extends \MailPoetTest {
     verify($output)->stringNotContainsString('mailpoet-premium/' . $key . '/');
   }
 
+  public function testDownloadNoticeLinksToTheUploadScreen(): void {
+    $this->settings->set(Bridge::PREMIUM_KEY_SETTING_NAME, 'some-premium-key');
+    $this->settings->set('premium.premium_key_state.state', Bridge::KEY_VALID);
+    $notice = $this->createNotice(false);
+
+    $displayedNotice = $notice->display();
+    ob_start();
+    $displayedNotice->displayWPNotice();
+    $output = ob_get_clean();
+
+    $this->assertHtmlHasTag((string)$output, 'a', ['href' => admin_url('plugin-install.php?tab=upload')]);
+  }
+
   public function testActivateLinkIsShownWhenPluginIsAlreadyInstalled(): void {
     $key = 'some-premium-key';
     $this->settings->set(Bridge::PREMIUM_KEY_SETTING_NAME, $key);

@@ -1,34 +1,57 @@
 import { __ } from '@wordpress/i18n';
 import { MailPoet } from 'mailpoet';
 import { useState } from 'react';
+import { getPremiumDownloadCopy } from './download-copy';
 
 const {
   currentWpUserEmail,
   MailPoetComUrlFactory: { getPurchasePlanUrl, getUpgradeUrl },
-  premiumPluginActivationUrl,
 } = MailPoet;
 
 export const premiumFeaturesEnabled =
   MailPoet.hasValidPremiumKey && !MailPoet.subscribersLimitReached;
 
+export type PremiumPluginStatus = {
+  premium_plugin_installed: boolean;
+  premium_plugin_active: boolean;
+  premium_plugin_activation_url: string;
+};
+
+export type PremiumDownloadAction = {
+  type: 'download';
+  onInstalled: (status: PremiumPluginStatus) => void;
+};
+
 export type UpgradeInfo = {
   title: string;
   info: string;
   cta: string;
-  action:
-    | string
-    | {
-        handler: () => Promise<unknown>;
-        busy: string;
-        success: string;
-        successHandler: () => void;
-        error: string;
-      };
+  action: string | PremiumDownloadAction;
+  openInSameTab?: boolean;
+  clickEvent?: string;
 };
+
+export const premiumInstallEvents = {
+  downloadClicked: 'Premium download clicked',
+  uploadScreenOpened: 'Premium upload screen opened',
+  activateClicked: 'Premium activate clicked',
+};
+
+export const trackUpgradeClick = (upgradeInfo: UpgradeInfo): void => {
+  if (upgradeInfo.clickEvent) {
+    MailPoet.trackEvent(upgradeInfo.clickEvent);
+  }
+};
+
+export const isPremiumDownloadAction = (
+  action: UpgradeInfo['action'],
+): action is PremiumDownloadAction =>
+  typeof action !== 'string' && action.type === 'download';
 
 export type Data = {
   premiumInstalled?: boolean;
   premiumActive?: boolean;
+  premiumActivationUrl?: string;
   hasValidApiKey?: boolean;
   hasValidPremiumKey?: boolean;
   pluginPartialKey?: string;
@@ -42,18 +65,12 @@ export type UtmParams = {
   utm_campaign?: string;
 };
 
-const requestPremiumApi = async (action: string): Promise<unknown> =>
-  MailPoet.Ajax.post({
-    api_version: MailPoet.apiVersion,
-    endpoint: 'premium',
-    action,
-  });
-
 // See: https://mailpoet.atlassian.net/browse/MAILPOET-4416
 export const getUpgradeInfo = (
   {
     premiumInstalled = MailPoet.isPremiumPluginInstalled,
     premiumActive = MailPoet.premiumActive,
+    premiumActivationUrl = MailPoet.premiumPluginActivationUrl,
     hasValidApiKey = MailPoet.hasValidApiKey,
     hasValidPremiumKey = !!MailPoet.hasValidPremiumKey,
     pluginPartialKey = MailPoet.pluginPartialKey,
@@ -62,7 +79,7 @@ export const getUpgradeInfo = (
     capabilities = {},
   }: Data = {},
   utmParams: UtmParams = undefined,
-  onPremiumInstalled?: () => void,
+  onPremiumInstalled?: (status: PremiumPluginStatus) => void,
 ): UpgradeInfo => {
   const utm = utmParams ? { utm_source: 'plugin', ...utmParams } : undefined;
   const upgradeParams = { s: subscribersCount, capabilities };
@@ -105,22 +122,17 @@ export const getUpgradeInfo = (
     };
   }
 
-  // d. User is eligible for premium features but doesn't have the premium plugin downloaded.
+  // d. User is eligible for premium features but doesn't have the premium plugin installed.
+  // Free MailPoet never installs it: the merchant downloads the zip and uploads it.
+  const copy = getPremiumDownloadCopy();
   if (hasValidPremiumKey && !premiumInstalled) {
     return {
-      title: __('Download the MailPoet Premium plugin', 'mailpoet'),
-      info: __('Please download the MailPoet Premium plugin.', 'mailpoet'),
-      cta: __('Download', 'mailpoet'),
+      title: copy.title,
+      info: copy.body,
+      cta: copy.download,
       action: {
-        handler: async () => {
-          await requestPremiumApi('installPlugin');
-          onPremiumInstalled();
-        },
-        busy: __('Downloading…', 'mailpoet'),
-        success: __('Activate', 'mailpoet'),
-        successHandler: () =>
-          window.open(premiumPluginActivationUrl, '_blank').focus(),
-        error: __('Plugin installation failed.', 'mailpoet'),
+        type: 'download',
+        onInstalled: onPremiumInstalled ?? (() => window.location.reload()),
       },
     };
   }
@@ -129,15 +141,11 @@ export const getUpgradeInfo = (
   if (hasValidPremiumKey && !premiumActive) {
     return {
       title: __('Activate the MailPoet Premium plugin', 'mailpoet'),
-      info: __('Please activate the MailPoet Premium plugin.', 'mailpoet'),
-      cta: __('Activate', 'mailpoet'),
-      action: {
-        handler: async () => requestPremiumApi('activatePlugin'),
-        busy: __('Activating…', 'mailpoet'),
-        success: __('Reload the page', 'mailpoet'),
-        successHandler: () => window.location.reload(),
-        error: __('Plugin activation failed.', 'mailpoet'),
-      },
+      info: copy.installed,
+      cta: copy.activate,
+      action: premiumActivationUrl,
+      openInSameTab: true,
+      clickEvent: premiumInstallEvents.activateClicked,
     };
   }
 
@@ -197,6 +205,7 @@ export const getUpgradeInfo = (
     ),
     cta: __('Reload the page', 'mailpoet'),
     action: window.location.href,
+    openInSameTab: true,
   };
 };
 
@@ -206,10 +215,15 @@ export const useUpgradeInfo = (
 ): UpgradeInfo => {
   // update info via "onInstalled" callback when premium plugin is installed
   const [info, setInfo] = useState(() => {
-    const onInstalled = () =>
+    const onInstalled = (status: PremiumPluginStatus) =>
       setInfo(
         getUpgradeInfo(
-          { ...data, premiumInstalled: true },
+          {
+            ...data,
+            premiumInstalled: true,
+            premiumActive: status.premium_plugin_active,
+            premiumActivationUrl: status.premium_plugin_activation_url,
+          },
           utmParams,
           onInstalled,
         ),
