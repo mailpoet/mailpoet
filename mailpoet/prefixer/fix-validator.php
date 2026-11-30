@@ -13,6 +13,11 @@ replaceInFile(
   'if (PHP_VERSION_ID < 80100) { $member->setAccessible( \true ); }' // The spaces keep the replacement from containing its own find string
 );
 
+// spl_object_hash() is deprecated in PHP 8.6, spl_object_id() is available since PHP 7.2
+foreach (['Context/ExecutionContext.php', 'Validator/RecursiveContextualValidator.php'] as $validatorFile) {
+  replaceInFile(__DIR__ . '/../vendor-prefixed/symfony/validator/' . $validatorFile, ['spl_object_hash'], 'spl_object_id');
+}
+
 // cleanup unused Validator paths
 exec('rm -r ' . __DIR__ . '/../vendor-prefixed/symfony/validator/DataCollector');
 exec('rm -r ' . __DIR__ . '/../vendor-prefixed/symfony/validator/DependencyInjection');

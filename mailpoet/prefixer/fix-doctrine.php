@@ -23,6 +23,18 @@ foreach ($files as $file) {
   }
 }
 
+// spl_object_hash() is deprecated in PHP 8.6, spl_object_id() is available since PHP 7.2
+$objectHashFiles = [
+  'collections/lib/Doctrine/Common/Collections/ArrayCollection.php',
+  'common/src/Util/Debug.php',
+  'dbal/src/Exception.php',
+  'event-manager/src/EventManager.php',
+  'persistence/src/Mapping/Driver/MappingDriverChain.php',
+];
+foreach ($objectHashFiles as $doctrineFile) {
+  replaceInFile(__DIR__ . '/../vendor-prefixed/doctrine/' . $doctrineFile, ['spl_object_hash'], 'spl_object_id');
+}
+
 // cleanup file types by extension
 exec('find ' . __DIR__ . "/../vendor-prefixed/doctrine -type f -name '*.xsd' -delete");
 exec('find ' . __DIR__ . "/../vendor-prefixed/doctrine -type f -name 'phpstan*.neon' -delete");
