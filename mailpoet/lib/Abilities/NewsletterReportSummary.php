@@ -115,7 +115,7 @@ class NewsletterReportSummary {
       'click_rate' => ['type' => ['number', 'null'], 'description' => __('Percent of tracked_sent, null when nothing was tracked.', 'mailpoet')],
       'revenue' => [
         'type' => ['object', 'null'],
-        'description' => __('WooCommerce revenue attributed to the email, as in MailPoet stats: the totals of its orders, including shipping and tax, minus refunds. Null when WooCommerce is not active or no order was attributed to the email.', 'mailpoet'),
+        'description' => __('WooCommerce revenue attributed to the email, as in MailPoet stats: the totals of its orders in the store currency, including shipping and tax, minus refunds. Only orders with a status MailPoet counts as a purchase are included. Null when WooCommerce is not active or no order was attributed to the email.', 'mailpoet'),
         'properties' => [
           'value' => ['type' => 'number'],
           'currency' => ['type' => 'string'],
@@ -139,7 +139,7 @@ class NewsletterReportSummary {
    * Rounds an amount to the store's price decimals, as the stats show it. Sums of float
    * columns otherwise carry noise such as 2160.0000000002. Call it only with WooCommerce active.
    */
-  public function roundPrice(float $amount): float {
+  private function roundPrice(float $amount): float {
     return round($amount, $this->wooCommerceHelper->wcGetPriceDecimals());
   }
 
