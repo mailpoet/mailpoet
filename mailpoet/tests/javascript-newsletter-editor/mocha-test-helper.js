@@ -32,6 +32,7 @@ global._ = _;
 global.window.wp = global.window.wp || {
   i18n: {
     getLocaleData: () => {},
+    subscribe: () => () => {},
   },
 };
 global.MutationObserver = global.window.MutationObserver;
