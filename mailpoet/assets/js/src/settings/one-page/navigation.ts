@@ -64,7 +64,11 @@ export function resolveHashTarget(path: string): HashTarget | null {
   const [key, showModal] = (path.startsWith('/') ? path.slice(1) : path).split(
     '/',
   );
-  const open = LEGACY_TABS[key] ?? (isCardId(key) ? [key] : null);
+  // Only the tabs listed here, not names every object has, like "constructor".
+  const legacyTab = Object.prototype.hasOwnProperty.call(LEGACY_TABS, key)
+    ? LEGACY_TABS[key]
+    : null;
+  const open = legacyTab ?? (isCardId(key) ? [key] : null);
   if (!open) {
     return null;
   }
