@@ -1,5 +1,6 @@
 import { __, sprintf } from '@wordpress/i18n';
 import { dateI18n } from '@wordpress/date';
+import { Notice } from '@wordpress/ui';
 import { useSelector, useSetting } from 'settings/store/hooks';
 import { KeyInput } from 'common/premium-key/key-input';
 import { KeyActivationButton } from 'common/premium-key/key-activation-button';
@@ -64,9 +65,43 @@ export function LicenseBadge() {
   );
 }
 
+// Shown when the Sending Service sends with a key that no longer works.
+function SendingPausedNotice() {
+  return (
+    <Notice.Root intent="error">
+      <Notice.Title>{__('All sending is paused', 'mailpoet')}</Notice.Title>
+      <Notice.Description>
+        {__(
+          'Your key to send with MailPoet is invalid or has expired. Enter a new key, or send with your web host under Sending service.',
+          'mailpoet',
+        )}
+      </Notice.Description>
+      <Notice.Actions>
+        <ExternalLink
+          href={`https://account.mailpoet.com?s=${
+            (window.mailpoet_subscribers_count ?? 0) + 1
+          }`}
+        >
+          {__('Purchase a key', 'mailpoet')}
+        </ExternalLink>
+      </Notice.Actions>
+    </Notice.Root>
+  );
+}
+
+// The Sending Service sends with a key that doesn't work. Plan limits keep
+// their own messages, which explain when sending resumes.
+export function useIsSendingPausedByKey(): boolean {
+  const status = useLicenseStatus();
+  const { isKeyValid } = useSelector('getKeyActivationState');
+  return status.kind === 'sending-paused' && isKeyValid === false;
+}
+
 export function LicenseKeyControl() {
+  const isPaused = useIsSendingPausedByKey();
   return (
     <div className="mailpoet-settings-license-key">
+      {isPaused && <SendingPausedNotice />}
       <label
         className="mailpoet-settings-field-label"
         htmlFor="mailpoet_premium_key"
@@ -75,7 +110,10 @@ export function LicenseKeyControl() {
       </label>
       <div className="mailpoet-settings-license-key-row">
         <KeyInput />
-        <KeyActivationButton label={__('Verify', 'mailpoet')} />
+        <KeyActivationButton
+          label={__('Verify', 'mailpoet')}
+          hideMessages={isPaused}
+        />
       </div>
       <p className="mailpoet-settings-field-help">
         {__('It’s in your MailPoet account.', 'mailpoet')}{' '}
