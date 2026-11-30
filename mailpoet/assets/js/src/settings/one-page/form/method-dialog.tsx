@@ -1,5 +1,5 @@
 import { useContext, useMemo, useState } from 'react';
-import { merge, cloneDeep } from 'lodash';
+import { merge, cloneDeep, get, set } from 'lodash';
 import { __ } from '@wordpress/i18n';
 import { Button, Modal } from '@wordpress/components';
 import { DataForm, useFormValidity } from '@wordpress/dataviews';
@@ -10,6 +10,7 @@ import { t } from 'common/functions/t';
 import { useAction, useSelector } from 'settings/store/hooks';
 import type { Settings } from 'settings/store/types';
 import type { SettingsField } from './fields';
+import { editsToSettingChanges } from './edits';
 
 export type MethodForm = { fields: SettingsField[]; form: Form };
 
@@ -46,17 +47,27 @@ export function MethodDialog({
     methodForm.fields,
     methodForm.form,
   );
+  // Values the page had before a failed save applied the changes.
+  const [undoApplied, setUndoApplied] = useState<Record<string, unknown>>();
   const cancel = () => {
+    if (undoApplied) {
+      onApply(undoApplied);
+    }
     onCancel();
     onClose();
   };
   const save = async () => {
     setIsSaving(true);
     setErrors([]);
+    const undo = {};
+    editsToSettingChanges(changes).forEach(([path]) =>
+      set(undo, path, get(data, path)),
+    );
     onApply(changes);
     const result = (await saveSettings()) as unknown as SaveResult;
     setIsSaving(false);
     if (result?.type !== 'SAVE_DONE') {
+      setUndoApplied(undo);
       setErrors(result?.error ?? []);
       return;
     }
