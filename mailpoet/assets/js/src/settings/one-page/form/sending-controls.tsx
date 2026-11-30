@@ -20,6 +20,7 @@ import {
 } from './sending-method';
 import { useKeyProblem, useLicenseStatus, LicenseBadge } from './license';
 import { ExternalLink, SettingBlock, StatusBadge } from './parts';
+import { MethodDialog, MethodForm } from './method-dialog';
 
 type ControlProps = DataFormControlProps<Settings>;
 
@@ -91,8 +92,60 @@ function MssKeyLine() {
 
 // Choosing the Sending Service needs a key that covers it. Without one,
 // the choice takes the user to the License key card instead.
-export function SendWithControl({ data, onChange }: ControlProps) {
+function methodSummary(
+  data: Settings,
+  webHosts: Record<string, { name: string }>,
+): { name: string; detail: string } {
+  switch (data.smtp_provider) {
+    case 'manual':
+      return {
+        name: 'SMTP',
+        detail: [data.mta.host, data.mta.port].filter(Boolean).join(':'),
+      };
+    case 'AmazonSES':
+      return { name: 'Amazon SES', detail: data.mta.region };
+    case 'SendGrid':
+      return { name: 'SendGrid', detail: '' };
+    default:
+      return {
+        name: __('Your web host', 'mailpoet'),
+        detail: webHosts[data.web_host]?.name ?? '',
+      };
+  }
+}
+
+function MethodSummary({
+  data,
+  onChange,
+}: {
+  data: Settings;
+  onChange: () => void;
+}) {
+  const webHosts = useSelector('getWebHosts');
+  const { name, detail } = methodSummary(data, webHosts);
+  return (
+    <div className="mailpoet-settings-method">
+      <span>
+        <strong>{name}</strong>
+        {detail && <> · {detail}</>}
+      </span>
+      <Button variant="secondary" size="compact" onClick={onChange}>
+        {__('Change sending method', 'mailpoet')}
+      </Button>
+    </div>
+  );
+}
+
+export function SendWithControl({
+  data,
+  onChange,
+  methodForm,
+}: ControlProps & { methodForm: MethodForm }) {
   const navigate = useNavigate();
+  // Set when choosing Other opened the dialog, to undo that on Cancel.
+  const [dialog, setDialog] = useState<null | { undo?: Partial<Settings> }>(
+    null,
+  );
   const { mssStatus } = useSelector('getKeyActivationState');
   const isMssKeyValid = mssStatus !== null && mssStatus !== MssStatus.INVALID;
   const isMss = data.mta.method === 'MailPoet';
@@ -100,6 +153,10 @@ export function SendWithControl({ data, onChange }: ControlProps) {
   const choose = (value: string) => {
     if (value === 'other') {
       onChange(sendingMethodFromProvider(data.smtp_provider));
+      // Choosing Other means picking a method, so the dialog opens.
+      setDialog({
+        undo: { mta_group: data.mta_group, mta: { ...data.mta } },
+      });
       return;
     }
     if (!isMssKeyValid) {
@@ -131,7 +188,9 @@ export function SendWithControl({ data, onChange }: ControlProps) {
         'Your web host, SMTP, Amazon SES or SendGrid.',
         'mailpoet',
       ),
-      extra: null,
+      extra: isMss ? null : (
+        <MethodSummary data={data} onChange={() => setDialog({})} />
+      ),
     },
   ];
 
@@ -162,6 +221,19 @@ export function SendWithControl({ data, onChange }: ControlProps) {
           </Field.Item>
         ))}
       </Fieldset.Root>
+      {dialog && (
+        <MethodDialog
+          data={data}
+          methodForm={methodForm}
+          onApply={onChange}
+          onClose={() => setDialog(null)}
+          onCancel={() => {
+            if (dialog.undo) {
+              onChange(dialog.undo);
+            }
+          }}
+        />
+      )}
     </Field.Root>
   );
 }
