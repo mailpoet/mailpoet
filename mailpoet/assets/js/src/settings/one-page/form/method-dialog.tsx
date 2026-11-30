@@ -1,16 +1,22 @@
-import { useMemo, useState } from 'react';
+import { useContext, useMemo, useState } from 'react';
 import { merge, cloneDeep } from 'lodash';
 import { __ } from '@wordpress/i18n';
 import { Button, Modal } from '@wordpress/components';
 import { DataForm, useFormValidity } from '@wordpress/dataviews';
 import type { Form } from '@wordpress/dataviews';
+import { Notice } from '@wordpress/ui';
+import { GlobalContext } from 'context';
+import { t } from 'common/functions/t';
+import { useAction, useSelector } from 'settings/store/hooks';
 import type { Settings } from 'settings/store/types';
 import type { SettingsField } from './fields';
 
 export type MethodForm = { fields: SettingsField[]; form: Form };
 
-// Edits the sending method on a copy of the settings. Apply hands the
-// changes to the page, Cancel drops them.
+type SaveResult = { type: string; error?: string[] };
+
+// Edits the sending method on a copy of the settings. Save applies the
+// changes and saves all settings, like the Save button; Cancel drops them.
 export function MethodDialog({
   data,
   methodForm,
@@ -24,11 +30,13 @@ export function MethodDialog({
   onClose: () => void;
   onCancel: () => void;
 }) {
-  const cancel = () => {
-    onCancel();
-    onClose();
-  };
   const [changes, setChanges] = useState<Record<string, unknown>>({});
+  const [isSaving, setIsSaving] = useState(false);
+  const [errors, setErrors] = useState<string[]>([]);
+  const saveSettings = useAction('saveSettings');
+  // Another setting on the page with an error would be saved too.
+  const hasPageError = useSelector('hasErrorFlag');
+  const { notices } = useContext(GlobalContext);
   const draft = useMemo(
     () => merge(cloneDeep(data), changes) as Settings,
     [data, changes],
@@ -38,6 +46,24 @@ export function MethodDialog({
     methodForm.fields,
     methodForm.form,
   );
+  const cancel = () => {
+    onCancel();
+    onClose();
+  };
+  const save = async () => {
+    setIsSaving(true);
+    setErrors([]);
+    onApply(changes);
+    const result = (await saveSettings()) as unknown as SaveResult;
+    setIsSaving(false);
+    if (result?.type !== 'SAVE_DONE') {
+      setErrors(result?.error ?? []);
+      return;
+    }
+    notices.success(<p>{t('settingsSaved')}</p>, { scroll: true });
+    onClose();
+  };
+
   return (
     <Modal
       title={__('Sending method', 'mailpoet')}
@@ -51,20 +77,33 @@ export function MethodDialog({
         validity={validity}
         onChange={(edits) => setChanges((current) => merge({}, current, edits))}
       />
+      {errors.length > 0 && (
+        <Notice.Root intent="error">
+          <Notice.Description>{errors.join(' ')}</Notice.Description>
+        </Notice.Root>
+      )}
+      {hasPageError && (
+        <p className="mailpoet-settings-field-help">
+          {__(
+            'Fix the errors on the Settings page first, then save here.',
+            'mailpoet',
+          )}
+        </p>
+      )}
       <div className="mailpoet-settings-modal-footer">
         <Button variant="tertiary" onClick={cancel} __next40pxDefaultSize>
           {__('Cancel', 'mailpoet')}
         </Button>
         <Button
           variant="primary"
-          disabled={!isValid}
+          disabled={!isValid || hasPageError || isSaving}
+          isBusy={isSaving}
           onClick={() => {
-            onApply(changes);
-            onClose();
+            void save();
           }}
           __next40pxDefaultSize
         >
-          {__('Apply', 'mailpoet')}
+          {__('Save', 'mailpoet')}
         </Button>
       </div>
     </Modal>
