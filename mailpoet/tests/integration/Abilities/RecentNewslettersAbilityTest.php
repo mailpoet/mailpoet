@@ -8,7 +8,9 @@ use MailPoet\Abilities\RecentNewslettersAbility;
 use MailPoet\Entities\NewsletterEntity;
 use MailPoet\Entities\StatisticsUnsubscribeEntity;
 use MailPoet\Newsletter\NewslettersRepository;
+use MailPoet\Newsletter\Statistics\NewsletterStatistics;
 use MailPoet\Newsletter\Statistics\NewsletterStatisticsRepository;
+use MailPoet\Newsletter\Statistics\WooCommerceRevenue;
 use MailPoet\Statistics\StatisticsUnsubscribesRepository;
 use MailPoet\Test\DataFactories\Newsletter;
 use MailPoet\Test\DataFactories\NewsletterLink;
@@ -111,6 +113,26 @@ class RecentNewslettersAbilityTest extends \MailPoetTest {
       StatisticsUnsubscribeEntity::REASON_OTHER => 0,
       StatisticsUnsubscribeEntity::REASON_UNSPECIFIED => 0,
     ]);
+  }
+
+  public function testItRoundsRevenueToTheStorePriceDecimals(): void {
+    $wooCommerceHelper = $this->make(WooCommerceHelper::class, ['wcGetPriceDecimals' => 2]);
+    // Revenue sums float order totals, here 19.99 + 24.99 + 1096.03.
+    $revenue = new WooCommerceRevenue('EUR', 1141.0100288391113, 3, $wooCommerceHelper);
+    $summary = new NewsletterReportSummary(
+      $this->make(NewsletterStatisticsRepository::class, [
+        'getBatchStatistics' => [$this->newsletter->getId() => new NewsletterStatistics(0, 0, 0, 0, 3, $revenue)],
+        'getStatisticsMachineOpenCount' => 0,
+      ]),
+      $this->diContainer->get(StatisticsUnsubscribesRepository::class),
+      $this->diContainer->get(CapabilitiesManager::class),
+      $wooCommerceHelper,
+      $this->diContainer->get(WPFunctions::class)
+    );
+
+    $items = $summary->getItems([$this->newsletter], false);
+
+    verify($items[0]['revenue'])->equals(['value' => 1141.01, 'currency' => 'EUR', 'orders' => 3]);
   }
 
   public function testItReturnsAnEmptyListWhenNoCampaignWasSent(): void {
