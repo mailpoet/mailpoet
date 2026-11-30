@@ -111,6 +111,7 @@ export function WooCommerceEmailControl({ data }: ControlProps) {
   const openWoocommerceCustomizer = useAction('openWoocommerceCustomizer');
   // The same rule as the Save button: don't save settings with errors.
   const hasError = useSelector('hasErrorFlag');
+  const { notices } = useContext(GlobalContext);
   return (
     <EditorButton
       label={__('Email template', 'mailpoet')}
@@ -118,8 +119,18 @@ export function WooCommerceEmailControl({ data }: ControlProps) {
       buttonText={__('Save and edit email', 'mailpoet')}
       disabled={hasError}
       onClick={async () => {
-        const result = (await saveSettings()) as unknown as { type: string };
+        const result = (await saveSettings()) as unknown as {
+          type: string;
+          error?: string[];
+        };
         if (result?.type !== 'SAVE_DONE') {
+          notices.error(
+            <p>
+              {result?.error?.join(' ') ||
+                __('Couldn’t save the settings. Try again.', 'mailpoet')}
+            </p>,
+            { scroll: true },
+          );
           return;
         }
         await openWoocommerceCustomizer(
