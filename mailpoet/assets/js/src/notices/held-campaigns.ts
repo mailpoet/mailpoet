@@ -114,9 +114,12 @@ export function subjectText(subject: string): string {
 
 export function confirmCopy(type: HeldCampaign['type']): string {
   if (type === 'notification_history') {
-    return __(
-      'This issue will be deleted. Its posts go in the next one.',
-      'mailpoet',
+    return (
+      // translators: A post notification regularly sends an email with the latest posts. This email is one of them and was held because it is late. If it is deleted, its posts go in the next email of the same post notification.
+      __(
+        'This email will be deleted. Its posts go in the next email of this post notification.',
+        'mailpoet',
+      )
     );
   }
   if (type === 're_engagement') {
@@ -175,8 +178,9 @@ export function bulkCancelCopy(types: HeldCampaign['type'][]): string {
   }
   if (types.includes('notification_history')) {
     sentences.push(
+      // translators: A post notification regularly sends an email with the latest posts. These held emails are deleted, and their posts go in the next email of the same post notification.
       __(
-        'Post notification issues are deleted and their posts go in the next one.',
+        'Post notification emails are deleted and their posts go in the next email.',
         'mailpoet',
       ),
     );
