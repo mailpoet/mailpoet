@@ -34,6 +34,15 @@ replaceInFile(
   'if (PHP_VERSION_ID < 80100) { $method->setAccessible( \true ); }'
 );
 
+// spl_object_hash() is deprecated in PHP 8.6, spl_object_id() is available since PHP 7.2
+foreach (['Creator.php', 'Date.php', 'Serialization.php'] as $carbonTrait) {
+  replaceInFile(
+    __DIR__ . '/../vendor-prefixed/nesbot/carbon/src/Carbon/Traits/' . $carbonTrait,
+    ['spl_object_hash'],
+    'spl_object_id'
+  );
+}
+
 // cleanup file types by extension
 exec('find ' . __DIR__ . "/../vendor-prefixed/nesbot/carbon -type f -name '*.xml' -delete");
 exec('find ' . __DIR__ . "/../vendor-prefixed/nesbot/carbon -type f -name '*.neon' -delete");

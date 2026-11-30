@@ -62,6 +62,9 @@ str_replace("'", '\\x27', addcslashes($value, "\x00\t\"\$\\"))
 PHP;
 replaceInFile($twigSrc . 'Compiler.php', [$stringEscaping], $stringEscapingFixed);
 
+// spl_object_hash() is deprecated in PHP 8.6, spl_object_id() is available since PHP 7.2
+replaceInFile($twigSrc . 'NodeVisitor/SafeAnalysisNodeVisitor.php', ['spl_object_hash'], 'spl_object_id');
+
 // Remove unwanted class aliases in lib/Twig
 exec("rm -rf ../vendor-prefixed/twig/twig/lib/Twig");
 exec("rm ../vendor-prefixed/twig/twig/README.rst");

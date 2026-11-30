@@ -24,6 +24,13 @@ foreach (['ServiceLocator.php', 'Compiler/Compiler.php', 'Compiler/ResolveChildD
     'if (PHP_VERSION_ID < 80100) { $r->setAccessible( \true ); }'
   );
 }
+// spl_object_hash() is deprecated in PHP 8.6, spl_object_id() is available since PHP 7.2
+replaceInFile(
+  __DIR__ . '/../vendor-prefixed/symfony/dependency-injection/ContainerBuilder.php',
+  ['spl_object_hash'],
+  'spl_object_id'
+);
+
 replaceInFile(
   __DIR__ . '/../vendor-prefixed/symfony/dependency-injection/Compiler/RegisterAutoconfigureAttributesPass.php',
   ['$parseDefinitions->setAccessible(\true);'],
