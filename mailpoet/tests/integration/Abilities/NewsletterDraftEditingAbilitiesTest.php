@@ -317,6 +317,35 @@ class NewsletterDraftEditingAbilitiesTest extends \MailPoetTest {
     }
   }
 
+  /**
+   * @dataProvider editorLockProvider
+   */
+  public function testUpdateIsRefusedWhileTheDraftIsOpenInTheEditor(bool $sameUser, int $lockAge, bool $refused): void {
+    $created = $this->createDraft();
+    $lockUser = $sameUser ? get_current_user_id() : (int)$this->tester->createWordPressUser('editing-other@example.com', 'editor');
+    update_post_meta($created['wp_post_id'], '_edit_lock', (time() - $lockAge) . ':' . $lockUser);
+
+    $result = $this->update($created['id'], ['version' => $created['version'], 'subject' => 'Changed', 'blocks' => [['type' => 'paragraph', 'text' => 'Agent']]]);
+
+    if ($refused) {
+      $this->assertInstanceOf(\WP_Error::class, $result);
+      verify($result->get_error_code())->equals('mailpoet_draft_open_in_editor');
+      verify($this->getNewsletter($created['id'])->getSubject())->equals('Original');
+      verify($this->getPostContent($created['wp_post_id']))->stringNotContainsString('Agent');
+    } else {
+      $this->assertIsArray($result);
+      verify($result['subject'])->equals('Changed');
+    }
+  }
+
+  public function editorLockProvider(): array {
+    return [
+      'another user has it open' => [false, 10, true],
+      'the same user has it open' => [true, 10, true],
+      'the lock is stale' => [true, 151, false],
+    ];
+  }
+
   public function testUsersWhoCannotManageEmailsAreRefused(): void {
     $created = $this->createDraft();
     wp_set_current_user((int)$this->tester->createWordPressUser('editing-author@example.com', 'author'));

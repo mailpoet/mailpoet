@@ -104,6 +104,23 @@ class NewsletterDrafts {
   }
 
   /**
+   * Whether someone has the draft open in the editor, the current user included, because an agent
+   * usually runs as the person who has it open. Reads the post lock directly: wp_check_post_lock()
+   * ignores the current user's lock and isn't loaded in REST requests.
+   */
+  public function isOpenInEditor(NewsletterEntity $newsletter): bool {
+    $lock = $this->wp->getPostMeta((int)$newsletter->getWpPostId(), '_edit_lock', true);
+    if (!is_string($lock)) {
+      return false;
+    }
+    // The lock is "<time>:<user id>". Whose it is doesn't matter here.
+    $time = (int)explode(':', $lock)[0];
+    /** This filter is documented in wp-admin/includes/ajax-actions.php */
+    $window = $this->wp->applyFilters('wp_check_post_lock_window', 150);
+    return $time > time() - (is_numeric($window) ? (int)$window : 150);
+  }
+
+  /**
    * @param array<string, string> $fields
    * @throws \RuntimeException
    */
