@@ -35,6 +35,9 @@ class AbilityUsageTracker {
   private $invalidInputRecorded = [];
 
   /** @var bool */
+  private $inRestRequest = false;
+
+  /** @var bool */
   private $flushScheduled = false;
 
   public function __construct(
@@ -50,22 +53,21 @@ class AbilityUsageTracker {
     $this->wp->addAction('wp_after_execute_ability', [$this, 'recordSuccess']);
     // WordPress 7.1+. Input that fails validation never reaches the ability's callback.
     $this->wp->addFilter('wp_ability_validate_input', [$this, 'recordInvalidInput'], PHP_INT_MAX, 3);
-    // A call starts with wp_ability_invoked (WordPress 7.1+). The REST API rejects invalid input before the call
-    // starts, and validates it again after the response for the Allow header, so each REST request starts anew too.
-    $this->wp->addAction('wp_ability_invoked', [$this, 'clearInvalidInputMarkers']);
-    $this->wp->addFilter('rest_pre_dispatch', [$this, 'clearInvalidInputMarkersBeforeRestRequest']);
+    $this->wp->addFilter('rest_pre_dispatch', [$this, 'startRestRequest']);
   }
 
-  public function clearInvalidInputMarkers(): void {
+  public function reset(): void {
     $this->invalidInputRecorded = [];
+    $this->inRestRequest = false;
   }
 
   /**
    * @param mixed $result
    * @return mixed
    */
-  public function clearInvalidInputMarkersBeforeRestRequest($result) {
-    $this->clearInvalidInputMarkers();
+  public function startRestRequest($result) {
+    $this->invalidInputRecorded = [];
+    $this->inRestRequest = true;
     return $result;
   }
 
@@ -106,8 +108,10 @@ class AbilityUsageTracker {
       !$isValid instanceof \WP_Error
       || !is_string($abilityName)
       || strpos($abilityName, self::ABILITY_PREFIX) !== 0
-      // The REST API validates the input more than once per request, so one error per ability is recorded per REST request or call.
-      || isset($this->invalidInputRecorded[$abilityName])
+      // The REST API validates the input of one call more than once, also after the response for the Allow header,
+      // so one error per ability is recorded per REST request. Elsewhere (e.g. the MCP adapter's STDIO server) each
+      // validation is a separate call.
+      || ($this->inRestRequest && isset($this->invalidInputRecorded[$abilityName]))
     ) {
       return $isValid;
     }
