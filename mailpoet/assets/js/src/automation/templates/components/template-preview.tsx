@@ -118,7 +118,7 @@ export function TemplatePreview({ template }: Props): JSX.Element {
           <Icon icon={caution} size={20} />
         </div>
         <div>{__('There was an error loading the preview.', 'mailpoet')}</div>
-        <div>{__('Please, try again.')}</div>
+        <div>{__('Please, try again.', 'mailpoet')}</div>
       </div>
     );
   }
