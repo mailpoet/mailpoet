@@ -54,6 +54,13 @@ Paths are relative to `mailpoet/`.
 - Feature flags live in `FeaturesController` (toggle at `/wp-admin/admin.php?page=mailpoet-experimental`).
 - For queries over subscriber, sending or stats tables, see the `sql-performance` skill.
 
+## Strings and names
+
+- Reuse the names the UI already has. Before writing a string, check what MailPoet already calls that thing, and use the same word. Don’t add a new term for something that already has a name. If a change really needs a new term, ask first and name it in the PR’s Code review notes.
+- Give translators context. When a string has a word with several meanings (issue, post, list, send…) or points outside the sentence (“this one”, “the next one”), add a `translators:` comment: `/* translators: … */` in PHP, `// translators: …` in JS. Use `_x()` only when one English word needs two different translations.
+- In JS, put the comment inside the expression, on its own line directly above `__(` (after `return (` or `const x =`, or inside the `{}` of a JSX child or prop). A comment above a `return`, a `const` or a JSX prop is lost, because the `.pot` is built from the minified bundle.
+- Tick the PR template’s translations checkbox only after checking every new or changed string against these rules. It means you checked, not that the PR has strings.
+
 ## Backward compatibility
 
 A change to an externally exposed surface must state its BC impact in the PR description. If you cannot establish the impact, stop and flag it.
@@ -118,5 +125,5 @@ Skills live in `.ai/skills/` (`.claude/skills` links there). Claude Code loads t
 ## Boundaries
 
 - **Always:** run `pnpm qa` and the tests for the code you touched before pushing; sanitize input and escape output; follow the PR template; validate input; keep PHP 7.4 compatible; use the `mailpoet` text domain (`mailpoet-premium` in Premium).
-- **Ask first:** new Composer or npm dependencies; CI workflow changes; changes to a surface listed under Backward compatibility; changes to `.wp-env.json`, `tests_env/` or the DB schema.
+- **Ask first:** new Composer or npm dependencies; a new user-facing term; CI workflow changes; changes to a surface listed under Backward compatibility; changes to `.wp-env.json`, `tests_env/` or the DB schema.
 - **Never:** commit to `trunk`; commit `.env`, secrets or API keys; edit generated or vendored files (`vendor/`, `vendor-prefixed/`, `lib-3rd-party/`, `generated/`, `assets/dist/`); skip hooks with `--no-verify`.
