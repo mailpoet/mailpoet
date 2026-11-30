@@ -194,14 +194,41 @@ ul.sending-method-benefits {
   // the 20px content padding of wp-admin.
   margin: 0 -20px 0 -22px;
 
+  @media screen and (max-width: 782px) {
+    // wp-admin uses smaller gutters on small screens.
+    margin: 0 -12px 0 -10px;
+  }
+
   // The Page header sticks below the admin bar, not at the window top.
   > :first-child {
     top: var(--wp-admin--admin-bar--height, 32px);
   }
 
+  // wp-admin pads every .wrap h1; the Page title aligns on its own.
+  h1 {
+    padding: 0;
+  }
+
+  // Notices and settings share the content column.
+  .mailpoet-settings-content {
+    box-sizing: border-box;
+    margin: 0 auto;
+    max-width: 760px;
+    // As a flex item of Page it would not shrink below its content.
+    min-width: 0;
+    padding: var(--wpds-dimension-padding-2xl) var(--wpds-dimension-padding-lg)
+      0;
+    width: 100%;
+  }
+
   // The MailPoet mark in the brand orange of the MailPoet logo.
-  .mailpoet-settings-logo svg {
-    fill: #ff5301;
+  .mailpoet-settings-logo {
+    // No inline baseline gap, so the mark centers with the title.
+    display: flex;
+
+    svg {
+      fill: #ff5301;
+    }
   }
 
   .mailpoet-settings-save {
@@ -211,10 +238,6 @@ ul.sending-method-benefits {
 }
 
 .mailpoet-settings-onepage {
-  margin: 0 auto;
-  max-width: 760px;
-  padding-top: var(--wpds-dimension-padding-2xl);
-
   > .mailpoet-settings-save {
     // The tabbed page shades its Save row; here it sits on the page.
     background: none;

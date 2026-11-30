@@ -32,10 +32,12 @@ export function OnePageSettings() {
               }
               showSidebarToggle={false}
             >
-              {/* The License key card explains an invalid key. */}
-              <MssAccessNotices hideInvalidKeyNotice={isPausedByKey} />
-              <UnsavedChangesNotice storeName="mailpoet-settings" />
-              <SettingsPage />
+              <div className="mailpoet-settings-content">
+                {/* The License key card explains an invalid key. */}
+                <MssAccessNotices hideInvalidKeyNotice={isPausedByKey} />
+                <UnsavedChangesNotice storeName="mailpoet-settings" />
+                <SettingsPage />
+              </div>
             </Page>
           }
         />
