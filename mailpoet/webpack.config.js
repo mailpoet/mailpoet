@@ -49,6 +49,9 @@ class DirectCopyPlugin {
 }
 
 // Base config
+// Keep translator comments, which make-pot reads from the built files.
+const keepTranslatorComments = /translators:/i;
+
 const baseConfig = {
   stats,
   ignoreWarnings: [
@@ -94,6 +97,7 @@ const baseConfig = {
         terserOptions: {
           // Keep i18n function names so `wp i18n make-pot` still finds the strings.
           mangle: { reserved: ['__', '_n', '_nx', '_x'] },
+          format: { comments: keepTranslatorComments },
         },
         parallel: false,
       }),
@@ -159,6 +163,18 @@ const baseConfig = {
         test: /\.m?js$/,
         resolve: {
           fullySpecified: false,
+        },
+      },
+      // Rename translator comments in third-party code so the minifier drops
+      // them. make-pot would attach them to the next MailPoet string.
+      {
+        test: /\.m?js$/,
+        include: /node_modules/,
+        loader: 'string-replace-loader',
+        options: {
+          search: 'translators:',
+          replace: 'vendor note:',
+          flags: 'gi',
         },
       },
       // react-datepicker optionally requires date-fns-tz by a computed name,
@@ -319,6 +335,15 @@ const adminConfig = {
     }),
   ],
   optimization: {
+    // Webpack's default minifier settings, plus translator comments.
+    minimizer: [
+      new WebpackTerserPlugin({
+        terserOptions: {
+          compress: { passes: 2 },
+          format: { comments: keepTranslatorComments },
+        },
+      }),
+    ],
     runtimeChunk: 'single',
     splitChunks: {
       cacheGroups: {
