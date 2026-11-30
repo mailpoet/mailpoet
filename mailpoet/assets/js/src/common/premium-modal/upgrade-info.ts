@@ -27,7 +27,6 @@ export type UpgradeInfo = {
   info: string;
   cta: string;
   action: string | PremiumDownloadAction;
-  openInSameTab?: boolean;
   clickEvent?: string;
 };
 
@@ -144,7 +143,6 @@ export const getUpgradeInfo = (
       info: copy.installed,
       cta: copy.activate,
       action: premiumActivationUrl,
-      openInSameTab: true,
       clickEvent: premiumInstallEvents.activateClicked,
     };
   }
@@ -205,7 +203,6 @@ export const getUpgradeInfo = (
     ),
     cta: __('Reload the page', 'mailpoet'),
     action: window.location.href,
-    openInSameTab: true,
   };
 };
 

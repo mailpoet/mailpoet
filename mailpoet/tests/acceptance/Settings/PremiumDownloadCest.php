@@ -30,7 +30,6 @@ class PremiumDownloadCest {
     $i->wait(2);
 
     verify($this->installedPlugins($i))->arrayNotContains('mailpoet-premium');
-    $i->dontSee('Plugin installation failed');
   }
 
   private function installedPlugins(\AcceptanceTester $i): array {

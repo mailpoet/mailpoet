@@ -1,6 +1,6 @@
 import { __ } from '@wordpress/i18n';
 
-// Draft copy from STOMAIL-8841. Design will refine it, so it all lives here.
+// Draft copy that design will refine, so it all lives here.
 export const getPremiumDownloadCopy = () => ({
   title: __('Get MailPoet Premium', 'mailpoet'),
   body: __(

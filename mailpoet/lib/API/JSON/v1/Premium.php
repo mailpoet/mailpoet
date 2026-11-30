@@ -72,7 +72,7 @@ class Premium extends APIEndpoint {
 
   /**
    * WordPress.com only: links the platform's managed Premium copy into the plugins folder.
-   * Release 3 (STOMAIL-8843) moves this to the platform.
+   * Everywhere else the merchant downloads the zip and uploads it.
    */
   public function installPlugin() {
     if (!$this->wp->currentUserCan('install_plugins')) {

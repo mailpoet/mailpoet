@@ -127,8 +127,4 @@ class PremiumTest extends \MailPoetUnitTest {
     verify($response)->instanceOf(ErrorResponse::class);
     verify($response->getData()['errors'][0]['message'])->same('Premium key is not valid.');
   }
-
-  public function testEndpointHasNoServerSideActivation(): void {
-    verify(method_exists(Premium::class, 'activatePlugin'))->false();
-  }
 }

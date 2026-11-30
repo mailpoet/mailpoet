@@ -140,7 +140,9 @@ export function PremiumDownloadSteps({
           action={form?.url}
           target="_blank"
           className="mailpoet-premium-download-form"
-          onSubmit={() => {
+          onSubmit={(event) => {
+            // The modal can sit inside another form (the Send page), which would cancel this submit.
+            event.stopPropagation();
             MailPoet.trackEvent(premiumInstallEvents.downloadClicked);
           }}
         >

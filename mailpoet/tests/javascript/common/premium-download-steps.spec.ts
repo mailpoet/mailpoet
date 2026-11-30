@@ -2,6 +2,7 @@ import { expect } from 'chai';
 import { JSDOM } from 'jsdom';
 import NodeModule from 'module';
 import React from 'react';
+import { createPortal } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 
 type PremiumPluginStatus = {
@@ -15,7 +16,6 @@ type DownloadAction = {
 };
 type UpgradeInfo = {
   action: string | DownloadAction;
-  openInSameTab?: boolean;
   clickEvent?: string;
 };
 type UpgradeInfoModule = {
@@ -268,7 +268,7 @@ describe('Premium download steps', function premiumDownloadSteps() {
     expect((info.action as DownloadAction).type).to.equal('download');
   });
 
-  it('offers the WordPress activate link in the same tab when Premium is installed', () => {
+  it('offers the WordPress activate link when Premium is installed', () => {
     const info = upgradeInfoModule.getUpgradeInfo({
       ...eligible,
       premiumInstalled: true,
@@ -277,8 +277,46 @@ describe('Premium download steps', function premiumDownloadSteps() {
     });
 
     expect(info.action).to.equal('https://example.com/activate');
-    expect(info.openInSameTab).to.equal(true);
     expect(info.clickEvent).to.equal('Premium activate clicked');
+  });
+
+  it('keeps the download submit away from a form the modal sits in', async () => {
+    let outerSubmitted = false;
+    const element = document.createElement('div');
+    document.body.appendChild(element);
+    root = createRoot(element);
+    await React.act(async () => {
+      root.render(
+        React.createElement(
+          'form',
+          {
+            onSubmit: (event: SubmitEvent) => {
+              event.preventDefault();
+              outerSubmitted = true;
+            },
+          },
+          createPortal(
+            React.createElement(stepsModule.PremiumDownloadSteps, {
+              action: { type: 'download', onInstalled: () => undefined },
+            }),
+            document.body,
+          ),
+        ),
+      );
+    });
+
+    const submit = new window.Event('submit', {
+      bubbles: true,
+      cancelable: true,
+    });
+    await React.act(async () => {
+      document
+        .querySelector('.mailpoet-premium-download-form')
+        .dispatchEvent(submit);
+    });
+
+    expect(outerSubmitted).to.equal(false);
+    expect(submit.defaultPrevented).to.equal(false);
   });
 
   it('posts the key in a form body to a new tab and never asks the server to install', async () => {

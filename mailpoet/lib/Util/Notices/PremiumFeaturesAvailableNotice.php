@@ -59,7 +59,7 @@ class PremiumFeaturesAvailableNotice {
     $noticeString = __('Your current MailPoet plan includes advanced features, but they require the MailPoet Premium plugin to be installed and activated.', 'mailpoet');
     $extraClasses = 'mailpoet-dismissible-notice is-dismissible';
 
-    // We reuse already existing translations from premium_messages.tsx
+    // The download and activate labels reuse translations from premium_messages.tsx
     if (!$this->isPremiumPluginInstalled) {
       // The download URL requires the premium API key, which must not end up in a browser-visible
       // URL (history, referrers, access logs) -- it's submitted as a POST body field instead.

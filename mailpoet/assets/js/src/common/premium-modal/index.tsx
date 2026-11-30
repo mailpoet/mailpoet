@@ -67,9 +67,8 @@ function PremiumModal({
             variant="primary"
             href={action}
             onClick={() => trackUpgradeClick(upgradeInfo)}
-            {...(upgradeInfo.openInSameTab
-              ? {}
-              : { target: '_blank', rel: 'noopener noreferrer' })}
+            target="_blank"
+            rel="noopener noreferrer"
           >
             {upgradeInfo.cta}
           </Button>
