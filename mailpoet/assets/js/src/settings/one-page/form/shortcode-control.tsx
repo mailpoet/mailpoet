@@ -155,8 +155,9 @@ export function ShortcodeControl({ name, label, help, filtersLabel }: Props) {
       {draft && (
         <Dialog.Root
           open
-          onOpenChange={(open) => {
-            if (!open) {
+          onOpenChange={(open, details) => {
+            // A field inside, such as list suggestions, already used this Esc.
+            if (!open && !details.event?.defaultPrevented) {
               setDraft(null);
             }
           }}

@@ -320,7 +320,7 @@ export function TestEmailControl({ data }: ControlProps) {
         />
         <Button
           variant="outline"
-          disabled={!email}
+          disabled={!email || isSending}
           loading={isSending}
           onClick={() => {
             setSentTo(email);
