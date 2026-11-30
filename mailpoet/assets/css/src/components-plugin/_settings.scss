@@ -185,6 +185,10 @@ ul.sending-method-benefits {
 // card stack the label above its controls instead of the two-column grid.
 .mailpoet-settings-header {
   background: var(--wpds-color-background-surface-neutral-strong);
+  border-bottom: 1px solid var(--wpds-color-stroke-surface-neutral);
+  box-sizing: border-box;
+  margin-bottom: var(--wpds-dimension-gap-xl);
+  padding: var(--wpds-dimension-padding-sm) var(--wpds-dimension-padding-lg);
   position: sticky;
   top: var(--wp-admin--admin-bar--height, 32px);
   z-index: 10;
@@ -206,6 +210,8 @@ ul.sending-method-benefits {
   max-width: 760px;
 
   > .mailpoet-settings-save {
+    // The tabbed page shades its Save row; here it sits on the page.
+    background: none;
     margin: 0;
     padding: var(--wpds-dimension-padding-lg) 0;
     text-align: right;
@@ -288,6 +294,14 @@ ul.sending-method-benefits {
     display: flex;
     flex-wrap: wrap;
     gap: var(--wpds-dimension-gap-sm);
+  }
+
+  .mailpoet-settings-method {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--wpds-dimension-gap-sm);
+    margin-top: var(--wpds-dimension-gap-xs);
   }
 
   .mailpoet-settings-license-key-row .key-activation-messages {
