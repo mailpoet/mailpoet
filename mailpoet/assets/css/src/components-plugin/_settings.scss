@@ -183,8 +183,8 @@ ul.sending-method-benefits {
 
 // One-page settings: sections of collapsible cards. Setting rows inside a
 // card stack the label above its controls instead of the two-column grid.
-// The header sits right under the MailPoet bar; notices printed by the
-// server stay above it.
+// The header is the page's top bar, right under the WordPress admin bar;
+// notices printed by the server stay above it.
 .wrap:has(> #settings_container .mailpoet-settings-header) {
   margin-top: 0;
 }
@@ -193,9 +193,8 @@ ul.sending-method-benefits {
   background: var(--wpds-color-background-surface-neutral-strong);
   border-bottom: 1px solid var(--wpds-color-stroke-surface-neutral);
   box-sizing: border-box;
-  // Full width, so it reads as the second row of the MailPoet bar:
-  // cancels the .wrap side margins (20px right, 2px left) and the 20px
-  // content padding of wp-admin.
+  // Full width like a top bar: cancels the .wrap side margins (20px
+  // right, 2px left) and the 20px content padding of wp-admin.
   margin: 0 -20px var(--wpds-dimension-gap-xl) -22px;
   padding: var(--wpds-dimension-padding-sm) var(--wpds-dimension-padding-xl);
   position: sticky;
