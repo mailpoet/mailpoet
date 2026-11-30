@@ -50,6 +50,10 @@ export function MethodDialog({
   // Values the page had before a failed save applied the changes.
   const [undoApplied, setUndoApplied] = useState<Record<string, unknown>>();
   const cancel = () => {
+    // The request already has the changes; wait for its result.
+    if (isSaving) {
+      return;
+    }
     if (undoApplied) {
       onApply(undoApplied);
     }
@@ -103,7 +107,12 @@ export function MethodDialog({
         </p>
       )}
       <div className="mailpoet-settings-modal-footer">
-        <Button variant="tertiary" onClick={cancel} __next40pxDefaultSize>
+        <Button
+          variant="tertiary"
+          onClick={cancel}
+          disabled={isSaving}
+          __next40pxDefaultSize
+        >
           {__('Cancel', 'mailpoet')}
         </Button>
         <Button
