@@ -1,4 +1,6 @@
 import { __, sprintf } from '@wordpress/i18n';
+import { MailPoet } from 'mailpoet';
+import { extractEmailDomain } from 'common/functions/extract-email-domain';
 import type { Settings } from 'settings/store/types';
 import {
   checkboxField,
@@ -316,8 +318,15 @@ export function sendingSection(context: SettingsContext): SettingsSection {
             'sender-status',
             __('Sender status', 'mailpoet'),
             SenderStatusControl,
-            // Only the Sending Service checks the sender.
-            { isVisible: (settings) => settings.mta.method === 'MailPoet' },
+            // The Sending Service checks the sender; every method gets
+            // advice for free-mail addresses such as gmail.com.
+            {
+              isVisible: (settings) =>
+                settings.mta.method === 'MailPoet' ||
+                MailPoet.freeMailDomains.includes(
+                  extractEmailDomain(settings.sender.address),
+                ),
+            },
           ),
           textField('reply_to.name', __('Reply-to name', 'mailpoet'), {
             placeholder: __('Your name', 'mailpoet'),
