@@ -3,6 +3,7 @@ import { HashRouter, Route, Routes } from 'react-router-dom';
 import { MssAccessNotices } from 'notices/mss-access-notices';
 import { UnsavedChangesNotice } from 'common/notices/unsaved-changes-notice';
 import { PageHeader } from 'common/page-header/page-header';
+import MailPoetIcon from 'mailpoet-custom-email-editor-blocks/powered-by-mailpoet/mailpoet-icon';
 import { SaveButton } from '../components';
 import { SettingsPage } from './settings-page';
 
@@ -16,9 +17,17 @@ export function OnePageSettings() {
             <>
               <PageHeader
                 heading={__('Settings', 'mailpoet')}
+                headingPrefix={
+                  <span className="mailpoet-settings-header-logo">
+                    <MailPoetIcon />
+                  </span>
+                }
                 className="mailpoet-settings-header"
               >
-                <SaveButton onlyWithChanges />
+                <SaveButton
+                  onlyWithChanges
+                  label={__('Save changes', 'mailpoet')}
+                />
               </PageHeader>
               <MssAccessNotices />
               <UnsavedChangesNotice storeName="mailpoet-settings" />
