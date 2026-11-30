@@ -349,3 +349,6 @@ export type Action =
   | { type: 'START_TEST_EMAIL_SENDING' }
   | { type: 'TEST_EMAIL_SUCCESS' }
   | { type: 'TEST_EMAIL_FAILED'; error: string[] };
+
+// What actions that save settings, such as saveSettings, return.
+export type SaveResult = Extract<Action, { type: 'SAVE_DONE' | 'SAVE_FAILED' }>;
