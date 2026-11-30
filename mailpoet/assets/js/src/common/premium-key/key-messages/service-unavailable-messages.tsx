@@ -3,7 +3,7 @@ import { __ } from '@wordpress/i18n';
 export function ServiceUnavailableMessage() {
   return (
     <div className="mailpoet_error_item mailpoet_error">
-      {__('Yikes, we can’t validate your key because:')}
+      {__('Yikes, we can’t validate your key because:', 'mailpoet')}
       <ul className="disc-inside-list">
         <li>
           {__(

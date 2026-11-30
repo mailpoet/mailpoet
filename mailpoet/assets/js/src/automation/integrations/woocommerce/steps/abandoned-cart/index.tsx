@@ -4,18 +4,18 @@ import { Icon } from './icon';
 import { StepType } from '../../../../editor/store';
 
 const keywords = [
-  // translators: noun, used as a search keyword for "User abandons cart" trigger
-  'cart',
-  // translators: adjective, used as a search keyword for "User abandons cart" trigger
-  'abandoned',
-  // translators: verb, used as a search keyword for "User abandons cart" trigger
-  'abandon',
-  // translators: noun, used as a search keyword for "User abandons cart" trigger
-  'abandonment',
-  // translators: used as a search keyword for "User abandons cart" trigger
-  'abandoned cart',
-  // translators: used as a search keyword for "User abandons cart" trigger
-  'abandon cart',
+  // translators: noun, used as a search keyword for the "Cart abandoned" trigger
+  __('cart', 'mailpoet'),
+  // translators: adjective, used as a search keyword for the "Cart abandoned" trigger
+  __('abandoned', 'mailpoet'),
+  // translators: verb, used as a search keyword for the "Cart abandoned" trigger
+  __('abandon', 'mailpoet'),
+  // translators: noun, used as a search keyword for the "Cart abandoned" trigger
+  __('abandonment', 'mailpoet'),
+  // translators: used as a search keyword for the "Cart abandoned" trigger
+  __('abandoned cart', 'mailpoet'),
+  // translators: used as a search keyword for the "Cart abandoned" trigger
+  __('abandon cart', 'mailpoet'),
 ];
 export const step: StepType = {
   key: 'woocommerce:abandoned-cart',

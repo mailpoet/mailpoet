@@ -82,6 +82,7 @@ export function CheckoutOptin() {
             }
             description={__(
               'This is the checkbox message your customers will see on your WooCommerce checkout page to subscribe to the "WooCommerce Customers" list and lists selected in "Opt-in on checkout" setting.',
+              'mailpoet',
             )}
             htmlFor="mailpoet_wc_checkout_optin_message"
           />
