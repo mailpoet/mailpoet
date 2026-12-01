@@ -6,7 +6,7 @@
     <p class="mailpoet_confirm_unsubscribe_email">
       <%= __('You are about to unsubscribe this email address:', 'mailpoet') %>
       <br>
-      <strong><%= subscriberEmail|escape %></strong>
+      <strong><%= subscriberEmail|escape|encodeSquareBrackets %></strong>
     </p>
   <% endif %>
   <p class="mailpoet_confirm_unsubscribe">
