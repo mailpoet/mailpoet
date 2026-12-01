@@ -55,7 +55,10 @@ const ajaxPost = sinon.spy((): AjaxChain => {
   return chain;
 });
 
-const navigate = () => undefined;
+const navigateCalls: unknown[][] = [];
+const navigate = (...args: unknown[]) => {
+  navigateCalls.push(args);
+};
 const wrapper = ({ children }: { children?: React.ReactNode }) =>
   React.createElement('div', null, children);
 
@@ -165,6 +168,7 @@ describe('CampaignStatsPage', function campaignStatsPageSuite() {
 
   beforeEach(() => {
     ajaxPost.resetHistory();
+    navigateCalls.length = 0;
   });
 
   after(() => {
@@ -192,5 +196,29 @@ describe('CampaignStatsPage', function campaignStatsPageSuite() {
       endpoint: 'stats',
       data: { id: 1, accept: 'all' },
     });
+  });
+
+  it('stays on the error when the ID changes to one that is not a whole number', async () => {
+    routeParams = { id: '1', '*': 'bounces' };
+    const rootElement = document.createElement('div');
+    document.body.appendChild(rootElement);
+    const root = createRoot(rootElement);
+    await React.act(async () => {
+      root.render(React.createElement(pageModule.CampaignStatsPage));
+    });
+    await settleRequests(1);
+    navigateCalls.length = 0;
+
+    routeParams = { id: 'abc', '*': 'timezones' };
+    await React.act(async () => {
+      root.render(React.createElement(pageModule.CampaignStatsPage));
+    });
+
+    expect(navigateCalls).to.deep.equal([]);
+    expect(rootElement.textContent).to.contain('This email does not exist.');
+    await React.act(async () => {
+      root.unmount();
+    });
+    rootElement.remove();
   });
 });
