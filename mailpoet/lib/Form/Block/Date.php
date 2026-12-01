@@ -8,6 +8,18 @@ use MailPoet\WP\Functions as WPFunctions;
 use MailPoetVendor\Carbon\CarbonImmutable;
 
 class Date {
+  private const DATE_FORMATS = [
+    'year_month_day' => ['MM/DD/YYYY', 'DD/MM/YYYY', 'YYYY/MM/DD'],
+    'year_month' => ['MM/YYYY', 'YYYY/MM'],
+    'year' => ['YYYY'],
+    'month' => ['MM'],
+  ];
+
+  private const POSTED_DATE_PARTS = [
+    'DD' => 'day',
+    'MM' => 'month',
+    'YYYY' => 'year',
+  ];
 
   /** @var BlockRendererHelper */
   private $rendererHelper;
@@ -45,23 +57,7 @@ class Date {
 
     $fieldName = 'data[' . $this->rendererHelper->getFieldName($block) . ']';
 
-    $dateFormats = $this->getDateFormats();
-
-    // automatically select first date format
-    $dateFormat = $dateFormats[$block['params']['date_type']][0];
-
-    // set date format if specified
-    if (
-      isset($block['params']['date_format'])
-      && strlen(trim($block['params']['date_format'])) > 0
-    ) {
-      $dateFormat = $block['params']['date_format'];
-    }
-
-    // generate an array of selectors based on date format
-    $dateSelectors = explode('/', $dateFormat);
-
-    foreach ($dateSelectors as $dateSelector) {
+    foreach (self::getDateSelectors(is_array($block['params'] ?? null) ? $block['params'] : []) as $dateSelector) {
       if ($dateSelector === 'DD') {
         $html .= '<select class="mailpoet_date_day" ';
         $html .= ' style="' . $this->wp->escAttr($this->blockStylesRenderer->renderForSelect([], $formSettings)) . '"';
@@ -107,12 +103,37 @@ class Date {
   }
 
   public function getDateFormats(): array {
-    return [
-      'year_month_day' => ['MM/DD/YYYY', 'DD/MM/YYYY', 'YYYY/MM/DD'],
-      'year_month' => ['MM/YYYY', 'YYYY/MM'],
-      'year' => ['YYYY'],
-      'month' => ['MM'],
-    ];
+    return self::DATE_FORMATS;
+  }
+
+  /**
+   * The parts a date block posts, named as the form posts them: day, month and year.
+   *
+   * @return string[]
+   */
+  public static function getPostedDateParts(array $params): array {
+    $parts = [];
+    foreach (self::getDateSelectors($params) as $dateSelector) {
+      if (isset(self::POSTED_DATE_PARTS[$dateSelector])) {
+        $parts[] = self::POSTED_DATE_PARTS[$dateSelector];
+      }
+    }
+    // A selector shown twice posts one value under its name.
+    return array_values(array_unique($parts));
+  }
+
+  /**
+   * The selectors in the block's date format, or in the first format of its date type.
+   *
+   * @return string[]
+   */
+  private static function getDateSelectors(array $params): array {
+    $dateType = $params['date_type'] ?? null;
+    $dateFormat = is_string($dateType) ? (self::DATE_FORMATS[$dateType][0] ?? '') : '';
+    if (isset($params['date_format']) && is_string($params['date_format']) && strlen(trim($params['date_format'])) > 0) {
+      $dateFormat = $params['date_format'];
+    }
+    return explode('/', $dateFormat);
   }
 
   public function getMonthNames(): array {

@@ -1054,7 +1054,29 @@ class SubscriberSubscribeControllerTest extends \MailPoetTest {
     verify($subscriberCustomField->getValue())->stringStartsWith('1990-03-05');
   }
 
-  public function testItRejectsSeveralValuesInADatePart(): void {
+  public function testItSubscribesWithAMonthOnlyDateField(): void {
+    $this->settings->set('signup_confirmation.enabled', false);
+    $segment = $this->segmentsRepository->createOrUpdate('Segment 1');
+    $dateField = $this->createDateCustomField('month', 'MM');
+    $form = $this->createForm($segment, [$dateField]);
+    $email = 'date-field-' . rand(0, 10000) . '@example.com';
+
+    $this->subscribeController->subscribe([
+      $this->obfuscatedEmail => $email,
+      $this->obfuscatedSegments => [$segment->getId()],
+      'form_id' => $form->getId(),
+      'cf_' . $dateField->getId() => ['month' => '3'],
+    ]);
+
+    $subscriber = $this->subscribersRepository->findOneBy(['email' => $email]);
+    $this->assertInstanceOf(SubscriberEntity::class, $subscriber);
+    $this->assertInstanceOf(SubscriberCustomFieldEntity::class, $subscriber->getSubscriberCustomField($dateField));
+  }
+
+  /**
+   * @dataProvider dataForDateValuesThatDoNotMatchTheDateType
+   */
+  public function testItRejectsADateValueThatDoesNotMatchTheDateType(array $dateValue): void {
     $this->settings->set('signup_confirmation.enabled', false);
     $segment = $this->segmentsRepository->createOrUpdate('Segment 1');
     $dateField = $this->createDateCustomField();
@@ -1066,13 +1088,22 @@ class SubscriberSubscribeControllerTest extends \MailPoetTest {
         $this->obfuscatedEmail => $email,
         $this->obfuscatedSegments => [$segment->getId()],
         'form_id' => $form->getId(),
-        'cf_' . $dateField->getId() => ['day' => ['5', '6'], 'month' => '3', 'year' => '1990'],
+        'cf_' . $dateField->getId() => $dateValue,
       ]);
       $this->fail('Expected UnexpectedValueException was not thrown.');
     } catch (UnexpectedValueException $e) {
       verify($e->getMessage())->equals('An unknown error occurred.');
     }
     verify($this->subscribersRepository->findOneBy(['email' => $email]))->null();
+  }
+
+  public function dataForDateValuesThatDoNotMatchTheDateType(): array {
+    return [
+      'parts without names' => [['5', '3', '1990']],
+      'missing part' => [['month' => '3', 'year' => '1990']],
+      'extra part' => [['day' => '5', 'month' => '3', 'year' => '1990', 'hour' => '1']],
+      'several values in a part' => [['day' => ['5', '6'], 'month' => '3', 'year' => '1990']],
+    ];
   }
 
   public function testItCanSubscribeSubscriberWithTags(): void {
@@ -1301,11 +1332,11 @@ class SubscriberSubscribeControllerTest extends \MailPoetTest {
     return $customField;
   }
 
-  private function createDateCustomField(): CustomFieldEntity {
+  private function createDateCustomField(string $dateType = 'year_month_day', string $dateFormat = 'MM/DD/YYYY'): CustomFieldEntity {
     $customField = new CustomFieldEntity();
     $customField->setType(CustomFieldEntity::TYPE_DATE);
     $customField->setName('Birthday');
-    $customField->setParams(['date_type' => 'year_month_day', 'date_format' => 'MM/DD/YYYY']);
+    $customField->setParams(['date_type' => $dateType, 'date_format' => $dateFormat]);
     $this->entityManager->persist($customField);
     $this->entityManager->flush();
     return $customField;
