@@ -330,6 +330,18 @@ class LinksTest extends \MailPoetTest {
     verify($result)->stringContainsString($newsletterLink2->getUrl());
   }
 
+  public function testItDropsStoredUrlsWithDisallowedSchemesWhenConvertingAll(): void {
+    $newsletterLink = $this->newsletterLinkFactory
+      ->withHash('90e56')
+      ->withUrl('javascript&#58;void(0)')
+      ->create();
+    $content = '<a href="[mailpoet_click_data]-90e56">Link</a>';
+
+    $result = $this->links->convertHashedLinksToShortcodesAndUrls($content, $newsletterLink->getQueue()->getId(), true);
+
+    verify($result)->same('<a href="">Link</a>');
+  }
+
   public function testItReplacesHashedLinksWithPlaceholdersStandingForTrackingUrls() {
     $subscriber = (new SubscriberFactory())->create();
     $queue = $this->newsletter->getLatestQueue();
