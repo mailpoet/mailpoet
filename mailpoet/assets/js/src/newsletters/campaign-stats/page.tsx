@@ -128,7 +128,7 @@ export function CampaignStatsPage() {
   let activeTab = requestedTab;
 
   useEffect(() => {
-    if (loading || !newsletter) {
+    if (!isValidNewsletterId || loading || !newsletter) {
       return;
     }
 
@@ -139,7 +139,7 @@ export function CampaignStatsPage() {
     ) {
       navigate(getStatsTabUrl(newsletter.id, 'clicked'), { replace: true });
     }
-  }, [loading, navigate, newsletter, requestedTab]);
+  }, [isValidNewsletterId, loading, navigate, newsletter, requestedTab]);
 
   if (isValidNewsletterId && loading) return null;
 
