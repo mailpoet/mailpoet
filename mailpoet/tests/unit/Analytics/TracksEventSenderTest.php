@@ -24,7 +24,12 @@ class TracksEventSenderTest extends \MailPoetUnitTest {
           verify($args['blocking'])->false();
           verify($args['timeout'])->equals(1);
           verify(json_decode($args['body'], true))->equals([
-            'commonProps' => ['public_id' => 'site-id', 'enabled' => true],
+            'commonProps' => [
+              'public_id' => 'site-id',
+              'mailpoet_free_version' => MAILPOET_VERSION,
+              'mailpoet_premium_version' => 'N/A',
+              'enabled' => true,
+            ],
             'events' => [['_ut' => 'anon', '_ui' => 'site-id', '_en' => 'mailpoet_test_event']],
           ]);
           return true;
