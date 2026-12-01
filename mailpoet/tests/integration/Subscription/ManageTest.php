@@ -718,6 +718,41 @@ class ManageTest extends \MailPoetTest {
     verify($this->subscribersRepository->findOneBy(['email' => 'unknown@example.com']))->null();
   }
 
+  public function testItRedirectsWithErrorWhenTheEmailIsNotOneString(): void {
+    $linkTokens = $this->diContainer->get(LinkTokens::class);
+    $ownSubscriber = (new SubscriberFactory())
+      ->withFirstName('Own')
+      ->withEmail('zz-own@example.com')
+      ->create();
+    $_POST['token'] = $linkTokens->getToken($ownSubscriber);
+    $_POST['action'] = 'mailpoet_subscription_update';
+
+    foreach (['unknown@example.com', 'john.doe@example.com'] as $otherEmail) {
+      $redirectParams = null;
+      $manage = $this->getManageService([
+        'urlHelper' => Stub::make(UrlHelper::class, [
+          'redirectBack' => function($params = []) use (&$redirectParams) {
+            $redirectParams = $params;
+          },
+        ]),
+        'linkTokens' => $linkTokens,
+      ]);
+      $_POST['data'] = [
+        'first_name' => 'Changed',
+        'email' => [$otherEmail, 'zz-own@example.com'],
+        'status' => SubscriberEntity::STATUS_SUBSCRIBED,
+      ];
+
+      $manage->onSave();
+
+      verify($redirectParams)->equals(['error' => true]);
+    }
+    $this->entityManager->clear();
+    $ownSubscriber = $this->subscribersRepository->findOneBy(['email' => 'zz-own@example.com']);
+    $this->assertInstanceOf(SubscriberEntity::class, $ownSubscriber);
+    verify($ownSubscriber->getFirstName())->equals('Own');
+  }
+
   private function setUpSavePost(array $data = [], array $overrides = []): void {
     $this->manage = $this->getManageService($overrides);
     $_POST['action'] = 'mailpoet_subscription_update';

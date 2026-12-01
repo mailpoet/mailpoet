@@ -900,6 +900,71 @@ class SubscriberSubscribeControllerTest extends \MailPoetTest {
     }
   }
 
+  /**
+   * @dataProvider dataForEmailsThatAreNotOneString
+   * @param mixed $email
+   */
+  public function testItRejectsAnEmailThatIsNotOneString($email): void {
+    $this->settings->set('signup_confirmation.enabled', true);
+    $segment = $this->segmentsRepository->createOrUpdate('Segment 1');
+    $form = $this->createForm($segment);
+    $trashedSubscriber = (new SubscriberFactory())
+      ->withEmail('trashed-subscriber@example.com')
+      ->withStatus(SubscriberEntity::STATUS_UNSUBSCRIBED)
+      ->withDeletedAt(new Carbon('-1 day'))
+      ->create();
+    $subscriberCount = $this->subscribersRepository->countBy([]);
+
+    try {
+      $this->subscribeController->subscribe([
+        $this->obfuscatedEmail => $email,
+        $this->obfuscatedSegments => [$segment->getId()],
+        'form_id' => $form->getId(),
+      ]);
+      $this->fail('Expected UnexpectedValueException was not thrown.');
+    } catch (UnexpectedValueException $e) {
+      verify($e->getMessage())->equals('Your email address is invalid!');
+    }
+
+    $this->subscribersRepository->refresh($trashedSubscriber);
+    verify($trashedSubscriber->getDeletedAt())->notNull();
+    verify($trashedSubscriber->getStatus())->equals(SubscriberEntity::STATUS_UNSUBSCRIBED);
+    verify($this->subscribersRepository->countBy([]))->equals($subscriberCount);
+  }
+
+  public function testItRejectsAnEmailThatIsNotOneStringBeforeTheCaptchaCheck(): void {
+    $this->settings->set('captcha', ['type' => CaptchaConstants::TYPE_BUILTIN]);
+    $this->recipientLimitFilter = function () {
+      return 1;
+    };
+    add_filter('mailpoet_subscription_captcha_recipient_limit', $this->recipientLimitFilter);
+    $segment = $this->segmentsRepository->createOrUpdate('Segment 1');
+    $form = $this->createForm($segment);
+    (new SubscriberFactory())
+      ->withEmail('confirmed-twice@example.com')
+      ->withCountConfirmations(1)
+      ->create();
+
+    $this->expectException(UnexpectedValueException::class);
+    $this->expectExceptionMessage('Your email address is invalid!');
+    $this->subscribeController->subscribe($this->getCaptchaSubmission(
+      $form,
+      $segment,
+      'unused@example.com',
+      [$this->obfuscatedEmail => ['nobody-1@example.com', 'confirmed-twice@example.com']]
+    ));
+  }
+
+  public function dataForEmailsThatAreNotOneString(): array {
+    return [
+      'list with a known address' => [['nobody-1@example.com', 'trashed-subscriber@example.com']],
+      'list without a known address' => [['nobody-1@example.com', 'nobody-2@example.com']],
+      'keyed list' => [['key' => 'trashed-subscriber@example.com']],
+      'nested list' => [[['trashed-subscriber@example.com']]],
+      'number' => [42],
+    ];
+  }
+
   public function testItCanSubscribeSubscriberWithCustomField(): void {
     $this->settings->set('signup_confirmation.enabled', false);
     $segment = $this->segmentsRepository->createOrUpdate('Segment 1');
@@ -926,6 +991,88 @@ class SubscriberSubscribeControllerTest extends \MailPoetTest {
     verify($subscriberCustomField->getSubscriber())->equals($subscriber);
     verify($subscriberCustomField->getCustomField())->equals($customField);
     verify($subscriberCustomField->getValue())->equals($data['cf_' . $customField->getId()]);
+  }
+
+  /**
+   * @dataProvider dataForKnownAndUnknownEmails
+   */
+  public function testItRejectsSeveralValuesInATextField(string $email): void {
+    $this->settings->set('signup_confirmation.enabled', true);
+    $segment = $this->segmentsRepository->createOrUpdate('Segment 1');
+    $customField = $this->createCustomField('Custom Field');
+    $form = $this->createForm($segment, [$customField]);
+    $trashedSubscriber = (new SubscriberFactory())
+      ->withEmail('trashed-subscriber@example.com')
+      ->withStatus(SubscriberEntity::STATUS_UNSUBSCRIBED)
+      ->withDeletedAt(new Carbon('-1 day'))
+      ->create();
+    $subscriberCount = $this->subscribersRepository->countBy([]);
+
+    try {
+      $this->subscribeController->subscribe([
+        $this->obfuscatedEmail => $email,
+        $this->obfuscatedSegments => [$segment->getId()],
+        'form_id' => $form->getId(),
+        'cf_' . $customField->getId() => ['first value', 'second value'],
+      ]);
+      $this->fail('Expected UnexpectedValueException was not thrown.');
+    } catch (UnexpectedValueException $e) {
+      verify($e->getMessage())->equals('An unknown error occurred.');
+    }
+
+    $this->subscribersRepository->refresh($trashedSubscriber);
+    verify($trashedSubscriber->getDeletedAt())->notNull();
+    verify($trashedSubscriber->getStatus())->equals(SubscriberEntity::STATUS_UNSUBSCRIBED);
+    verify($this->subscribersRepository->countBy([]))->equals($subscriberCount);
+  }
+
+  public function dataForKnownAndUnknownEmails(): array {
+    return [
+      'known address' => ['trashed-subscriber@example.com'],
+      'unknown address' => ['nobody-1@example.com'],
+    ];
+  }
+
+  public function testItSubscribesWithADateField(): void {
+    $this->settings->set('signup_confirmation.enabled', false);
+    $segment = $this->segmentsRepository->createOrUpdate('Segment 1');
+    $dateField = $this->createDateCustomField();
+    $form = $this->createForm($segment, [$dateField]);
+    $email = 'date-field-' . rand(0, 10000) . '@example.com';
+
+    $this->subscribeController->subscribe([
+      $this->obfuscatedEmail => $email,
+      $this->obfuscatedSegments => [$segment->getId()],
+      'form_id' => $form->getId(),
+      'cf_' . $dateField->getId() => ['day' => '5', 'month' => '3', 'year' => '1990'],
+    ]);
+
+    $subscriber = $this->subscribersRepository->findOneBy(['email' => $email]);
+    $this->assertInstanceOf(SubscriberEntity::class, $subscriber);
+    $subscriberCustomField = $subscriber->getSubscriberCustomField($dateField);
+    $this->assertInstanceOf(SubscriberCustomFieldEntity::class, $subscriberCustomField);
+    verify($subscriberCustomField->getValue())->stringStartsWith('1990-03-05');
+  }
+
+  public function testItRejectsSeveralValuesInADatePart(): void {
+    $this->settings->set('signup_confirmation.enabled', false);
+    $segment = $this->segmentsRepository->createOrUpdate('Segment 1');
+    $dateField = $this->createDateCustomField();
+    $form = $this->createForm($segment, [$dateField]);
+    $email = 'date-field-' . rand(0, 10000) . '@example.com';
+
+    try {
+      $this->subscribeController->subscribe([
+        $this->obfuscatedEmail => $email,
+        $this->obfuscatedSegments => [$segment->getId()],
+        'form_id' => $form->getId(),
+        'cf_' . $dateField->getId() => ['day' => ['5', '6'], 'month' => '3', 'year' => '1990'],
+      ]);
+      $this->fail('Expected UnexpectedValueException was not thrown.');
+    } catch (UnexpectedValueException $e) {
+      verify($e->getMessage())->equals('An unknown error occurred.');
+    }
+    verify($this->subscribersRepository->findOneBy(['email' => $email]))->null();
   }
 
   public function testItCanSubscribeSubscriberWithTags(): void {
@@ -1149,6 +1296,16 @@ class SubscriberSubscribeControllerTest extends \MailPoetTest {
     $customField = new CustomFieldEntity();
     $customField->setType(CustomFieldEntity::TYPE_TEXT);
     $customField->setName($name);
+    $this->entityManager->persist($customField);
+    $this->entityManager->flush();
+    return $customField;
+  }
+
+  private function createDateCustomField(): CustomFieldEntity {
+    $customField = new CustomFieldEntity();
+    $customField->setType(CustomFieldEntity::TYPE_DATE);
+    $customField->setName('Birthday');
+    $customField->setParams(['date_type' => 'year_month_day', 'date_format' => 'MM/DD/YYYY']);
     $this->entityManager->persist($customField);
     $this->entityManager->flush();
     return $customField;
