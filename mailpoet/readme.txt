@@ -228,10 +228,7 @@ Check our [Knowledge Base](https://kb.mailpoet.com) or contact us through our [s
 == Changelog ==
 
 = 5.47.0 - 2026-11-30 =
-* Added: Experimental Email templates page to manage saved presets;
-* Added: Experimental ability for AI agents to send a test email of a newsletter draft to the current user;
 * Added: Send multiple To, CC and BCC recipients of WordPress emails through the MailPoet Sending Service;
-* Added: Experimental option to manage classic templates on the Email templates page;
 * Added: Option to schedule a newsletter for the same local time in each subscriber’s time zone, available on paid plans;
 * Improved: Screen readers now announce the number of subscribers after a status tab, filter or search change on the Subscribers page;
 * Improved: While your MailPoet Sending Service plan is in review, the notice shows whether we’re waiting for you or reviewing your plan;
