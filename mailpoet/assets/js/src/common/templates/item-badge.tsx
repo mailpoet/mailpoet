@@ -11,6 +11,7 @@ type BadgeData = {
   tooltip: string;
   icon: JSX.Element;
   foregroundColor: string;
+  fillColor?: string;
   backgroundColor: string;
   borderColor: string;
 };
@@ -38,6 +39,7 @@ const getBadgeData = (type: Props['type']): BadgeData | undefined => {
         tooltip: __('Premium', 'mailpoet'),
         icon: lock,
         foregroundColor: '#BD8600',
+        fillColor: 'transparent',
         backgroundColor: '#FCF9E8',
         borderColor: '#F5E6AB',
       };
@@ -47,8 +49,14 @@ const getBadgeData = (type: Props['type']): BadgeData | undefined => {
 };
 
 export function ItemBadge({ type }: Props): JSX.Element {
-  const { tooltip, icon, foregroundColor, backgroundColor, borderColor } =
-    getBadgeData(type);
+  const {
+    tooltip,
+    icon,
+    foregroundColor,
+    fillColor,
+    backgroundColor,
+    borderColor,
+  } = getBadgeData(type);
 
   return (
     <Tooltip text={tooltip}>
@@ -56,7 +64,11 @@ export function ItemBadge({ type }: Props): JSX.Element {
         className="mailpoet-templates-badge"
         style={{ backgroundColor, borderColor }}
       >
-        <Icon icon={icon} size={18} style={{ color: foregroundColor }} />
+        <Icon
+          icon={icon}
+          size={18}
+          style={{ color: foregroundColor, fill: fillColor }}
+        />
       </div>
     </Tooltip>
   );
