@@ -102,6 +102,9 @@ class PostContentManager {
     }
 
     $content = strip_tags($content, implode('', $tagsNotBeingStripped));
+    // Removing shortcodes in getContent() and the rewrites above can change attribute values
+    // after WordPress filtered the post. Keep this after the last change to the HTML.
+    $content = $this->wp->wpKsesPost($content);
     if ($withPostClass) {
       $dOMParser = new pQuery();
       $DOM = $dOMParser->parseStr(WPFunctions::get()->wpautop($content));
