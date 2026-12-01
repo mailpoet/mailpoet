@@ -2,7 +2,10 @@
 
 namespace MailPoet\Form;
 
+use MailPoet\Test\DataFactories\CustomField as CustomFieldFactory;
+
 class ApiDataSanitizerTest extends \MailPoetTest {
+  private const LABEL_WITH_HANDLER = '<strong>Agree</strong><img src=x onerror="alert(1)">';
 
   /** @var ApiDataSanitizer */
   private $sanitizer;
@@ -60,6 +63,43 @@ class ApiDataSanitizerTest extends \MailPoetTest {
     verify($nestedHeading['id'])->equals('headinginvalid');
     $this->assertScriptRemoved('alert(3);', 'Checkbox', $nestedCheckbox['params']['values'][0]['value']);
     verify($nestedCheckbox['params']['label'])->equals('Label');
+  }
+
+  /**
+   * @dataProvider customFieldIdSuffixes
+   */
+  public function testItSanitizesCustomFieldBlockAsTheFieldType(string $idSuffix): void {
+    $customField = (new CustomFieldFactory())->withType('checkbox')->create();
+    $block = [
+      'type' => 'unknown',
+      'id' => $customField->getId() . $idSuffix,
+      'params' => ['values' => [['value' => self::LABEL_WITH_HANDLER]]],
+    ];
+
+    $result = $this->sanitizer->sanitizeBody([$block])[0];
+
+    verify($result['type'])->same('checkbox');
+    verify($result['params']['values'][0]['value'])->same('<strong>Agree</strong><img src="x">');
+  }
+
+  public static function customFieldIdSuffixes(): array {
+    return [
+      'numeric id' => [''],
+      'id followed by letters' => ['abc'],
+    ];
+  }
+
+  public function testItKeepsBlockTypeWhenNoCustomFieldHasTheId(): void {
+    $block = [
+      'type' => 'unknown',
+      'id' => '999999',
+      'params' => ['values' => [['value' => self::LABEL_WITH_HANDLER]]],
+    ];
+
+    $result = $this->sanitizer->sanitizeBody([$block])[0];
+
+    verify($result['type'])->same('unknown');
+    verify($result['params']['values'][0]['value'])->same(self::LABEL_WITH_HANDLER);
   }
 
   /**
