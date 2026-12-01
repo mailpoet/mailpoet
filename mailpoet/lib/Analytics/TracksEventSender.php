@@ -68,7 +68,11 @@ class TracksEventSender {
    */
   private function post(string $publicId, string $eventName, array $properties, bool $blocking) {
     $body = json_encode([
-      'commonProps' => array_merge($properties, ['public_id' => $publicId]),
+      'commonProps' => array_merge($properties, [
+        'public_id' => $publicId,
+        'mailpoet_free_version' => MAILPOET_VERSION,
+        'mailpoet_premium_version' => defined('MAILPOET_PREMIUM_VERSION') ? MAILPOET_PREMIUM_VERSION : 'N/A',
+      ]),
       'events' => [[
         '_ut' => 'anon',
         '_ui' => $publicId,
