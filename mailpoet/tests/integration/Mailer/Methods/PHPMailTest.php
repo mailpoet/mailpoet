@@ -205,6 +205,18 @@ class PHPMailTest extends \MailPoetTest {
     verify($result['response'])->true();
   }
 
+  public function testItReportsSuccessWhenAMailerWithoutExceptionsRejectsOnlySomeRecipients() {
+    $this->mailer->mailer = $this->getMailerThatRejects(['cc1@example.com'], false);
+    $result = $this->mailer->send($this->newsletter, $this->subscriber, $this->getExtraRecipients());
+    verify($result['response'])->true();
+  }
+
+  public function testItReportsAnErrorWhenAMailerWithoutExceptionsRejectsEveryRecipient() {
+    $this->mailer->mailer = $this->getMailerThatRejects(['blackhole@mailpoet.com', 'to2@example.com', 'cc1@example.com', 'bcc1@example.com'], false);
+    $result = $this->mailer->send($this->newsletter, $this->subscriber, $this->getExtraRecipients());
+    verify($result['response'])->false();
+  }
+
   public function testItKeepsADeliveryCallbackSetOnTheMailer() {
     $calls = [];
     $siteCallback = function (...$args) use (&$calls) {
@@ -228,8 +240,8 @@ class PHPMailTest extends \MailPoetTest {
   /**
    * @param string[] $rejected
    */
-  private function getMailerThatRejects(array $rejected): PHPMailer {
-    return new class(true, $rejected) extends PHPMailer {
+  private function getMailerThatRejects(array $rejected, bool $exceptions = true): PHPMailer {
+    return new class($exceptions, $rejected) extends PHPMailer {
       /** @var string[] */
       private $rejected;
 
@@ -244,6 +256,9 @@ class PHPMailTest extends \MailPoetTest {
       public function send() {
         foreach (array_keys($this->getAllRecipientAddresses()) as $address) {
           $this->doCallback(!in_array($address, $this->rejected, true), [[$address, '']], [], [], '', '', '', []);
+        }
+        if (!$this->exceptions) {
+          return false;
         }
         throw new \PHPMailer\PHPMailer\Exception('SMTP Error: The following recipients failed', PHPMailer::STOP_CONTINUE);
       }
