@@ -73,6 +73,9 @@ export function CampaignStatsPage() {
   const location = useLocation();
   const navigate = useNavigate();
   const params = useParams();
+  const newsletterId = Number(params.id);
+  const isValidNewsletterId =
+    Number.isInteger(newsletterId) && newsletterId > 0;
 
   const loadItem = useCallback(
     (id) => {
@@ -114,10 +117,10 @@ export function CampaignStatsPage() {
     // Scroll to top in case we're coming
     // from the middle of a long newsletter listing
     window.scrollTo(0, 0);
-    if (state.item?.id !== params.id) {
-      loadItem(params.id);
+    if (isValidNewsletterId && Number(state.item?.id) !== newsletterId) {
+      loadItem(newsletterId);
     }
-  }, [params.id, loadItem, state.item]);
+  }, [isValidNewsletterId, newsletterId, loadItem, state.item]);
 
   const { item, loading } = state;
   const newsletter = item;
@@ -138,9 +141,9 @@ export function CampaignStatsPage() {
     }
   }, [loading, navigate, newsletter, requestedTab]);
 
-  if (loading) return null;
+  if (isValidNewsletterId && loading) return null;
 
-  if (!newsletter) {
+  if (!isValidNewsletterId || !newsletter) {
     return <h3> {__('This email does not exist.', 'mailpoet')} </h3>;
   }
 
