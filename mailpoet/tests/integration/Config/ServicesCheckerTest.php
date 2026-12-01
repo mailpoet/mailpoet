@@ -7,6 +7,7 @@ use MailPoet\Config\ServicesChecker;
 use MailPoet\Mailer\Mailer;
 use MailPoet\Services\Bridge;
 use MailPoet\Settings\SettingsController;
+use MailPoet\WP\DateTime;
 
 class ServicesCheckerTest extends \MailPoetTest {
 
@@ -97,7 +98,7 @@ class ServicesCheckerTest extends \MailPoetTest {
     $output = $this->renderAdminNotices(function () {
       $this->servicesChecker->isMailPoetAPIKeyExpiring();
     });
-    verify($output)->stringContainsString('Your MailPoet sending plan expires on');
+    verify($output)->stringContainsString('Your MailPoet sending plan expires on ' . (new DateTime())->formatDate(strtotime('+7 days')) . '.');
     verify($output)->stringContainsString('Reactivate it or update your payment details</a>');
     verify(substr_count($output, 'href="https://account.mailpoet.com/account"'))->equals(1);
     verify($output)->stringNotContainsString('?s=');
@@ -116,6 +117,7 @@ class ServicesCheckerTest extends \MailPoetTest {
       verify($this->servicesChecker->isMailPoetAPIKeyExpiring())->true();
     });
     verify($output)->stringContainsString('We couldn’t renew your MailPoet sending plan because the payment didn’t go through.');
+    verify($output)->stringNotContainsString((new DateTime())->formatDate(strtotime('-3 days')));
     verify($output)->stringContainsString('>Update your payment details</a> to keep sending emails to your subscribers.');
     verify(substr_count($output, 'href="https://account.mailpoet.com/account"'))->equals(1);
     verify($output)->stringNotContainsString('expires on');
@@ -124,7 +126,7 @@ class ServicesCheckerTest extends \MailPoetTest {
   /**
    * @dataProvider premiumKeyNoticeProvider
    */
-  public function testItRendersPremiumKeyNoticeForKeyState(array $keyState, ?string $expectedText, ?string $unexpectedText) {
+  public function testItRendersPremiumKeyNoticeForKeyState(array $keyState, ?string $expectedText, ?string $unexpectedText, bool $showsDate) {
     $this->settings->set(Bridge::PREMIUM_KEY_STATE_SETTING_NAME, $keyState);
     $checker = Stub::construct(ServicesChecker::class, [], ['isPremiumPluginActive' => true], $this);
     $output = $this->renderAdminNotices(function () use ($checker) {
@@ -137,6 +139,8 @@ class ServicesCheckerTest extends \MailPoetTest {
     verify($output)->stringContainsString($expectedText);
     verify(substr_count($output, 'href="https://account.mailpoet.com/account"'))->equals(1);
     verify($output)->stringNotContainsString((string)$unexpectedText);
+    $date = (new DateTime())->formatDate(strtotime($keyState['data']['expire_at']));
+    verify(strpos($output, $date) !== false)->equals($showsDate);
   }
 
   public static function premiumKeyNoticeProvider(): array {
@@ -145,16 +149,19 @@ class ServicesCheckerTest extends \MailPoetTest {
         ['state' => Bridge::KEY_EXPIRING, 'data' => ['expire_at' => date('c', strtotime('+7 days'))]],
         'Your License Key for MailPoet is expiring!',
         'We couldn’t renew',
+        true,
       ],
       'past date: failed renewal, no date' => [
         ['state' => Bridge::KEY_EXPIRING, 'data' => ['expire_at' => date('c', strtotime('-3 days'))]],
         'We couldn’t renew your MailPoet Premium license because the payment didn’t go through. <a target="_blank" href="https://account.mailpoet.com/account">Update your payment details</a> to keep getting automatic updates and Premium support.',
         'is expiring',
+        false,
       ],
       'paid: valid key, no notice' => [
         ['state' => Bridge::KEY_VALID, 'data' => []],
         null,
         null,
+        false,
       ],
     ];
   }
