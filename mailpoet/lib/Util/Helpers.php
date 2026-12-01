@@ -38,6 +38,14 @@ class Helpers {
     return preg_replace('/\s+/', ' ', $source);
   }
 
+  /**
+   * Prints square brackets as entities. Browsers show and submit them as the
+   * original characters.
+   */
+  public static function encodeSquareBrackets(string $value): string {
+    return str_replace(['[', ']'], ['&#91;', '&#93;'], $value);
+  }
+
   public static function getMaxPostSize($bytes = false) {
     $maxPostSize = ini_get('post_max_size');
     if (!$bytes) return $maxPostSize;
