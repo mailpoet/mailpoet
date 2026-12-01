@@ -88,21 +88,39 @@ class ServicesChecker {
   }
 
   private function displayExpiringMSSKeyNotice($expireAt) {
+    if ($this->hasExpiryDatePassed($expireAt)) {
+      WPNotice::displayWarning($this->replaceAccountLink(
+        /* translators: Admin notice when the renewal payment for the site owner’s MailPoet sending plan failed and the plan is still active while the payment is retried. [link] and [/link] wrap a link to the MailPoet account page. */
+        __('We couldn’t renew your MailPoet sending plan because the payment didn’t go through. [link]Update your payment details[/link] to keep sending emails to your subscribers.', 'mailpoet')
+      ));
+      return;
+    }
     $dateTime = new DateTime();
     $date = $dateTime->formatDate(strtotime($expireAt));
-    $error = Helpers::replaceLinkTags(
-      // translators: %s is a date.
-      __('Your MailPoet sending plan expires on %s. [link]Reactivate it or update your payment details[/link] to keep sending emails to your subscribers.', 'mailpoet'),
-      'https://account.mailpoet.com/account',
-      ['target' => '_blank']
+    $error = $this->replaceAccountLink(
+      /* translators: %s is the future date when the site owner’s MailPoet sending plan ends. [link] and [/link] wrap a link to the MailPoet account page. */
+      __('Your MailPoet sending plan expires on %s. [link]Reactivate it or update your payment details[/link] to keep sending emails to your subscribers.', 'mailpoet')
     );
     $error = sprintf($error, $date);
     WPNotice::displayWarning($error);
   }
 
+  /**
+   * The Shop sends the end of the unpaid period while it retries a failed renewal payment,
+   * so a key that is still active can have an expiry date in the past.
+   */
+  private function hasExpiryDatePassed(string $expireAt): bool {
+    $timestamp = strtotime($expireAt);
+    return $timestamp !== false && $timestamp <= time();
+  }
+
+  private function replaceAccountLink(string $text): string {
+    return Helpers::replaceLinkTags($text, 'https://account.mailpoet.com/account', ['target' => '_blank']);
+  }
+
   public function isPremiumKeyValid($displayErrorNotice = true, $suppressExpiringNotice = false) {
     $premiumKeySpecified = Bridge::isPremiumKeySpecified();
-    $premiumPluginActive = License::getLicense();
+    $premiumPluginActive = $this->isPremiumPluginActive();
     $premiumKey = $this->settings->get(Bridge::PREMIUM_KEY_STATE_SETTING_NAME);
 
     if (!$premiumPluginActive) {
@@ -137,16 +155,7 @@ class ServicesChecker {
       && !empty($premiumKey['data']['expire_at'])
     ) {
       if ($displayErrorNotice && !$suppressExpiringNotice) {
-        $dateTime = new DateTime();
-        $date = $dateTime->formatDate(strtotime($premiumKey['data']['expire_at']));
-        $error = Helpers::replaceLinkTags(
-          // translators: %s is a date.
-          __("Your License Key for MailPoet is expiring! Don't forget to [link]renew your license[/link] by %s to keep enjoying automatic updates and Premium support.", 'mailpoet'),
-          'https://account.mailpoet.com/account',
-          ['target' => '_blank']
-        );
-        $error = sprintf($error, $date);
-        WPNotice::displayWarning($error);
+        $this->displayExpiringPremiumKeyNotice($premiumKey['data']['expire_at']);
       }
       return true;
     } elseif ($premiumKey['state'] === Bridge::KEY_VALID) {
@@ -154,6 +163,24 @@ class ServicesChecker {
     }
 
     return false;
+  }
+
+  private function displayExpiringPremiumKeyNotice($expireAt): void {
+    if ($this->hasExpiryDatePassed($expireAt)) {
+      WPNotice::displayWarning($this->replaceAccountLink(
+        /* translators: Admin notice when the renewal payment for the site owner’s MailPoet Premium license failed and the license is still active while the payment is retried. [link] and [/link] wrap a link to the MailPoet account page. */
+        __('We couldn’t renew your MailPoet Premium license because the payment didn’t go through. [link]Update your payment details[/link] to keep getting automatic updates and Premium support.', 'mailpoet')
+      ));
+      return;
+    }
+    $dateTime = new DateTime();
+    $date = $dateTime->formatDate(strtotime($expireAt));
+    $error = $this->replaceAccountLink(
+      /* translators: %s is the future date when the site owner’s MailPoet Premium license ends. [link] and [/link] wrap a link to the MailPoet account page. */
+      __("Your License Key for MailPoet is expiring! Don't forget to [link]renew your license[/link] by %s to keep enjoying automatic updates and Premium support.", 'mailpoet')
+    );
+    $error = sprintf($error, $date);
+    WPNotice::displayWarning($error);
   }
 
   public function isSameKeyUsedForMSSAndPremium(): bool {

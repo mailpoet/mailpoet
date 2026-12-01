@@ -251,7 +251,7 @@ class MenuTest extends \MailPoetTest {
     ]);
     $settings->set(Bridge::API_KEY_STATE_SETTING_NAME, [
       'state' => Bridge::KEY_EXPIRING,
-      'data' => ['expire_at' => date('c')],
+      'data' => ['expire_at' => date('c', strtotime('+7 days'))],
     ]);
     unset($_SERVER['SCRIPT_NAME']);
     $_REQUEST['page'] = 'mailpoet-newsletters';
@@ -337,7 +337,7 @@ class MenuTest extends \MailPoetTest {
     ]);
     $settings->set(Bridge::API_KEY_STATE_SETTING_NAME, [
       'state' => Bridge::KEY_EXPIRING,
-      'data' => ['expire_at' => date('c')],
+      'data' => ['expire_at' => date('c', strtotime('+7 days'))],
     ]);
     unset($_SERVER['SCRIPT_NAME']);
     $_REQUEST['page'] = 'mailpoet-newsletters';
@@ -358,7 +358,7 @@ class MenuTest extends \MailPoetTest {
     ]);
     $settings->set(Bridge::API_KEY_STATE_SETTING_NAME, [
       'state' => Bridge::KEY_EXPIRING,
-      'data' => ['expire_at' => date('c')],
+      'data' => ['expire_at' => date('c', strtotime('+7 days'))],
     ]);
     unset($_REQUEST['page']);
     $_SERVER['SCRIPT_NAME'] = '/wp-admin/plugins.php';
