@@ -178,6 +178,22 @@ class CaptchaFormRendererTest extends \MailPoetTest {
     $this->assertStringContainsString('name="user_email" value="' . $userEmail . '"', $result);
   }
 
+  public function testItPrintsRegisterFormValuesAsPlainText(): void {
+    $sessionId = $this->seedRegisterStash(CaptchaUrlFactory::REFERER_WP_FORM, [
+      'referrer_form_url' => '/wp-login.php?action=register',
+      'wp-submit' => 'Sign [up]',
+      'user_login' => 'jane[doe]',
+    ]);
+
+    $result = $this->diContainer->get(CaptchaFormRenderer::class)->render([
+      'captcha_session_id' => $sessionId,
+      'referrer_form' => CaptchaUrlFactory::REFERER_WP_FORM,
+    ]);
+    $this->assertIsString($result);
+    $this->assertStringContainsString('type="submit" class="mailpoet_submit" value="Sign &#091;up&#093;"', $result);
+    $this->assertStringContainsString('name="user_login" value="jane&#91;doe&#93;"', $result);
+  }
+
   public function testItRendersInWCRegisterForm() {
     $expectedLabel = 'Register';
     $expectedActionUrl = '/?page_id=11';
