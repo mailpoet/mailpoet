@@ -123,6 +123,10 @@ class SubscriberSubscribeController {
     $data = $this->initCaptcha($captchaSettings, $form, $data);
     $data = $this->deobfuscateFormPayload($data);
 
+    if (isset($data['email']) && !is_string($data['email'])) {
+      throw new UnexpectedValueException(__('Your email address is invalid!', 'mailpoet'));
+    }
+
     if ($this->hasInvalidName($data)) {
       throw new UnexpectedValueException(__('Please specify a valid name.', 'mailpoet'));
     }
@@ -161,6 +165,9 @@ class SubscriberSubscribeController {
       return is_numeric($formField['id']) ? "cf_{$formField['id']}" : $formField['id'];
     }, $form->getBlocksByTypes(FormEntity::FORM_FIELD_TYPES)));
     $data = array_intersect_key($data, array_flip($formFieldIds));
+    if ($this->hasUnexpectedFieldValues($data, $form)) {
+      throw new UnexpectedValueException(__('An unknown error occurred.', 'mailpoet'));
+    }
     if ($submittedTimeZone !== null) {
       $data[SubscriberEntity::TIME_ZONE_FIELD_NAME] = $submittedTimeZone;
     }
@@ -390,6 +397,32 @@ class SubscriberSubscribeController {
     foreach (['first_name', 'last_name'] as $field) {
       if (isset($data[$field]) && is_string($data[$field]) && strpbrk($data[$field], '<>') !== false) {
         return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * Date fields post their day, month and year as separate values. Every other field posts one value.
+   */
+  private function hasUnexpectedFieldValues(array $data, FormEntity $form): bool {
+    $dateFieldIds = [];
+    foreach ($form->getBlocksByTypes([FormEntity::DATE_BLOCK_TYPE]) as $dateBlock) {
+      if (isset($dateBlock['id']) && is_numeric($dateBlock['id'])) {
+        $dateFieldIds[] = "cf_{$dateBlock['id']}";
+      }
+    }
+    foreach ($data as $fieldId => $value) {
+      if (!is_array($value)) {
+        continue;
+      }
+      if (!in_array($fieldId, $dateFieldIds, true)) {
+        return true;
+      }
+      foreach ($value as $part) {
+        if (!is_scalar($part) && $part !== null) {
+          return true;
+        }
       }
     }
     return false;

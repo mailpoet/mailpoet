@@ -779,6 +779,20 @@ class PagesTest extends \MailPoetTest {
     verify($pages->setPageContent('Custom page body'))->stringContainsString("doesn't appear in our lists anymore");
   }
 
+  public function testItFindsNoSubscriberWhenTheEmailIsNotOneString() {
+    (new Subscriber())->withEmail('aaa-known@example.com')->create();
+
+    foreach (['aaa-known@example.com', 'aaa-unknown@example.com'] as $otherEmail) {
+      $pages = $this->getPages(null, null, $this->getWpForQueriedPost(false))
+        ->init(Pages::ACTION_MANAGE, [
+          'email' => [$otherEmail, $this->subscriber->getEmail()],
+          'token' => $this->testData['token'],
+        ]);
+
+      verify($pages->setPageContent('[mailpoet_page]'))->stringContainsString("doesn't appear in our lists anymore");
+    }
+  }
+
   public function testItLeavesUnrelatedPostContentUntouchedForValidSubscriber() {
     $pages = $this->getPages(null, null, $this->getWpForQueriedPost(false))
       ->init(Pages::ACTION_MANAGE, $this->testData);

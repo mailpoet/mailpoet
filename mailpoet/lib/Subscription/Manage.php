@@ -103,7 +103,7 @@ class Manage {
     }
 
     $result = ['error' => true];
-    if (!empty($subscriberData['email'])) {
+    if (!empty($subscriberData['email']) && is_string($subscriberData['email'])) {
       $subscriber = $this->subscribersRepository->findOneBy(['email' => $subscriberData['email']]);
 
       if ($subscriber && $this->linkTokens->verifyToken($subscriber, $token)) {
