@@ -58,6 +58,7 @@ class SendingServiceKeyCheckTest extends \MailPoetTest {
   }
 
   public function testItChecksEveryHourWhenTheSendingPlanEndDateHasPassed() {
+    Carbon::setTestNow(Carbon::now()->setTime(12, 0));
     $settings = $this->diContainer->get(SettingsController::class);
     $settings->set(Mailer::MAILER_CONFIG_SETTING_NAME, ['method' => Mailer::METHOD_MAILPOET]);
     $settings->set(Bridge::API_KEY_SETTING_NAME, 'key');

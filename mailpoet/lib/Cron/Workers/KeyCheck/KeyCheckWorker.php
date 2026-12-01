@@ -67,7 +67,7 @@ abstract class KeyCheckWorker extends SimpleWorker {
     if ($expireAt === false) {
       return null;
     }
-    return Carbon::createFromTimestamp(max($expireAt, time()))->millisecond(0)->addHour();
+    return Carbon::createFromTimestamp(max($expireAt, Carbon::now()->getTimestamp()))->millisecond(0)->addHour();
   }
 
   protected function getKeyState(): ?array {
