@@ -297,7 +297,10 @@ class Manage {
    */
   private function hasInvalidName(array $data): bool {
     foreach (['first_name', 'last_name'] as $field) {
-      if (isset($data[$field]) && is_string($data[$field]) && strpbrk($data[$field], '<>') !== false) {
+      if (!isset($data[$field])) {
+        continue;
+      }
+      if (!is_string($data[$field]) || strpbrk($data[$field], '<>') !== false) {
         return true;
       }
     }
