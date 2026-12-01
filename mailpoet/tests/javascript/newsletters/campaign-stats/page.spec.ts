@@ -200,6 +200,29 @@ describe('CampaignStatsPage', function campaignStatsPageSuite() {
     });
   });
 
+  it('keeps the requested tab while another email loads', async () => {
+    routeParams = { id: '1', '*': 'bounces' };
+    const rootElement = document.createElement('div');
+    document.body.appendChild(rootElement);
+    const root = createRoot(rootElement);
+    await React.act(async () => {
+      root.render(React.createElement(pageModule.CampaignStatsPage));
+    });
+    await settleRequests(1);
+    navigateCalls.length = 0;
+
+    routeParams = { id: '2', '*': 'timezones' };
+    await React.act(async () => {
+      root.render(React.createElement(pageModule.CampaignStatsPage));
+    });
+
+    expect(navigateCalls).to.deep.equal([]);
+    await React.act(async () => {
+      root.unmount();
+    });
+    rootElement.remove();
+  });
+
   it('stays on the error when the ID changes to one that is not a whole number', async () => {
     routeParams = { id: '1', '*': 'bounces' };
     const rootElement = document.createElement('div');
