@@ -60,6 +60,8 @@ class PremiumKeyCheckTest extends \MailPoetTest {
    * @dataProvider expiringKeyNextRunProvider
    */
   public function testItChecksAnExpiringKeyAnHourAfterItsEndDate(string $expireAt, string $expectedNextRun) {
+    // Midday, so the expected time stays before the daily check, which runs tomorrow between 00:00 and 06:00
+    Carbon::setTestNow(Carbon::now()->setTime(12, 0));
     $this->settings->set(Bridge::PREMIUM_KEY_STATE_SETTING_NAME, [
       'state' => Bridge::KEY_EXPIRING,
       'data' => ['expire_at' => Carbon::parse($expireAt)->toIso8601String()],
@@ -78,12 +80,13 @@ class PremiumKeyCheckTest extends \MailPoetTest {
   }
 
   public function testItKeepsTheDailyCheckWhenTheEndDateIsAfterIt() {
+    Carbon::setTestNow(Carbon::now()->setTime(12, 0));
     $this->settings->set(Bridge::PREMIUM_KEY_STATE_SETTING_NAME, [
       'state' => Bridge::KEY_EXPIRING,
       'data' => ['expire_at' => Carbon::now()->addDays(20)->toIso8601String()],
     ]);
     $nextRunDate = $this->worker->getNextRunDate();
-    verify($nextRunDate)->greaterThan(Carbon::now()->startOfDay()->addDay());
+    verify($nextRunDate)->greaterThanOrEqual(Carbon::now()->startOfDay()->addDay());
     verify($nextRunDate)->lessThan(Carbon::now()->startOfDay()->addDay()->addHours(6));
   }
 
