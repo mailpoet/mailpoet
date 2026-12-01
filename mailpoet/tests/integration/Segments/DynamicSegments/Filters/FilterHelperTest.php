@@ -7,6 +7,7 @@ use MailPoet\Entities\SubscriberEntity;
 use MailPoet\Segments\DynamicSegments\Exceptions\InvalidFilterException;
 use MailPoetVendor\Carbon\Carbon;
 use MailPoetVendor\Carbon\CarbonImmutable;
+use MailPoetVendor\Doctrine\DBAL\ArrayParameterType;
 use MailPoetVendor\Doctrine\DBAL\Query\QueryBuilder;
 
 class FilterHelperTest extends \MailPoetTest {
@@ -24,25 +25,33 @@ class FilterHelperTest extends \MailPoetTest {
       ->getTableName();
   }
 
-  public function testItCanReturnSQLThatDoesNotIncludeParams(): void {
+  public function testGetSubQuerySQLMovesParametersToOuterQuery(): void {
     $queryBuilder = $this->getSubscribersQueryBuilder();
-    $defaultResult = $queryBuilder->getSQL();
-    verify($defaultResult)->equals("SELECT id FROM $this->subscribersTable");
-    verify($this->filterHelper->getInterpolatedSQL($queryBuilder))->equals($defaultResult);
+    $subQuery = $this->getSubscribersQueryBuilder();
+    $subQuery->where("$this->subscribersTable.status IN (:statuses)");
+    $subQuery->setParameter('statuses', ['subscribed', 'inactive'], ArrayParameterType::STRING);
+
+    $sql = $this->filterHelper->getSubQuerySQL($queryBuilder, $subQuery);
+
+    verify($sql)->equals("SELECT id FROM $this->subscribersTable WHERE $this->subscribersTable.status IN (:statuses)");
+    verify($queryBuilder->getParameter('statuses'))->equals(['subscribed', 'inactive']);
+    verify($queryBuilder->getParameterType('statuses'))->equals(ArrayParameterType::STRING);
   }
 
-  public function testItCanReturnInterpolatedSQL(): void {
+  public function testGetSubQuerySQLRejectsParameterWithDifferentValue(): void {
     $queryBuilder = $this->getSubscribersQueryBuilder();
-    $queryBuilder->where("$this->subscribersTable.created_at < :date");
     $queryBuilder->setParameter('date', '2023-03-09');
-    verify($this->filterHelper->getInterpolatedSQL($queryBuilder))->equals("SELECT id FROM $this->subscribersTable WHERE $this->subscribersTable.created_at < '2023-03-09'");
+    $subQuery = $this->getSubscribersQueryBuilder();
+    $subQuery->setParameter('date', '2024-01-01');
+
+    $this->expectException(\LogicException::class);
+    $this->filterHelper->getSubQuerySQL($queryBuilder, $subQuery);
   }
 
-  public function testItProperlyInterpolatesArrayValues(): void {
-    $queryBuilder = $this->getSubscribersQueryBuilder();
-    $queryBuilder->where("$this->subscribersTable.status IN (:statuses)");
-    $queryBuilder->setParameter('statuses', ['subscribed', 'inactive']);
-    verify($this->filterHelper->getInterpolatedSQL($queryBuilder))->equals("SELECT id FROM $this->subscribersTable WHERE $this->subscribersTable.status IN ('subscribed','inactive')");
+  private function verifyCondition(QueryBuilder $queryBuilder, string $condition, string $value): void {
+    $parameterName = array_search($value, $queryBuilder->getParameters(), true);
+    $this->assertIsString($parameterName);
+    verify($queryBuilder->getSQL())->stringContainsString("$condition :$parameterName");
   }
 
   private function getSubscribersQueryBuilder(): QueryBuilder {
@@ -110,7 +119,7 @@ class FilterHelperTest extends \MailPoetTest {
     CarbonImmutable::setTestNow();
     verify($condition)->stringContainsString('opens.created_at >= :date_');
     $qb->andWhere((string)$condition);
-    verify($this->filterHelper->getInterpolatedSQL($qb))->stringContainsString("opens.created_at >= '2026-05-10 00:00:00'");
+    $this->verifyCondition($qb, 'opens.created_at >=', '2026-05-10 00:00:00');
   }
 
   public function testGetDatePeriodConditionBefore(): void {
@@ -121,7 +130,7 @@ class FilterHelperTest extends \MailPoetTest {
     ]);
     $condition = $this->filterHelper->getDatePeriodCondition($qb, 'opens.created_at', $filterData);
     $qb->andWhere((string)$condition);
-    verify($this->filterHelper->getInterpolatedSQL($qb))->stringContainsString("opens.created_at < '2026-05-17 00:00:00'");
+    $this->verifyCondition($qb, 'opens.created_at <', '2026-05-17 00:00:00');
   }
 
   public function testGetDatePeriodConditionAfterUsesStartOfNextDay(): void {
@@ -132,7 +141,7 @@ class FilterHelperTest extends \MailPoetTest {
     ]);
     $condition = $this->filterHelper->getDatePeriodCondition($qb, 'opens.created_at', $filterData);
     $qb->andWhere((string)$condition);
-    verify($this->filterHelper->getInterpolatedSQL($qb))->stringContainsString("opens.created_at >= '2026-05-18 00:00:00'");
+    $this->verifyCondition($qb, 'opens.created_at >=', '2026-05-18 00:00:00');
   }
 
   public function testGetDatePeriodConditionOnIsHalfOpenDayRange(): void {
@@ -143,9 +152,8 @@ class FilterHelperTest extends \MailPoetTest {
     ]);
     $condition = $this->filterHelper->getDatePeriodCondition($qb, 'opens.created_at', $filterData);
     $qb->andWhere((string)$condition);
-    $sql = $this->filterHelper->getInterpolatedSQL($qb);
-    verify($sql)->stringContainsString("opens.created_at >= '2026-05-17 00:00:00'");
-    verify($sql)->stringContainsString("opens.created_at < '2026-05-18 00:00:00'");
+    $this->verifyCondition($qb, 'opens.created_at >=', '2026-05-17 00:00:00');
+    $this->verifyCondition($qb, 'opens.created_at <', '2026-05-18 00:00:00');
   }
 
   public function testGetDatePeriodConditionBetweenIsInclusiveOfBothDays(): void {
@@ -157,9 +165,8 @@ class FilterHelperTest extends \MailPoetTest {
     ]);
     $condition = $this->filterHelper->getDatePeriodCondition($qb, 'opens.created_at', $filterData);
     $qb->andWhere((string)$condition);
-    $sql = $this->filterHelper->getInterpolatedSQL($qb);
-    verify($sql)->stringContainsString("opens.created_at >= '2026-05-10 00:00:00'");
-    verify($sql)->stringContainsString("opens.created_at < '2026-05-18 00:00:00'");
+    $this->verifyCondition($qb, 'opens.created_at >=', '2026-05-10 00:00:00');
+    $this->verifyCondition($qb, 'opens.created_at <', '2026-05-18 00:00:00');
   }
 
   public function testGetDatePeriodConditionUsesDefaultTimeframeWhenMissing(): void {

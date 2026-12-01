@@ -19,7 +19,7 @@ class Statement implements StatementInterface {
     string $sql
   ) {
     $this->connection = $connection;
-    $this->parser = new Parser(false);
+    $this->parser = new Parser(true);
     $this->sql = $sql;
   }
 

@@ -134,6 +134,6 @@ class WooCommerceUsedShippingMethod implements Filter {
     $subQuery = $this->filterHelper->getNewSubscribersQueryBuilder();
     $this->applyForAnyOperator($subQuery, $excludedStatuses, $shippingMethodInstanceIds, $filterData);
     $subscribersTable = $this->filterHelper->getSubscribersTable();
-    $queryBuilder->andWhere($queryBuilder->expr()->notIn("$subscribersTable.id", $this->filterHelper->getInterpolatedSQL($subQuery)));
+    $queryBuilder->andWhere($queryBuilder->expr()->notIn("$subscribersTable.id", $this->filterHelper->getSubQuerySQL($queryBuilder, $subQuery)));
   }
 }

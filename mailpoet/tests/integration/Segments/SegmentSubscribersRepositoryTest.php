@@ -2,13 +2,19 @@
 
 namespace MailPoet\Segments;
 
+use MailPoet\Automation\Engine\Data\AutomationRun;
+use MailPoet\Automation\Engine\Data\Subject;
+use MailPoet\Automation\Engine\Storage\AutomationRunStorage;
 use MailPoet\Entities\DynamicSegmentFilterData;
 use MailPoet\Entities\DynamicSegmentFilterEntity;
 use MailPoet\Entities\SegmentEntity;
 use MailPoet\Entities\SubscriberEntity;
 use MailPoet\Entities\SubscriberSegmentEntity;
+use MailPoet\Segments\DynamicSegments\Filters\AutomationsEvents;
+use MailPoet\Segments\DynamicSegments\Filters\SubscriberSegment;
 use MailPoet\Segments\DynamicSegments\Filters\UserRole;
 use MailPoet\Subscribers\Source;
+use MailPoet\Test\DataFactories\Automation as AutomationFactory;
 use MailPoet\Test\DataFactories\DynamicSegment;
 use MailPoet\Test\DataFactories\Segment as SegmentFactory;
 use MailPoet\Test\DataFactories\Subscriber as SubscriberFactory;
@@ -211,6 +217,40 @@ class SegmentSubscribersRepositoryTest extends \MailPoetTest {
     verify($count)->equals(6);
   }
 
+  public function testGetSubscribersCountForAutomationsNoneSegmentWithListSegment(): void {
+    $list = $this->segmentRepository->createOrUpdate('Segment' . bin2hex(random_bytes(7)));
+    $subscriberInList = $this->createSubscriberEntity();
+    $this->createSubscriberEntity();
+    $subscriberInAutomationAndList = $this->createSubscriberEntity();
+    $this->createSubscriberSegmentEntity($list, $subscriberInList);
+    $this->createSubscriberSegmentEntity($list, $subscriberInAutomationAndList);
+    $this->entityManager->flush();
+    $automation = (new AutomationFactory())->withName('Automation')->withStatusActive()->withSomeoneSubscribesTrigger()->create();
+    $this->diContainer->get(AutomationRunStorage::class)->createAutomationRun(new AutomationRun(
+      $automation->getId(),
+      $automation->getVersionId(),
+      'mailpoet:someone-subscribes',
+      [
+        new Subject('mailpoet:subscriber', ['subscriber_id' => $subscriberInAutomationAndList->getId()]),
+        new Subject('mailpoet:segment', ['segment_id' => $list->getId()]),
+      ]
+    ));
+
+    $automationsSegment = $this->createDynamicSegmentWithFilter(new DynamicSegmentFilterData(DynamicSegmentFilterData::TYPE_AUTOMATIONS, AutomationsEvents::ENTERED_ACTION, [
+      'action' => AutomationsEvents::ENTERED_ACTION,
+      'operator' => DynamicSegmentFilterData::OPERATOR_NONE,
+      'automation_ids' => [(string)$automation->getId(), "Team's list:main"],
+    ]));
+    $listSegment = $this->createDynamicSegmentWithFilter(new DynamicSegmentFilterData(DynamicSegmentFilterData::TYPE_USER_ROLE, SubscriberSegment::TYPE, [
+      'operator' => DynamicSegmentFilterData::OPERATOR_ANY,
+      'segments' => [$list->getId()],
+    ]));
+    $this->entityManager->flush();
+
+    verify($this->repository->getSubscribersCountBySegmentIds([$automationsSegment->getId()], SubscriberEntity::STATUS_SUBSCRIBED))->equals(2);
+    verify($this->repository->getSubscribersCountBySegmentIds([$automationsSegment->getId(), $listSegment->getId()], SubscriberEntity::STATUS_SUBSCRIBED))->equals(3);
+  }
+
   public function testGetSubscribersCountDeduplicatesSubscribersInMultipleSegments(): void {
     $segmentOne = $this->segmentRepository->createOrUpdate('Segment' . bin2hex(random_bytes(7)));
     $segmentTwo = $this->segmentRepository->createOrUpdate('Segment' . bin2hex(random_bytes(7)));
@@ -353,6 +393,15 @@ class SegmentSubscribersRepositoryTest extends \MailPoetTest {
     $segment->getDynamicFilters()->add($dynamicFilter);
     $this->entityManager->persist($segment);
     $this->entityManager->persist($dynamicFilter);
+    return $segment;
+  }
+
+  private function createDynamicSegmentWithFilter(DynamicSegmentFilterData $filterData): SegmentEntity {
+    $segment = new SegmentEntity('Segment' . bin2hex(random_bytes(7)), SegmentEntity::TYPE_DYNAMIC, '');
+    $filter = new DynamicSegmentFilterEntity($segment, $filterData);
+    $segment->getDynamicFilters()->add($filter);
+    $this->entityManager->persist($segment);
+    $this->entityManager->persist($filter);
     return $segment;
   }
 

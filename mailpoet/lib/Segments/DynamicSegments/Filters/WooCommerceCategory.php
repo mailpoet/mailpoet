@@ -73,7 +73,7 @@ class WooCommerceCategory implements Filter {
         $alias = sprintf("subQuery%s", $subQueryCount);
         $queryBuilder->innerJoin(
           $subscribersTable,
-          sprintf("(%s)", $this->filterHelper->getInterpolatedSQL($subQuery)),
+          sprintf("(%s)", $this->filterHelper->getSubQuerySQL($queryBuilder, $subQuery)),
           $alias,
           "$subscribersTable.id = $alias.id"
         );
@@ -89,7 +89,7 @@ class WooCommerceCategory implements Filter {
       $subQuery = $this->applyTermRelationshipsJoin($subQuery);
       $subQuery = $this->applyTermTaxonomyJoin($subQuery, $parameterSuffix);
       // apply subQuery for negation
-      $queryBuilder->where("$subscribersTable.id NOT IN ({$this->filterHelper->getInterpolatedSQL($subQuery)})");
+      $queryBuilder->where("$subscribersTable.id NOT IN ({$this->filterHelper->getSubQuerySQL($queryBuilder, $subQuery)})");
     }
 
     return $queryBuilder

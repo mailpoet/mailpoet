@@ -41,7 +41,7 @@ class WooCommercePurchaseDate implements Filter {
     if (in_array($operator, [DateFilterHelper::NOT_ON, DateFilterHelper::NOT_IN_THE_LAST])) {
       $subQuery = $this->filterHelper->getNewSubscribersQueryBuilder();
       $this->applyConditionsToQueryBuilder($operator, $date, $subQuery, $date2);
-      $queryBuilder->andWhere($queryBuilder->expr()->notIn("{$subscribersTable}.id", $this->filterHelper->getInterpolatedSQL($subQuery)));
+      $queryBuilder->andWhere($queryBuilder->expr()->notIn("{$subscribersTable}.id", $this->filterHelper->getSubQuerySQL($queryBuilder, $subQuery)));
     } else {
       $this->applyConditionsToQueryBuilder($operator, $date, $queryBuilder, $date2);
     }

@@ -119,22 +119,20 @@ class FilterHelper {
     return $this->entityManager->getClassMetadata($entityClass)->getTableName();
   }
 
-  public function getInterpolatedSQL(QueryBuilder $query): string {
-    $sql = $query->getSQL();
-    $params = $query->getParameters();
-    $search = array_map(function($key) {
-      return ":$key";
-    }, array_keys($params));
-    $replace = array_map(function($value) use ($query) {
-      if (is_array($value)) {
-        $quotedValues = array_map(function($arrayValue) use ($query) {
-          return $query->expr()->literal($arrayValue);
-        }, $value);
-        return implode(',', $quotedValues);
+  /**
+   * Returns the SQL of $subQuery for use inside $queryBuilder and copies the sub-query
+   * parameters to $queryBuilder, so their values stay bound parameters.
+   * Sub-query parameter names have to be unique, see getUniqueParameterName().
+   */
+  public function getSubQuerySQL(QueryBuilder $queryBuilder, QueryBuilder $subQuery): string {
+    $outerParameters = $queryBuilder->getParameters();
+    foreach ($subQuery->getParameters() as $name => $value) {
+      if (array_key_exists($name, $outerParameters) && $outerParameters[$name] !== $value) {
+        throw new \LogicException(sprintf('Parameter "%s" is already set with a different value.', $name));
       }
-      return $query->expr()->literal($value);
-    }, array_values($params));
-    return str_replace($search, $replace, $sql);
+      $queryBuilder->setParameter($name, $value, $subQuery->getParameterType($name));
+    }
+    return $subQuery->getSQL();
   }
 
   public function getUniqueParameterName(string $parameter): string {
