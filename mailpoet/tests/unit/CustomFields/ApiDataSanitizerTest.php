@@ -206,6 +206,25 @@ class ApiDataSanitizerTest extends \MailPoetUnitTest {
     verify($values[0])->same(['value' => 'value 1', 'is_checked' => '1']);
   }
 
+  public function testItStoresANumericCheckboxValueAsText(): void {
+    $result = $this->sanitizer->sanitize([
+      'name' => 'Name',
+      'type' => 'checkbox',
+      'params' => ['values' => [['value' => 18]]],
+    ]);
+    verify($result['params']['values'][0]['value'])->same('18');
+  }
+
+  public function testItThrowsIfCheckboxValueIsNotTextOrANumber(): void {
+    $this->expectException(InvalidArgumentException::class);
+    $this->expectExceptionCode(1002);
+    $this->sanitizer->sanitize([
+      'name' => 'Name',
+      'type' => 'checkbox',
+      'params' => ['values' => [['value' => ['value 1']]]],
+    ]);
+  }
+
   public function testDateThrowsIfNoDateFormat() {
     $this->expectException(InvalidArgumentException::class);
     $this->sanitizer->sanitize([
