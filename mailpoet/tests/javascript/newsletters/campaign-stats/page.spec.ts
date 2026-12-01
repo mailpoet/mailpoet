@@ -181,11 +181,13 @@ describe('CampaignStatsPage', function campaignStatsPageSuite() {
     delete (global as { Node?: unknown }).Node;
   });
 
-  it('loads nothing for an email ID that is not a whole number', async () => {
-    const text = await renderPage('1?x=1');
+  ['1?x=1', '0x10', '1e3', ' 1'].forEach((id) => {
+    it(`loads nothing for the email ID "${id}"`, async () => {
+      const text = await renderPage(id);
 
-    expect(ajaxPost.callCount).to.equal(0);
-    expect(text).to.contain('This email does not exist.');
+      expect(ajaxPost.callCount).to.equal(0);
+      expect(text).to.contain('This email does not exist.');
+    });
   });
 
   it('loads the email once when the ID has a leading zero', async () => {

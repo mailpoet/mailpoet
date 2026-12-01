@@ -74,8 +74,11 @@ export function CampaignStatsPage() {
   const navigate = useNavigate();
   const params = useParams();
   const newsletterId = Number(params.id);
+  // Digits only, so values like "0x10" or "1e3" don't turn into another email's ID.
   const isValidNewsletterId =
-    Number.isInteger(newsletterId) && newsletterId > 0;
+    /^[0-9]+$/.test(params.id ?? '') &&
+    Number.isSafeInteger(newsletterId) &&
+    newsletterId > 0;
 
   const loadItem = useCallback(
     (id) => {
