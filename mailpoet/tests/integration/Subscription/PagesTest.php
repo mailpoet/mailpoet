@@ -558,6 +558,17 @@ class PagesTest extends \MailPoetTest {
     verify($content)->stringContainsString('jane.doe@example.com');
   }
 
+  public function testItPrintsTheEmailAsPlainTextOnConfirmUnsubscribePage(): void {
+    $this->subscriber->setEmail('jane[doe]@example.com');
+    $this->subscribersRepository->flush();
+    $this->testData['email'] = $this->subscriber->getEmail();
+    $pages = $this->getPages()->init(Pages::ACTION_CONFIRM_UNSUBSCRIBE, $this->testData);
+
+    $content = $pages->setPageContent('[mailpoet_page]');
+
+    verify($content)->stringContainsString('<strong>jane&#91;doe&#93;@example.com</strong>');
+  }
+
   public function testItRendersUnsubscribeReasonSurveyWhenEnabled() {
     SettingsController::getInstance()->set('subscription.unsubscribe_survey.enabled', '1');
     $pages = $this->getPages()->init('unsubscribe', $this->testData);
