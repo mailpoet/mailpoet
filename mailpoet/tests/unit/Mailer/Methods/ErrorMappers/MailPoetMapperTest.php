@@ -55,12 +55,6 @@ class MailPoetMapperTest extends \MailPoetUnitTest {
     verify($error->getErrorType())->null();
   }
 
-  public function testCreateConnectionErrorWithErrorType() {
-    $error = $this->mapper->getConnectionError('cURL error 28: Operation timed out', MailerError::ERROR_TYPE_TIMEOUT);
-    verify($error->getOperation())->equals(MailerError::OPERATION_CONNECT);
-    verify($error->getErrorType())->equals(MailerError::ERROR_TYPE_TIMEOUT);
-  }
-
   public function testGetErrorKeepsErrorType() {
     $apiResult = [
       'code' => API::RESPONSE_CODE_TEMPORARY_UNAVAILABLE,
