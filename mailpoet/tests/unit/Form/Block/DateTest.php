@@ -131,6 +131,38 @@ class DateTest extends \MailPoetUnitTest {
     verify($selectedYear->textContent)->equals('2009');
   }
 
+  /**
+   * @dataProvider dataForDateParams
+   */
+  public function testPostedDatePartsMatchTheRenderedSelects(array $params, array $expectedParts) {
+    $this->baseMock->method('getFieldName')->willReturn('cf_1');
+    $block = $this->block;
+    $block['params'] = array_merge(['label' => 'Date label'], $params);
+
+    $html = $this->date->render($block, []);
+
+    preg_match_all('/name="data\[cf_1\]\[(\w+)\]"/', $html, $matches);
+    verify($matches[1])->equals($expectedParts);
+    verify(Date::getPostedDateParts($block['params']))->equals($expectedParts);
+  }
+
+  public function dataForDateParams(): array {
+    return [
+      'year, month, day' => [['date_type' => 'year_month_day', 'date_format' => 'DD/MM/YYYY'], ['day', 'month', 'year']],
+      'year, month' => [['date_type' => 'year_month', 'date_format' => 'YYYY/MM'], ['year', 'month']],
+      'month' => [['date_type' => 'month', 'date_format' => 'MM'], ['month']],
+      'year' => [['date_type' => 'year', 'date_format' => 'YYYY'], ['year']],
+      'no format' => [['date_type' => 'year_month'], ['month', 'year']],
+      'format without a year select' => [['date_type' => 'year_month', 'date_format' => 'MM/YY'], ['month']],
+      'blank format' => [['date_type' => 'year', 'date_format' => ' '], ['year']],
+      'unknown type with a format' => [['date_type' => 'week', 'date_format' => 'DD'], ['day']],
+    ];
+  }
+
+  public function testAPartShownTwiceIsPostedOnce() {
+    verify(Date::getPostedDateParts(['date_type' => 'month', 'date_format' => 'MM/MM']))->equals(['month']);
+  }
+
   public function testItShouldRenderErrorContainer() {
     $this->baseMock->expects($this->once())->method('renderLabel')->willReturn('<label></label>');
     $this->baseMock->expects($this->once())->method('getFieldName')->willReturn('Field name');

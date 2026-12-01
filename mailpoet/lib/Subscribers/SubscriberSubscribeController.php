@@ -12,6 +12,7 @@ use MailPoet\Captcha\Validator\ValidationError;
 use MailPoet\Entities\FormEntity;
 use MailPoet\Entities\SubscriberEntity;
 use MailPoet\Entities\SubscriberTagEntity;
+use MailPoet\Form\Block\Date as DateBlock;
 use MailPoet\Form\FormsRepository;
 use MailPoet\Form\Util\FieldNameObfuscator;
 use MailPoet\NotFoundException;
@@ -403,29 +404,45 @@ class SubscriberSubscribeController {
   }
 
   /**
-   * Date fields post their day, month and year as separate values. Every other field posts one value.
+   * Date fields post the parts their format shows (day, month, year) as separate values.
+   * Every other field posts one value.
    */
   private function hasUnexpectedFieldValues(array $data, FormEntity $form): bool {
-    $dateFieldIds = [];
+    $datePartsByFieldId = [];
     foreach ($form->getBlocksByTypes([FormEntity::DATE_BLOCK_TYPE]) as $dateBlock) {
       if (isset($dateBlock['id']) && is_numeric($dateBlock['id'])) {
-        $dateFieldIds[] = "cf_{$dateBlock['id']}";
+        $params = is_array($dateBlock['params'] ?? null) ? $dateBlock['params'] : [];
+        $datePartsByFieldId["cf_{$dateBlock['id']}"] = DateBlock::getPostedDateParts($params);
       }
     }
     foreach ($data as $fieldId => $value) {
       if (!is_array($value)) {
         continue;
       }
-      if (!in_array($fieldId, $dateFieldIds, true)) {
+      if (!isset($datePartsByFieldId[$fieldId]) || !$this->isDateValue($value, $datePartsByFieldId[$fieldId])) {
         return true;
-      }
-      foreach ($value as $part) {
-        if (!is_scalar($part) && $part !== null) {
-          return true;
-        }
       }
     }
     return false;
+  }
+
+  /**
+   * @param array<mixed> $value
+   * @param string[] $expectedParts
+   */
+  private function isDateValue(array $value, array $expectedParts): bool {
+    $parts = array_map('strval', array_keys($value));
+    sort($parts);
+    sort($expectedParts);
+    if ($parts !== $expectedParts) {
+      return false;
+    }
+    foreach ($value as $part) {
+      if (!is_scalar($part) && $part !== null) {
+        return false;
+      }
+    }
+    return true;
   }
 
   private function validateCaptcha($captchaSettings, $data, FormEntity $form): array {
