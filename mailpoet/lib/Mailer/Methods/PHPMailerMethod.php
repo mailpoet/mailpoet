@@ -73,14 +73,8 @@ abstract class PHPMailerMethod implements MailerMethod {
       };
       $result = $mailer->send();
     } catch (\Exception $e) {
-      // SMTP delivers to the accepted recipients before PHPMailer throws for the rejected ones.
-      // Reporting an error here would make the WordPress mailer fallback send them a second copy.
       if ($acceptedCount > 0) {
-        LoggerFactory::getInstance()->getLogger(LoggerFactory::TOPIC_SENDING)->warning(
-          'Some recipients of an email were rejected by the sending server',
-          ['accepted' => $acceptedCount, 'rejected' => $rejectedCount]
-        );
-        return Mailer::formatMailerSendSuccessResult();
+        return $this->formatPartialDeliveryResult($acceptedCount, $rejectedCount);
       }
       return Mailer::formatMailerErrorResult($this->errorMapper->getErrorFromException($e, $subscriber));
     } finally {
@@ -88,10 +82,24 @@ abstract class PHPMailerMethod implements MailerMethod {
     }
     if ($result === true) {
       return Mailer::formatMailerSendSuccessResult();
-    } else {
-      $error = $this->errorMapper->getErrorForSubscriber($subscriber);
-      return Mailer::formatMailerErrorResult($error);
     }
+    if ($acceptedCount > 0) {
+      return $this->formatPartialDeliveryResult($acceptedCount, $rejectedCount);
+    }
+    $error = $this->errorMapper->getErrorForSubscriber($subscriber);
+    return Mailer::formatMailerErrorResult($error);
+  }
+
+  /**
+   * SMTP delivers to the accepted recipients before PHPMailer reports the rejected ones.
+   * Reporting an error would make the WordPress mailer fallback send them a second copy.
+   */
+  private function formatPartialDeliveryResult(int $acceptedCount, int $rejectedCount): array {
+    LoggerFactory::getInstance()->getLogger(LoggerFactory::TOPIC_SENDING)->warning(
+      'Some recipients of an email were rejected by the sending server',
+      ['accepted' => $acceptedCount, 'rejected' => $rejectedCount]
+    );
+    return Mailer::formatMailerSendSuccessResult();
   }
 
   abstract public function buildMailer(): PHPMailer;
