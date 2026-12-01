@@ -1046,6 +1046,17 @@ class FilterDataMapperTest extends \MailPoetTest {
     ]);
   }
 
+  public function testItThrowsExceptionIfAutomationIdsAreNotNumeric() {
+    $this->expectException(InvalidFilterException::class);
+    $this->expectExceptionMessage('Invalid automation IDs');
+    $this->mapper->map(['filters' => [[
+      'segmentType' => DynamicSegmentFilterData::TYPE_AUTOMATIONS,
+      'action' => 'enteredAutomation',
+      'operator' => 'any',
+      'automation_ids' => ['1', 'abc'],
+    ]]]);
+  }
+
   public function testItThrowsExceptionIfAutomationIdsMissing() {
     $this->expectException(InvalidFilterException::class);
     $this->expectExceptionCode(InvalidFilterException::MISSING_VALUE);

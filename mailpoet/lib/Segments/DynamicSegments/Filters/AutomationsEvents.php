@@ -52,7 +52,7 @@ class AutomationsEvents implements Filter {
         $subscribersTable = $this->filterHelper->getSubscribersTable();
         $subQuery = $this->filterHelper->getNewSubscribersQueryBuilder();
         $this->applyForAnyOperator($subQuery, $action, $automationIds);
-        $queryBuilder->andWhere($queryBuilder->expr()->notIn("$subscribersTable.id", $this->filterHelper->getInterpolatedSQL($subQuery)));
+        $queryBuilder->andWhere($queryBuilder->expr()->notIn("$subscribersTable.id", $this->filterHelper->getSubQuerySQL($queryBuilder, $subQuery)));
         break;
     }
     return $queryBuilder;

@@ -102,6 +102,12 @@ class StatementTest extends MailPoetUnitTest {
       2,
     ];
 
+    yield 'with ? in string with apostrophe' => [
+      "SELECT * FROM test_table WHERE name = 'it\\'s ?' AND id = ?",
+      "SELECT * FROM test_table WHERE name = 'it\\'s ?' AND id = %s",
+      1,
+    ];
+
     yield 'with JOIN' => [
       'SELECT * FROM test_table JOIN other_table ON test_table.id = other_table.id WHERE value = ?',
       'SELECT * FROM test_table JOIN other_table ON test_table.id = other_table.id WHERE value = %s',

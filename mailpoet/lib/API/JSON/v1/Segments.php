@@ -272,6 +272,18 @@ class Segments extends APIEndpoint {
       }
     }
     $status = $data['status'] ?? SubscriberEntity::STATUS_SUBSCRIBED;
+    $allowedStatuses = [
+      SubscriberEntity::STATUS_SUBSCRIBED,
+      SubscriberEntity::STATUS_UNCONFIRMED,
+      SubscriberEntity::STATUS_UNSUBSCRIBED,
+      SubscriberEntity::STATUS_INACTIVE,
+      SubscriberEntity::STATUS_BOUNCED,
+    ];
+    if ($status !== '' && !in_array($status, $allowedStatuses, true)) {
+      return $this->badRequest([
+        APIError::BAD_REQUEST => __('Invalid subscriber status.', 'mailpoet'),
+      ]);
+    }
     try {
       $response['count'] = $this->segmentSubscribersRepository->getSubscribersCountBySegmentIds($segmentIds, $status, $filterSegmentId);
     } catch (Throwable $e) {

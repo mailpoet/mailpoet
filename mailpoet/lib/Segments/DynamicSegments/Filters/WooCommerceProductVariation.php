@@ -66,7 +66,7 @@ class WooCommerceProductVariation implements Filter {
         $alias = sprintf('variationSubQuery%d', $subQueryCount);
         $queryBuilder->innerJoin(
           $subscribersTable,
-          sprintf('(%s)', $this->filterHelper->getInterpolatedSQL($subQuery)),
+          sprintf('(%s)', $this->filterHelper->getSubQuerySQL($queryBuilder, $subQuery)),
           $alias,
           "$subscribersTable.id = $alias.id"
         );
@@ -79,7 +79,7 @@ class WooCommerceProductVariation implements Filter {
       $this->filterHelper->applyDatePeriodFilter($subQuery, "$orderStatsAlias.date_created", $filterData, false, DynamicSegmentFilterData::TIMEFRAME_ALL_TIME);
       $subQuery = $this->applyProductJoin($subQuery, $orderStatsAlias);
       $subQuery->andWhere("product.variation_id IN (:variations_{$parameterSuffix})");
-      $queryBuilder->where("{$subscribersTable}.id NOT IN ({$this->filterHelper->getInterpolatedSQL($subQuery)})");
+      $queryBuilder->where("{$subscribersTable}.id NOT IN ({$this->filterHelper->getSubQuerySQL($queryBuilder, $subQuery)})");
     }
     return $queryBuilder
       ->setParameter("variations_{$parameterSuffix}", $variationIds, ArrayParameterType::STRING);

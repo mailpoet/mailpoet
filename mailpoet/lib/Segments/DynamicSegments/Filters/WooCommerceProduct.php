@@ -65,7 +65,7 @@ class WooCommerceProduct implements Filter {
         $alias = sprintf('productSubQuery%d', $subQueryCount);
         $queryBuilder->innerJoin(
           $subscribersTable,
-          sprintf('(%s)', $this->filterHelper->getInterpolatedSQL($subQuery)),
+          sprintf('(%s)', $this->filterHelper->getSubQuerySQL($queryBuilder, $subQuery)),
           $alias,
           "$subscribersTable.id = $alias.id"
         );
@@ -80,7 +80,7 @@ class WooCommerceProduct implements Filter {
       $subQuery = $this->applyProductJoin($subQuery, $orderStatsAlias);
       $subQuery->andWhere("product.product_id IN (:products_{$parameterSuffix})");
       // application subQuery for negation
-      $queryBuilder->where("{$subscribersTable}.id NOT IN ({$this->filterHelper->getInterpolatedSQL($subQuery)})");
+      $queryBuilder->where("{$subscribersTable}.id NOT IN ({$this->filterHelper->getSubQuerySQL($queryBuilder, $subQuery)})");
     }
     return $queryBuilder
       ->setParameter("products_{$parameterSuffix}", $productIds, ArrayParameterType::STRING);

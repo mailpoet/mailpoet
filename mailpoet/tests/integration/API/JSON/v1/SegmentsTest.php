@@ -11,6 +11,7 @@ use MailPoet\Entities\FormEntity;
 use MailPoet\Entities\NewsletterEntity;
 use MailPoet\Entities\NewsletterSegmentEntity;
 use MailPoet\Entities\SegmentEntity;
+use MailPoet\Entities\SubscriberEntity;
 use MailPoet\Segments\SegmentsRepository;
 use MailPoet\Segments\SegmentSubscribersRepository;
 use MailPoet\Test\DataFactories\DynamicSegment;
@@ -303,6 +304,41 @@ class SegmentsTest extends \MailPoetTest {
     ]);
 
     verify($response->status)->equals(APIResponse::STATUS_BAD_REQUEST);
+  }
+
+  public function testSubscriberCountRejectsUnknownStatus(): void {
+    $segment = (new SegmentFactory())->withType(SegmentEntity::TYPE_DEFAULT)->create();
+
+    $response = $this->endpoint->subscriberCount([
+      'segmentIds' => [$segment->getId()],
+      'status' => 'pending',
+    ]);
+
+    verify($response->status)->equals(APIResponse::STATUS_BAD_REQUEST);
+  }
+
+  /**
+   * @dataProvider subscriberStatuses
+   */
+  public function testSubscriberCountAcceptsSubscriberStatus(string $status): void {
+    $segment = (new SegmentFactory())->withType(SegmentEntity::TYPE_DEFAULT)->create();
+
+    $response = $this->endpoint->subscriberCount([
+      'segmentIds' => [$segment->getId()],
+      'status' => $status,
+    ]);
+
+    verify($response->status)->equals(APIResponse::STATUS_OK);
+  }
+
+  public function subscriberStatuses(): array {
+    return [
+      [SubscriberEntity::STATUS_UNCONFIRMED],
+      [SubscriberEntity::STATUS_UNSUBSCRIBED],
+      [SubscriberEntity::STATUS_INACTIVE],
+      [SubscriberEntity::STATUS_BOUNCED],
+      [''],
+    ];
   }
 
   private function createForm(string $formName, array $settings) {
