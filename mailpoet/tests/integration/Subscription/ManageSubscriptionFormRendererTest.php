@@ -190,6 +190,15 @@ class ManageSubscriptionFormRendererTest extends \MailPoetTest {
     verify($form)->stringContainsString('/news&#91;1&#93;/?mailpoet_page=subscriptions');
   }
 
+  public function testItPrintsTheSubscriberNameAsPlainText(): void {
+    $this->subscriber->setFirstName('Jane [Doe]');
+    $this->entityManager->flush();
+
+    $form = $this->formRenderer->renderForm($this->subscriber);
+
+    verify($form)->stringContainsString('value="Jane &#91;Doe&#93;"');
+  }
+
   private function getSegment(): SegmentEntity {
     $segment = new SegmentEntity('Test segment', SegmentEntity::TYPE_DEFAULT, 'Description');
     $segment->setPublicDescription('Public description for subscribers');
