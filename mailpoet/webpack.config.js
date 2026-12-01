@@ -168,7 +168,7 @@ const baseConfig = {
       // Rename translator comments in third-party code so the minifier drops
       // them. make-pot would attach them to the next MailPoet string.
       {
-        test: /\.m?js$/,
+        test: /\.[cm]?js$/,
         include: /node_modules/,
         loader: 'string-replace-loader',
         options: {
