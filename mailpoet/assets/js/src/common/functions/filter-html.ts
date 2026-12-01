@@ -23,7 +23,7 @@ const removedTags = [
   'xmp',
 ];
 
-const allowedProtocols = ['http:', 'https:', 'mailto:'];
+const allowedProtocols = ['http:', 'https:', 'mailto:', 'tel:'];
 
 export const isAllowedHref = (href: string): boolean => {
   try {

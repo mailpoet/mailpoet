@@ -34,10 +34,10 @@ describe('CheckboxLabel', () => {
   it('keeps links and the markup the public form allows', () => {
     expect(
       render(
-        'I agree to the <a href="https://example.com/terms" target="_blank">terms</a> for H<sub>2</sub>O',
+        'I agree to the <a href="https://example.com/terms" target="_blank">terms</a> for H<sub>2</sub>O, <a href="tel:+15551234567">call us</a>',
       ),
     ).to.equal(
-      '<span>I agree to the <a href="https://example.com/terms" target="_blank">terms</a> for H<sub>2</sub>O</span>',
+      '<span>I agree to the <a href="https://example.com/terms" target="_blank">terms</a> for H<sub>2</sub>O, <a href="tel:+15551234567">call us</a></span>',
     );
   });
 
