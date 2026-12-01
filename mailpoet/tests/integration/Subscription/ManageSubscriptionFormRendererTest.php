@@ -182,6 +182,14 @@ class ManageSubscriptionFormRendererTest extends \MailPoetTest {
     $this->assertGreaterThan($noListsPosition, $customFieldPosition);
   }
 
+  public function testItPrintsTheRedirectUrlAsPlainText(): void {
+    $_SERVER['REQUEST_URI'] = '/news[1]/?mailpoet_page=subscriptions';
+
+    $form = $this->formRenderer->renderForm($this->subscriber);
+
+    verify($form)->stringContainsString('/news&#91;1&#93;/?mailpoet_page=subscriptions');
+  }
+
   private function getSegment(): SegmentEntity {
     $segment = new SegmentEntity('Test segment', SegmentEntity::TYPE_DEFAULT, 'Description');
     $segment->setPublicDescription('Public description for subscribers');
