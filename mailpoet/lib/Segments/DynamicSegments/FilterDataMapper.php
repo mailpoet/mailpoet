@@ -310,7 +310,10 @@ class FilterDataMapper {
       }
       foreach ($data['automation_ids'] as $automationId) {
         // IDs are stored as sent (the editor sends numeric strings), so only their format is checked.
-        if (filter_var($automationId, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) === false) {
+        if (
+          !(is_int($automationId) || is_string($automationId))
+          || filter_var($automationId, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) === false
+        ) {
           throw new InvalidFilterException('Invalid automation IDs', InvalidFilterException::MISSING_VALUE);
         }
       }
