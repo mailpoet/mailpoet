@@ -78,7 +78,8 @@ class AbilityUsageTracker {
   public function startRestRequest($result, $server = null, $request = null) {
     $this->invalidInputRecorded = [];
     $this->inRestRequest = true;
-    $route = $request instanceof \WP_REST_Request ? $request->get_route() : '';
+    // WordPress matches REST routes case-insensitively.
+    $route = $request instanceof \WP_REST_Request ? strtolower($request->get_route()) : '';
     $this->isAbilitiesRunRequest = strpos($route, self::ABILITIES_RUN_ROUTE_PREFIX) === 0
       && substr($route, -strlen(self::ABILITIES_RUN_ROUTE_SUFFIX)) === self::ABILITIES_RUN_ROUTE_SUFFIX;
     return $result;

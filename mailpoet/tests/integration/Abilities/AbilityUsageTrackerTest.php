@@ -188,7 +188,7 @@ class AbilityUsageTrackerTest extends \MailPoetTest {
     verify($this->getSentProps())->equals([$event, $event]);
   }
 
-  public function testItSendsTheChannelOfMcpAndCronCalls(): void {
+  public function testItSendsTheChannelOfMcpCronAndRestCalls(): void {
     $callback = $this->tracker->wrapExecuteCallback('mailpoet/test-ability', function () {
       return new \WP_Error('mailpoet_test_error');
     });
@@ -201,9 +201,12 @@ class AbilityUsageTrackerTest extends \MailPoetTest {
     add_filter('wp_doing_cron', '__return_true');
     $callback();
     remove_filter('wp_doing_cron', '__return_true');
+    // WordPress matches REST routes case-insensitively, so this route runs the ability too.
+    apply_filters('rest_pre_dispatch', null, rest_get_server(), new \WP_REST_Request('GET', '/WP-Abilities/v1/abilities/mailpoet/test-ability/RUN'));
+    $callback();
     $this->tracker->flush();
 
-    verify(array_column($this->getSentProps(), 'channel'))->equals(['mcp', 'cron']);
+    verify(array_column($this->getSentProps(), 'channel'))->equals(['mcp', 'cron', 'rest']);
   }
 
   public function testItSendsNothingWithoutAnalyticsConsent(): void {
