@@ -45,11 +45,33 @@ abstract class KeyCheckWorker extends SimpleWorker {
 
   public function getNextRunDate() {
     $date = Carbon::now()->millisecond(0);
-    return $date->startOfDay()
+    $nextDay = $date->startOfDay()
       ->addDay()
       ->addHours(random_int(0, 5))
       ->addMinutes(random_int(0, 59))
       ->addSeconds(random_int(0, 59));
+    $afterExpiry = $this->getCheckDateAfterExpiry();
+    return $afterExpiry && $afterExpiry->lessThan($nextDay) ? $afterExpiry : $nextDay;
+  }
+
+  /**
+   * Check an expiring key an hour after its end date, then every hour while that date has passed,
+   * so a cancelled plan turns invalid and a paid failed renewal turns valid soon after it happens.
+   */
+  private function getCheckDateAfterExpiry(): ?Carbon {
+    $state = $this->getKeyState();
+    if (($state['state'] ?? null) !== Bridge::KEY_EXPIRING || empty($state['data']['expire_at'])) {
+      return null;
+    }
+    $expireAt = strtotime((string)$state['data']['expire_at']);
+    if ($expireAt === false) {
+      return null;
+    }
+    return Carbon::createFromTimestamp(max($expireAt, time()))->millisecond(0)->addHour();
+  }
+
+  protected function getKeyState(): ?array {
+    return null;
   }
 
   public abstract function checkKey();

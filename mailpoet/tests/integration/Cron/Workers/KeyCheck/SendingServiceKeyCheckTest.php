@@ -57,6 +57,20 @@ class SendingServiceKeyCheckTest extends \MailPoetTest {
     verify($nextRunDate)->lessThan(Carbon::now()->addMinutes(65));
   }
 
+  public function testItChecksEveryHourWhenTheSendingPlanEndDateHasPassed() {
+    $settings = $this->diContainer->get(SettingsController::class);
+    $settings->set(Mailer::MAILER_CONFIG_SETTING_NAME, ['method' => Mailer::METHOD_MAILPOET]);
+    $settings->set(Bridge::API_KEY_SETTING_NAME, 'key');
+    $settings->set(Bridge::API_KEY_STATE_SETTING_NAME, [
+      'state' => Bridge::KEY_EXPIRING,
+      'data' => ['expire_at' => Carbon::now()->subDays(3)->toIso8601String(), 'is_approved' => true],
+    ]);
+
+    $nextRunDate = $this->worker->getNextRunDate();
+    verify($nextRunDate)->greaterThan(Carbon::now()->addMinutes(55));
+    verify($nextRunDate)->lessThan(Carbon::now()->addMinutes(65));
+  }
+
   public function testItResumesSendingWhenKeyApproved() {
     $this->setMailPoetSendingMethod();
     $this->storeMssKeyState(['state' => Bridge::KEY_VALID, 'data' => ['is_approved' => false]]);

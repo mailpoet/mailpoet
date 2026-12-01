@@ -25,6 +25,11 @@ class PremiumKeyCheck extends KeyCheckWorker {
     return Bridge::isPremiumKeySpecified();
   }
 
+  protected function getKeyState(): ?array {
+    $state = $this->settings->get(Bridge::PREMIUM_KEY_STATE_SETTING_NAME);
+    return is_array($state) ? $state : null;
+  }
+
   public function checkKey() {
     // for phpstan because we set bridge property in the init function
     if (!$this->bridge) {
