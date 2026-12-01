@@ -70,7 +70,7 @@ class ServicesTest extends \MailPoetTest {
     verify($response->status)->equals(APIResponse::STATUS_NOT_FOUND);
   }
 
-  public function testItRespondsWithErrorIfMSSKeyIsExpiring() {
+  public function testItRespondsWithSuccessIfMSSKeyIsExpiring() {
     $date = new \DateTime;
     $bridge = $this->make(
       new Bridge(),
@@ -86,8 +86,7 @@ class ServicesTest extends \MailPoetTest {
     $servicesEndpoint = $this->createServicesEndpointWithMocks(['bridge' => $bridge]);
     $response = $servicesEndpoint->checkMSSKey($this->data);
     verify($response->status)->equals(APIResponse::STATUS_OK);
-    verify($response->data['message'])
-      ->stringContainsString($date->format($servicesEndpoint->dateTime->getDateFormat()));
+    verify($response->data['message'])->equals('Your MailPoet Sending Service key has been successfully validated');
   }
 
   public function testItRespondsWithErrorIfServiceIsUnavailableDuringMSSCheck() {
@@ -384,7 +383,7 @@ class ServicesTest extends \MailPoetTest {
     verify($response->status)->equals(APIResponse::STATUS_NOT_FOUND);
   }
 
-  public function testItRespondsWithErrorIfPremiumKeyIsExpiring() {
+  public function testItRespondsWithSuccessIfPremiumKeyIsExpiring() {
     $date = new \DateTime;
     $bridge = $this->make(
       new Bridge(),
@@ -400,8 +399,7 @@ class ServicesTest extends \MailPoetTest {
     $servicesEndpoint = $this->createServicesEndpointWithMocks(['bridge' => $bridge]);
     $response = $servicesEndpoint->checkPremiumKey($this->data);
     verify($response->status)->equals(APIResponse::STATUS_OK);
-    verify($response->data['message'])
-      ->stringContainsString($date->format($servicesEndpoint->dateTime->getDateFormat()));
+    verify($response->data['message'])->equals('Your Premium key has been successfully validated');
   }
 
   public function testItRespondsWithErrorIfServiceIsUnavailableDuringPremiumCheck() {
