@@ -46,9 +46,9 @@ class StructureTransformer {
         $height = $image->getAttribute('height');
         return [
           'type' => 'image',
-          'link' => $item->getAttribute('href') ?: '',
-          'src' => $image->getAttribute('src'),
-          'alt' => $image->getAttribute('alt'),
+          'link' => $this->getDecodedAttribute($item, 'href') ?: '',
+          'src' => $this->getDecodedAttribute($image, 'src'),
+          'alt' => $this->getDecodedAttribute($image, 'alt'),
           'fullWidth' => $imageFullWidth,
           'width' => $width === null ? 'auto' : $width,
           'height' => $height === null ? 'auto' : $height,
@@ -76,6 +76,15 @@ class StructureTransformer {
       return true;
     });
     return array_values($items);
+  }
+
+  /**
+   * pQuery returns attribute values with HTML entities still encoded,
+   * but image blocks hold plain values that the renderer encodes.
+   */
+  private function getDecodedAttribute(DomNode $node, string $name): ?string {
+    $value = $node->getAttribute($name);
+    return is_string($value) ? html_entity_decode($value, ENT_QUOTES | ENT_HTML5, 'UTF-8') : null;
   }
 
   private function isImageElement(DomNode $item) {

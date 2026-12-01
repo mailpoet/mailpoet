@@ -29,4 +29,14 @@ class StructureTransformerTest extends \MailPoetUnitTest {
     verify($blocks[2]['type'])->equals('text');
     verify($blocks[2]['text'])->equals('<p><em>next text</em><b>bolded</b></p>');
   }
+
+  public function testItDecodesHtmlEntitiesInImageBlockValues() {
+    $html = '<a href="https://example.com/?a=1&amp;b=2"><img src="https://example.com/image.php?w=600&amp;h=400" alt="Tom &amp; Jerry" /></a>';
+
+    $blocks = $this->transformer->transform($html, false);
+
+    verify($blocks[0]['src'])->same('https://example.com/image.php?w=600&h=400');
+    verify($blocks[0]['alt'])->same('Tom & Jerry');
+    verify($blocks[0]['link'])->same('https://example.com/?a=1&b=2');
+  }
 }
