@@ -101,7 +101,7 @@ Verify through the real flow when you can, letting WP-Cron or Action Scheduler p
 
 ## Git and pull requests
 
-Branch from `trunk`; never commit to it. Start branches with the `starting-branch` skill. Open PRs with the `creating-pull-requests` skill; never run `gh pr create` directly. PRs follow `.github/pull_request_template.md`; write `_N/A_` in sections that don’t apply. User-facing changes need a changelog file: `pnpm changelog:add --type=<type> --description=<description>` (see `writing-changelog`). Development-only changes (CI, linting, tests, dev dependencies, docs) get one with `--type=Dev`, which the release notes leave out.
+Branch from `trunk`; never commit to it. Start branches with the `starting-branch` skill. Open PRs with the `creating-pull-requests` skill; never run `gh pr create` directly. PRs follow `.github/pull_request_template.md`; write `_N/A_` in sections that don’t apply. User-facing changes need a changelog file: `pnpm changelog:add --type=<type> --description=<description>` (see `writing-changelog`). Development-only changes (CI, linting, tests, dev dependencies, docs) get one with `--type=Dev`, which the release notes leave out. Don’t put experimental features in the public changelog: skip the entry, or use `--type=Dev` when other developers should see the change.
 
 - Commit subject: imperative, max 50 characters, no trailing period. Body lines max 72 characters. Include the Linear issue ID.
 - Open PRs ready for review. Open a draft only when asked.
