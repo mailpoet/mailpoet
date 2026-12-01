@@ -9,6 +9,7 @@ use MailPoet\Entities\NewsletterLinkEntity;
 use MailPoet\Entities\SendingQueueEntity;
 use MailPoet\InvalidStateException;
 use MailPoet\Newsletter\NewslettersRepository;
+use MailPoet\Newsletter\Renderer\EscapeHelper;
 use MailPoet\Newsletter\Renderer\PostProcess\OpenTracking;
 use MailPoet\Newsletter\Sending\Placeholders\PlaceholderCollector;
 use MailPoet\Newsletter\Sending\SendingQueuesRepository;
@@ -299,6 +300,9 @@ class Links {
       // option is specified
       if (preg_match('/\[link:/', $storedUrl) || $convertAll) {
         $url = $urlMapper ? $urlMapper($storedUrl) : $storedUrl;
+        if (EscapeHelper::hasDisallowedScheme($url)) {
+          $url = '';
+        }
         $content = str_replace($link, $url, $content);
       }
     }

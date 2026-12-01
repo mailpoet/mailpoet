@@ -2,4 +2,4 @@
 
 # Description
 
-Link handling in post content shown by the Automatic Latest Content, Posts and Products blocks
+Link handling in post content added to emails and in emails viewed in the browser
