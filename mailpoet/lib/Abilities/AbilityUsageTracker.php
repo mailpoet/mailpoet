@@ -37,9 +37,6 @@ class AbilityUsageTracker {
   private $invalidInputRecorded = [];
 
   /** @var bool */
-  private $inRestRequest = false;
-
-  /** @var bool */
   private $isAbilitiesRunRequest = false;
 
   /** @var bool */
@@ -65,7 +62,6 @@ class AbilityUsageTracker {
 
   public function reset(): void {
     $this->invalidInputRecorded = [];
-    $this->inRestRequest = false;
     $this->isAbilitiesRunRequest = false;
   }
 
@@ -77,7 +73,6 @@ class AbilityUsageTracker {
    */
   public function startRestRequest($result, $server = null, $request = null) {
     $this->invalidInputRecorded = [];
-    $this->inRestRequest = true;
     // WordPress matches REST routes case-insensitively.
     $route = $request instanceof \WP_REST_Request ? strtolower($request->get_route()) : '';
     $this->isAbilitiesRunRequest = strpos($route, self::ABILITIES_RUN_ROUTE_PREFIX) === 0
@@ -123,10 +118,11 @@ class AbilityUsageTracker {
       $errorCode === null
       || !is_string($abilityName)
       || strpos($abilityName, self::ABILITY_PREFIX) !== 0
-      // The REST API validates the input of one call more than once, also after the response for the Allow header,
-      // so one error per ability is recorded per REST request. Elsewhere (e.g. the MCP adapter's STDIO server) each
-      // validation is a separate call.
-      || ($this->inRestRequest && isset($this->invalidInputRecorded[$abilityName]))
+      // The abilities run route validates the input of one call more than once, also after the response for the Allow
+      // header, so one error per ability is recorded per run request. Elsewhere (e.g. the MCP adapter's STDIO server,
+      // also after other REST requests like the ones WooCommerce sends in every WP-CLI process) each validation is
+      // a separate call.
+      || ($this->isAbilitiesRunRequest && isset($this->invalidInputRecorded[$abilityName]))
       || !$this->isAnalyticsEnabled()
     ) {
       return $isValid;

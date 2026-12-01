@@ -122,21 +122,24 @@ class AbilityUsageTrackerTest extends \MailPoetTest {
     $this->tracker->flush();
     verify($this->requests)->arrayCount(0);
 
-    // Outside REST, e.g. in the MCP adapter's STDIO server, each validation is a separate call. Under WP-CLI
-    // each event is flushed right away.
+    // Outside the abilities run route, e.g. in the MCP adapter's STDIO server, each validation is a separate call,
+    // also after other REST requests (WooCommerce sends some in every WP-CLI process). Under WP-CLI each event is
+    // flushed right away.
     $this->loginAsAdmin();
+    apply_filters('rest_pre_dispatch', null, rest_get_server(), new \WP_REST_Request('GET', '/wc-analytics/reports/performance-indicators'));
     $this->tracker->recordInvalidInput($error, 'abc', 'mailpoet/get-newsletter-draft');
     $this->tracker->flush();
     $this->tracker->recordInvalidInput($error, 'abc', 'mailpoet/get-newsletter-draft');
     $this->tracker->flush();
     verify($this->requests)->arrayCount(2);
 
-    // The REST API validates the input of one call more than once. The next REST request is recorded again.
-    apply_filters('rest_pre_dispatch', null, rest_get_server(), new \WP_REST_Request());
+    // The run route validates the input of one call more than once. The next run request is recorded again.
+    $runRequest = new \WP_REST_Request('GET', '/wp-abilities/v1/abilities/mailpoet/get-newsletter-draft/run');
+    apply_filters('rest_pre_dispatch', null, rest_get_server(), $runRequest);
     $this->tracker->recordInvalidInput($error, 'abc', 'mailpoet/get-newsletter-draft');
     $this->tracker->flush();
     $this->tracker->recordInvalidInput($error, 'abc', 'mailpoet/get-newsletter-draft');
-    apply_filters('rest_pre_dispatch', null, rest_get_server(), new \WP_REST_Request());
+    apply_filters('rest_pre_dispatch', null, rest_get_server(), $runRequest);
     $this->tracker->recordInvalidInput($error, 'abc', 'mailpoet/get-newsletter-draft');
     $this->tracker->flush();
     $event = [
@@ -145,7 +148,8 @@ class AbilityUsageTrackerTest extends \MailPoetTest {
       'error_code' => 'ability_invalid_input',
       'channel' => 'other',
     ];
-    verify($this->getSentProps())->equals([$event, $event, $event, $event]);
+    $restEvent = array_merge($event, ['channel' => 'rest']);
+    verify($this->getSentProps())->equals([$event, $event, $restEvent, $restEvent]);
   }
 
   public function testItRecordsAnExceptionAndRethrowsIt(): void {
