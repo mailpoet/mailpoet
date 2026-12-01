@@ -58,6 +58,10 @@ if (!defined('WP_DEBUG')) {
   define('WP_DEBUG', false);
 }
 
+if (!defined('MAILPOET_VERSION')) {
+  define('MAILPOET_VERSION', '5.0.0');
+}
+
 $console = new \Codeception\Lib\Console\Output([]);
 
 // phpcs:ignore PSR1.Classes.ClassDeclaration,Squiz.Classes.ClassFileName
