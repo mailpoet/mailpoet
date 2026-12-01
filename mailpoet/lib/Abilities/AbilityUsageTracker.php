@@ -40,6 +40,9 @@ class AbilityUsageTracker {
   private $isAbilitiesRunRequest = false;
 
   /** @var bool */
+  private $isMcpProcess = false;
+
+  /** @var bool */
   private $flushScheduled = false;
 
   public function __construct(
@@ -58,11 +61,25 @@ class AbilityUsageTracker {
     // WordPress 7.1+. Output is validated once per call, after the ability's callback succeeded.
     $this->wp->addFilter('wp_ability_validate_output', [$this, 'recordInvalidOutput'], PHP_INT_MAX, 3);
     $this->wp->addFilter('rest_pre_dispatch', [$this, 'startRestRequest'], 10, 3);
+    // The MCP adapter runs it for every tool call, also over STDIO, which sends no MCP headers.
+    $this->wp->addFilter('mcp_adapter_pre_tool_call', [$this, 'markMcpProcess']);
   }
 
   public function reset(): void {
     $this->invalidInputRecorded = [];
     $this->isAbilitiesRunRequest = false;
+    $this->isMcpProcess = false;
+  }
+
+  /**
+   * Like WooCommerce, the rest of the process counts as MCP.
+   *
+   * @param mixed $args
+   * @return mixed
+   */
+  public function markMcpProcess($args) {
+    $this->isMcpProcess = true;
+    return $args;
   }
 
   /**
@@ -199,11 +216,10 @@ class AbilityUsageTracker {
   }
 
   /**
-   * How the ability was called, like in WooCommerce. MCP clients send these headers over HTTP; the MCP adapter's
-   * STDIO server runs in WP-CLI.
+   * How the ability was called, like in WooCommerce. MCP clients send these headers over HTTP.
    */
   private function getChannel(): string {
-    if (isset($_SERVER['HTTP_MCP_PROTOCOL_VERSION']) || isset($_SERVER['HTTP_MCP_SESSION_ID'])) {
+    if ($this->isMcpProcess || isset($_SERVER['HTTP_MCP_PROTOCOL_VERSION']) || isset($_SERVER['HTTP_MCP_SESSION_ID'])) {
       return 'mcp';
     }
     if ($this->isAbilitiesRunRequest) {

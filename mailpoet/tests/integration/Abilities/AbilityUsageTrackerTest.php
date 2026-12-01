@@ -208,9 +208,12 @@ class AbilityUsageTrackerTest extends \MailPoetTest {
     // WordPress matches REST routes case-insensitively, so this route runs the ability too.
     apply_filters('rest_pre_dispatch', null, rest_get_server(), new \WP_REST_Request('GET', '/WP-Abilities/v1/abilities/mailpoet/test-ability/RUN'));
     $callback();
+    // The MCP adapter's STDIO server sends no MCP headers.
+    verify(apply_filters('mcp_adapter_pre_tool_call', ['id' => 1]))->equals(['id' => 1]);
+    $callback();
     $this->tracker->flush();
 
-    verify(array_column($this->getSentProps(), 'channel'))->equals(['mcp', 'cron', 'rest']);
+    verify(array_column($this->getSentProps(), 'channel'))->equals(['mcp', 'cron', 'rest', 'mcp']);
   }
 
   public function testItSendsNothingWithoutAnalyticsConsent(): void {
