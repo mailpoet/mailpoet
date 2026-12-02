@@ -68,7 +68,11 @@ class CaptchaHooks {
 
           // Forward the original form action URL
           let actionUrl = form.getAttribute('action') ?? window.location.href;
-          form.insertAdjacentHTML('beforeend', '<input type="hidden" name="referrer_form_url" value="' + actionUrl + '">');
+          let referrerUrlField = document.createElement('input');
+          referrerUrlField.type = 'hidden';
+          referrerUrlField.name = 'referrer_form_url';
+          referrerUrlField.value = actionUrl;
+          form.appendChild(referrerUrlField);
 
           // Submit the form to MP's AJAX endpoint
           form.setAttribute('action', '$ajaxUrl');
