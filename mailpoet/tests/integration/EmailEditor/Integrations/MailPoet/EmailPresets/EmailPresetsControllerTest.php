@@ -149,16 +149,86 @@ class EmailPresetsControllerTest extends \MailPoetTest {
     $trashed = $this->controller->create('Gone');
     $this->controller->trash($this->getPost($trashed));
 
-    $all = $this->controller->list(['orderby' => 'title', 'order' => 'asc']);
+    $all = $this->controller->list(['source' => EmailPresetsController::SOURCE_SAVED, 'orderby' => 'title', 'order' => 'asc']);
     verify(array_column($all['items'], 'ID'))->equals([$alpha, $beta]);
     verify($all['count'])->equals(2);
-    verify($all['groups'])->equals(['all' => 2, 'trash' => 1]);
+    verify($all['groups']['trash'])->equals(1);
 
-    $search = $this->controller->list(['search' => 'promo']);
+    $search = $this->controller->list(['source' => EmailPresetsController::SOURCE_SAVED, 'search' => 'promo']);
     verify(array_column($search['items'], 'ID'))->equals([$beta]);
 
     $trash = $this->controller->list(['group' => 'trash']);
     verify(array_column($trash['items'], 'ID'))->equals([$trashed]);
+  }
+
+  public function testItListsBuiltInPresetsAfterSavedOnes(): void {
+    $this->keepBuiltInPresets(['newsletter-content', 'welcome-email-content']);
+    $saved = $this->controller->create('Zeta');
+
+    $firstPage = $this->controller->list(['per_page' => 2, 'page' => 1]);
+    verify($this->getTitles($firstPage['items']))->equals(['Zeta', 'Newsletter']);
+    verify($firstPage['items'][0])->equals($this->getPost($saved));
+    verify($firstPage['items'][1])->equals([
+      'name' => 'newsletter-content',
+      'title' => 'Newsletter',
+      'description' => '',
+      'categories' => ['Newsletter'],
+    ]);
+    verify($firstPage['count'])->equals(3);
+    verify($firstPage['groups'])->equals(['all' => 3, 'trash' => 0]);
+
+    $secondPage = $this->controller->list(['per_page' => 2, 'page' => 2]);
+    verify($this->getTitles($secondPage['items']))->equals(['Welcome Email']);
+  }
+
+  public function testItFiltersAndSortsBuiltInPresets(): void {
+    $this->keepBuiltInPresets(['newsletter-content', 'welcome-email-content']);
+    $this->controller->create('Welcome back');
+    $trashed = $this->controller->create('Gone');
+    $this->controller->trash($this->getPost($trashed));
+
+    $builtIn = $this->controller->list(['source' => EmailPresetsController::SOURCE_BUILT_IN, 'orderby' => 'title', 'order' => 'desc']);
+    verify($this->getTitles($builtIn['items']))->equals(['Welcome Email', 'Newsletter']);
+    verify($builtIn['count'])->equals(2);
+
+    $saved = $this->controller->list(['source' => EmailPresetsController::SOURCE_SAVED]);
+    verify($this->getTitles($saved['items']))->equals(['Welcome back']);
+
+    $search = $this->controller->list(['search' => 'welcome']);
+    verify($this->getTitles($search['items']))->equals(['Welcome back', 'Welcome Email']);
+
+    $trash = $this->controller->list(['group' => 'trash']);
+    verify($this->getTitles($trash['items']))->equals(['Gone']);
+  }
+
+  public function testItDuplicatesABuiltInPresetAsASavedPreset(): void {
+    $builtIn = $this->controller->getBuiltInPreset('welcome-email-content');
+    $this->assertIsArray($builtIn);
+
+    $copy = $this->getPost($this->controller->duplicateBuiltIn($builtIn));
+
+    verify($copy->post_type)->equals(EmailPresetPostType::NAME); // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
+    verify($copy->post_status)->equals(EmailPresetPostType::STATUS); // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
+    verify($copy->post_title)->equals('Copy of Welcome Email'); // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
+    verify($copy->post_content)->stringContainsString('<!--[mailpoet/site-title]-->'); // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
+    verify(get_post_meta($copy->ID, '_wp_page_template', true))->equals('newsletter');
+  }
+
+  /**
+   * @group woo
+   */
+  public function testItCopiesTheEmailContentOfABuiltInPresetNotItsPreview(): void {
+    $builtIn = $this->controller->getBuiltInPreset('abandoned-cart-content');
+    $this->assertIsArray($builtIn);
+
+    $copy = $this->getPost($this->controller->duplicateBuiltIn($builtIn));
+
+    verify($copy->post_content)->stringContainsString('woocommerce/product-collection/cart-contents'); // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
+  }
+
+  public function testItRendersABuiltInPreset(): void {
+    verify($this->controller->renderBuiltIn('welcome-email-content'))->stringContainsString('we are so glad to have you onboard');
+    verify($this->controller->renderBuiltIn('unknown-pattern'))->null();
   }
 
   public function testItOnlyAcceptsBlockEmailsAndPresetsAsSources(): void {
@@ -264,6 +334,27 @@ class EmailPresetsControllerTest extends \MailPoetTest {
 
   private function getCouponIds(): array {
     return get_posts(['post_type' => 'shop_coupon', 'post_status' => 'any', 'numberposts' => -1, 'fields' => 'ids']);
+  }
+
+  /**
+   * @param string[] $names
+   */
+  private function keepBuiltInPresets(array $names): void {
+    add_filter('mailpoet_email_editor_integration_register_pattern', function ($patternData) use ($names) {
+      return in_array($patternData['name'], array_map(function (string $name): string {
+        return 'mailpoet/' . $name;
+      }, $names), true) ? $patternData : null;
+    });
+  }
+
+  /**
+   * @param array<\WP_Post|array{title: string}> $items
+   * @return string[]
+   */
+  private function getTitles(array $items): array {
+    return array_map(function ($item): string {
+      return $item instanceof \WP_Post ? $item->post_title : $item['title']; // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
+    }, $items);
   }
 
   private function getPost(int $postId): \WP_Post {

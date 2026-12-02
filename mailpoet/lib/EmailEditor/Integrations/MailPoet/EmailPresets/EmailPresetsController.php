@@ -5,7 +5,9 @@ namespace MailPoet\EmailEditor\Integrations\MailPoet\EmailPresets;
 use Automattic\WooCommerce\EmailEditor\Email_Editor_Container;
 use Automattic\WooCommerce\EmailEditor\Engine\Personalizer;
 use Automattic\WooCommerce\EmailEditor\Engine\Renderer\Renderer;
+use MailPoet\Automation\Integrations\MailPoet\Templates\TemplateEmailPreviewRenderer;
 use MailPoet\EmailEditor\Integrations\MailPoet\EmailEditor;
+use MailPoet\EmailEditor\Integrations\MailPoet\Patterns\PatternsController;
 use MailPoet\EmailEditor\Integrations\MailPoet\PersonalizationTagManager;
 use MailPoet\EmailEditor\Integrations\MailPoet\PersonalizationTags\PersonalizationTagLinkResolver;
 use MailPoet\EmailEditor\Integrations\MailPoet\Templates\TemplatesController;
@@ -20,6 +22,8 @@ use MailPoet\WP\Functions as WPFunctions;
 class EmailPresetsController {
   const GROUP_ALL = 'all';
   const GROUP_TRASH = 'trash';
+  const SOURCE_BUILT_IN = 'mailpoet';
+  const SOURCE_SAVED = 'saved';
 
   private WPFunctions $wp;
 
@@ -37,6 +41,10 @@ class EmailPresetsController {
 
   private SendPreviewController $sendPreviewController;
 
+  private PatternsController $patternsController;
+
+  private TemplateEmailPreviewRenderer $templateEmailPreviewRenderer;
+
   public function __construct(
     WPFunctions $wp,
     TemplatesController $templatesController,
@@ -45,7 +53,9 @@ class EmailPresetsController {
     MetaInfo $mailerMetaInfo,
     PersonalizationTagLinkResolver $linkResolver,
     PersonalizationTagManager $personalizationTagManager,
-    SendPreviewController $sendPreviewController
+    SendPreviewController $sendPreviewController,
+    PatternsController $patternsController,
+    TemplateEmailPreviewRenderer $templateEmailPreviewRenderer
   ) {
     $this->wp = $wp;
     $this->templatesController = $templatesController;
@@ -55,6 +65,8 @@ class EmailPresetsController {
     $this->linkResolver = $linkResolver;
     $this->personalizationTagManager = $personalizationTagManager;
     $this->sendPreviewController = $sendPreviewController;
+    $this->patternsController = $patternsController;
+    $this->templateEmailPreviewRenderer = $templateEmailPreviewRenderer;
   }
 
   public function getPreset(int $postId, bool $includeTrashed = false): ?\WP_Post {
@@ -88,20 +100,40 @@ class EmailPresetsController {
   public function create(string $title, ?\WP_Post $source = null): int {
     $meta = $source ? $this->getSourceMeta($source) : [];
     $meta['_wp_page_template'] = $source ? $this->getTemplateSlug($source) : $this->templatesController->getDefaultTemplateSlug();
+    return $this->insert($title, $source ? $source->post_content : '', $meta); // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
+  }
 
-    // WordPress unslashes post data on save, which would break escaped block attributes.
-    $postId = $this->wp->wpInsertPost($this->wp->wpSlash([
-      'post_type' => EmailPresetPostType::NAME,
-      'post_status' => EmailPresetPostType::STATUS,
-      'post_author' => $this->wp->getCurrentUserId(),
-      'post_title' => $title,
-      'post_content' => $source ? $source->post_content : '', // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
-      'meta_input' => $meta,
-    ]), true);
-    if ($postId instanceof \WP_Error) {
-      throw InvalidStateException::create()->withMessage('Could not create the email preset: ' . $postId->get_error_message());
+  /**
+   * @return array{name: string, title: string, description: string, categories: string[]}|null
+   */
+  public function getBuiltInPreset(string $name): ?array {
+    foreach ($this->patternsController->getBuiltInPresets() as $preset) {
+      if ($preset['name'] === $name) {
+        return $preset;
+      }
     }
-    return (int)$postId;
+    return null;
+  }
+
+  /**
+   * Built-in presets are read-only, so users customize a copy. The copy gets the content
+   * emails get from the pattern, not its preview with placeholder products.
+   *
+   * @param array{name: string, title: string} $preset
+   */
+  public function duplicateBuiltIn(array $preset): int {
+    $content = $this->patternsController->getPatternContent($preset['name']);
+    if ($content === null) {
+      throw InvalidStateException::create()->withMessage('Could not find the built-in email preset: ' . $preset['name']);
+    }
+    // translators: %s is the name of the preset that was copied.
+    $title = sprintf(__('Copy of %s', 'mailpoet'), $preset['title']);
+    return $this->insert($title, $content, ['_wp_page_template' => $this->templatesController->getDefaultTemplateSlug()]);
+  }
+
+  public function renderBuiltIn(string $name): ?string {
+    $preset = $this->getBuiltInPreset($name);
+    return $preset ? $this->templateEmailPreviewRenderer->render($name, $preset['title']) : null;
   }
 
   public function duplicate(\WP_Post $preset): int {
@@ -138,32 +170,67 @@ class EmailPresetsController {
   }
 
   /**
-   * @param array{group?: string, search?: string, orderby?: string, order?: string, page?: int, per_page?: int} $args
-   * @return array{items: \WP_Post[], count: int, groups: array<string, int>}
+   * Saved presets come first, then the built-in ones, which have no date to sort by.
+   *
+   * @param array{group?: string, source?: string, search?: string, orderby?: string, order?: string, page?: int, per_page?: int} $args
+   * @return array{items: array<\WP_Post|array{name: string, title: string, description: string, categories: string[]}>, count: int, groups: array<string, int>}
    */
   public function list(array $args): array {
     $isTrash = ($args['group'] ?? self::GROUP_ALL) === self::GROUP_TRASH;
-    $query = $this->wp->wpQuery([
-      'post_type' => EmailPresetPostType::NAME,
-      'post_status' => $isTrash ? 'trash' : EmailPresetPostType::STATUS,
-      's' => $args['search'] ?? '',
-      // The content is block markup, so searching it matches every preset.
-      'search_columns' => ['post_title'],
-      'orderby' => ($args['orderby'] ?? '') === 'title' ? 'title' : 'modified',
-      'order' => strtolower($args['order'] ?? '') === 'asc' ? 'ASC' : 'DESC',
-      'paged' => max(1, $args['page'] ?? 1),
-      'posts_per_page' => max(1, $args['per_page'] ?? 20),
-      'ignore_sticky_posts' => true,
-    ]);
+    $source = $args['source'] ?? '';
+    $search = $args['search'] ?? '';
+    $isAscending = strtolower($args['order'] ?? '') === 'asc';
+    $isByTitle = ($args['orderby'] ?? '') === 'title';
+    $perPage = max(1, $args['per_page'] ?? 20);
+    $offset = (max(1, $args['page'] ?? 1) - 1) * $perPage;
+
+    $saved = [];
+    $savedCount = 0;
+    if ($source !== self::SOURCE_BUILT_IN) {
+      $queryArgs = [
+        'post_type' => EmailPresetPostType::NAME,
+        'post_status' => $isTrash ? 'trash' : EmailPresetPostType::STATUS,
+        's' => $search,
+        // The content is block markup, so searching it matches every preset.
+        'search_columns' => ['post_title'],
+        'orderby' => $isByTitle ? 'title' : 'modified',
+        'order' => $isAscending ? 'ASC' : 'DESC',
+        'offset' => $offset,
+        'posts_per_page' => $perPage,
+        'ignore_sticky_posts' => true,
+      ];
+      $query = $this->wp->wpQuery($queryArgs);
+      $saved = array_values(array_filter($query->posts ?: [], function ($post): bool {
+        return $post instanceof \WP_Post;
+      }));
+      $savedCount = (int)$query->found_posts; // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
+      // WordPress doesn't count the posts when the page is past the last one.
+      if (!$saved && $offset > 0) {
+        $countQuery = $this->wp->wpQuery(array_merge($queryArgs, ['offset' => 0, 'posts_per_page' => 1, 'fields' => 'ids']));
+        $savedCount = (int)$countQuery->found_posts; // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
+      }
+    }
+
+    $allBuiltIn = $this->patternsController->getBuiltInPresets();
+    $builtIn = [];
+    if (!$isTrash && $source !== self::SOURCE_SAVED) {
+      $builtIn = array_values(array_filter($allBuiltIn, function (array $preset) use ($search): bool {
+        return $search === '' || mb_stripos($preset['title'], $search) !== false;
+      }));
+      if ($isByTitle) {
+        usort($builtIn, function (array $a, array $b) use ($isAscending): int {
+          $result = strnatcasecmp($a['title'], $b['title']);
+          return $isAscending ? $result : -$result;
+        });
+      }
+    }
 
     $counts = $this->wp->wpCountPosts(EmailPresetPostType::NAME, 'readable');
     return [
-      'items' => array_values(array_filter($query->posts ?: [], function ($post): bool {
-        return $post instanceof \WP_Post;
-      })),
-      'count' => (int)$query->found_posts, // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
+      'items' => array_merge($saved, array_slice($builtIn, max(0, $offset - $savedCount), $perPage - count($saved))),
+      'count' => $savedCount + count($builtIn),
       'groups' => [
-        self::GROUP_ALL => (int)($counts->{EmailPresetPostType::STATUS} ?? 0),
+        self::GROUP_ALL => (int)($counts->{EmailPresetPostType::STATUS} ?? 0) + count($allBuiltIn),
         self::GROUP_TRASH => (int)($counts->trash ?? 0),
       ],
     ];
@@ -242,6 +309,25 @@ class EmailPresetsController {
 
   public function getEditUrl(int $postId): string {
     return $this->wp->adminUrl('post.php?post=' . $postId . '&action=edit');
+  }
+
+  /**
+   * @param array<string, string> $meta
+   */
+  private function insert(string $title, string $content, array $meta): int {
+    // WordPress unslashes post data on save, which would break escaped block attributes.
+    $postId = $this->wp->wpInsertPost($this->wp->wpSlash([
+      'post_type' => EmailPresetPostType::NAME,
+      'post_status' => EmailPresetPostType::STATUS,
+      'post_author' => $this->wp->getCurrentUserId(),
+      'post_title' => $title,
+      'post_content' => $content,
+      'meta_input' => $meta,
+    ]), true);
+    if ($postId instanceof \WP_Error) {
+      throw InvalidStateException::create()->withMessage('Could not create the email preset: ' . $postId->get_error_message());
+    }
+    return (int)$postId;
   }
 
   /**
