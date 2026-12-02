@@ -59,7 +59,7 @@ jobs:
           chmod +x "$RUNNER_TEMP/wp" && sudo mv "$RUNNER_TEMP/wp" /usr/local/bin/wp
           wp core download --path=wordpress
           wp config create --dbname=wordpress --dbuser=root --dbpass=root --dbhost=127.0.0.1 --dbprefix=mp_ --path=wordpress
-          wp core install --admin_name=admin --admin_password=admin --admin_email=admin@example.com \
+          wp core install --admin_user=admin --admin_password=admin --admin_email=admin@example.com \
             --url=http://localhost --title=WordPress --path=wordpress --skip-email
           echo "WP_ROOT=${{ github.workspace }}/wordpress" >> mailpoet/.env
       - name: 'Build'
