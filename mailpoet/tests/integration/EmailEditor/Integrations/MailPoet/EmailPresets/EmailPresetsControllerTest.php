@@ -221,6 +221,15 @@ class EmailPresetsControllerTest extends \MailPoetTest {
     verify($this->getTitles($descending['items']))->equals(['Zeta', 'Welcome Email', 'Newsletter']);
   }
 
+  public function testItSortsAccentedNamesLikeTheDatabase(): void {
+    $this->keepBuiltInPresets(['newsletter-content']);
+    $this->controller->create('Zeta');
+    $this->controller->create('Écho');
+
+    $sorted = $this->controller->list(['orderby' => 'title', 'order' => 'asc']);
+    verify($this->getTitles($sorted['items']))->equals(['Écho', 'Newsletter', 'Zeta']);
+  }
+
   public function testItDuplicatesABuiltInPresetAsASavedPreset(): void {
     $builtIn = $this->controller->getBuiltInPreset('welcome-email-content');
     $this->assertIsArray($builtIn);

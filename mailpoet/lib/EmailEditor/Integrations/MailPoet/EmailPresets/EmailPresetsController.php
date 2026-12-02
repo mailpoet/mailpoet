@@ -322,12 +322,16 @@ class EmailPresetsController {
    */
   private function mergeByTitle(array $saved, array $builtIn, bool $isAscending): array {
     $direction = $isAscending ? 1 : -1;
-    usort($builtIn, function (array $a, array $b) use ($direction): int {
-      return $direction * strcasecmp($a['title'], $b['title']);
+    // Close to how MySQL sorts the saved presets, where É sorts like E.
+    $compare = function (string $a, string $b) use ($direction): int {
+      return $direction * strcasecmp($this->wp->removeAccents($a), $this->wp->removeAccents($b));
+    };
+    usort($builtIn, function (array $a, array $b) use ($compare): int {
+      return $compare($a['title'], $b['title']);
     });
     $items = [];
     while ($saved && $builtIn) {
-      $isSavedFirst = $direction * strcasecmp($saved[0]->post_title, $builtIn[0]['title']) <= 0; // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
+      $isSavedFirst = $compare($saved[0]->post_title, $builtIn[0]['title']) <= 0; // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
       $items[] = $isSavedFirst ? array_shift($saved) : array_shift($builtIn);
     }
     return array_merge($items, $saved, $builtIn);
