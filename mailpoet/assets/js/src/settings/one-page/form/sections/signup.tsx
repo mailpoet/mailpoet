@@ -15,7 +15,7 @@ import {
   ConfirmationEmailControl,
   SignupConfirmationControl,
 } from '../action-controls';
-import { ExternalLink, OnOffBadge, WithLink, WithPreview } from '../parts';
+import { ExternalLink, OnOffBadge, WithPreview } from '../parts';
 import type { SettingsContext, SettingsSection, SummaryProps } from '../types';
 
 export function listsField(
@@ -247,15 +247,13 @@ export function signupSection(context: SettingsContext): SettingsSection {
       {
         id: 'spam-protection',
         label: __('Spam protection', 'mailpoet'),
-        description: (
-          <WithLink
-            text={__(
-              'Unprotected forms are often abused by bots and can hurt your deliverability.',
-              'mailpoet',
-            )}
-            href="https://kb.mailpoet.com/article/182-add-a-captcha-to-subscription-forms"
-          />
+        description: __(
+          'Unprotected forms are often abused by bots and can hurt your deliverability.',
+          'mailpoet',
         ),
+        link: {
+          href: 'https://kb.mailpoet.com/article/182-add-a-captcha-to-subscription-forms',
+        },
         Status: SpamProtectionBadge,
         fields: [
           choiceField(
