@@ -70,6 +70,8 @@ const fields: Field<ClassicTemplate>[] = [
     id: 'thumbnail',
     label: __('Preview', 'mailpoet'),
     enableSorting: false,
+    // Without it, the grid shows an empty grey box on every card.
+    enableHiding: false,
     render: ({ item }) => (
       <div className="mailpoet-email-template-thumbnail">
         {item.thumbnail && <img src={item.thumbnail} alt="" loading="lazy" />}
