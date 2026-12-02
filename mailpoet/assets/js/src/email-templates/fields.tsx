@@ -25,6 +25,8 @@ export const presetFields: Field<ListedPreset>[] = [
     id: 'thumbnail',
     label: __('Preview', 'mailpoet'),
     enableSorting: false,
+    // Without it, the grid shows an empty grey box on every card.
+    enableHiding: false,
     render: ({ item }) => (
       <PresetThumbnail
         key={getPreviewCacheKey(item)}
