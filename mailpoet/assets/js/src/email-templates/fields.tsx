@@ -53,7 +53,7 @@ export const presetFields: Field<ListedPreset>[] = [
       { value: 'mailpoet', label: __('MailPoet', 'mailpoet') },
       { value: 'saved', label: __('Yours', 'mailpoet') },
     ],
-    filterBy: { operators: ['isAny'] },
+    filterBy: { operators: ['isAny'], isPrimary: true },
     render: ({ item }) =>
       isSavedPreset(item) ? (
         <Badge intent="stable">{__('Yours', 'mailpoet')}</Badge>
