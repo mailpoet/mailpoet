@@ -2,11 +2,13 @@
 
 namespace MailPoet\Mailer\Methods;
 
+use MailPoet\Mailer\Methods\Common\RecipientRefusalSMTP;
 use MailPoet\Mailer\Methods\ErrorMappers\SMTPMapper;
 use MailPoet\RuntimeException;
 use MailPoet\Util\Url;
 use MailPoet\WP\Functions as WPFunctions;
 use PHPMailer\PHPMailer\PHPMailer;
+use PHPMailer\PHPMailer\SMTP as PHPMailerSMTP;
 
 class SMTP extends PHPMailerMethod {
   const SMTP_CONNECTION_TIMEOUT = 15; // seconds
@@ -88,6 +90,10 @@ class SMTP extends PHPMailerMethod {
     $mailer = $this->wp->applyFilters('mailpoet_mailer_smtp_instance', $mailer);
     if (!$mailer instanceof PHPMailer) {
       throw new RuntimeException(__('Filter "mailpoet_mailer_smtp_instance" must return an instance of PHPMailer.', 'mailpoet'));
+    }
+    // A custom SMTP instance set by the filter is kept as it is
+    if (get_class($mailer->getSMTPInstance()) === PHPMailerSMTP::class) {
+      $mailer->setSMTPInstance(new RecipientRefusalSMTP());
     }
     return $mailer;
   }

@@ -13,4 +13,27 @@ class PHPMailer {
 }
 
 class SMTP {
+  /** @var array */
+  public $refusedAddresses = [];
+
+  /** @var array */
+  private $error = [];
+
+  public function mail($from) {
+    $this->error = [];
+    return true;
+  }
+
+  public function recipient($address, $dsn = '') {
+    if (isset($this->refusedAddresses[$address])) {
+      $this->error = $this->refusedAddresses[$address];
+      return false;
+    }
+    $this->error = [];
+    return true;
+  }
+
+  public function getError() {
+    return $this->error;
+  }
 }
