@@ -177,7 +177,8 @@ class Newsletter {
     NewsletterEntity $newsletter,
     SubscriberEntity $subscriber,
     SendingQueueEntity $queue,
-    ?array $personalizationContext
+    ?array $personalizationContext,
+    string $divider
   ): string {
     // true = convert every hashed link, not only the shortcode ones.
     $content = $this->newsletterLinks->convertHashedLinksToShortcodesAndUrls(
@@ -188,13 +189,17 @@ class Newsletter {
         return $this->resolveTokenUrl($url, $newsletter, $personalizationContext);
       }
     );
-    $content = $this->resolveLinkShortcodes($content, $newsletter, $subscriber, $queue);
+    $parts = Helpers::splitObject($content, $divider);
+    foreach ($parts as $index => $part) {
+      $parts[$index] = $this->resolveLinkShortcodes($part, $newsletter, $subscriber, $queue);
+    }
+    [$subject, $html, $text] = $parts;
+    $content = Helpers::joinObject($parts, $divider);
     // Only the restored URLs can still carry shortcodes: the pass in prepareNewsletterForSending()
     // ran while every link was a hashed tag.
-    [$subject, $html, $text] = Helpers::splitObject($content);
     $html = (string)ShortcodesTask::process($html, $content, $newsletter, $subscriber, $queue);
     $text = (string)ShortcodesTask::process($text, $content, $newsletter, $subscriber, $queue, $isPlainText = true);
-    return Helpers::joinObject([$subject, $html, $text]);
+    return Helpers::joinObject([$subject, $html, $text], $divider);
   }
 
   /**
@@ -255,12 +260,13 @@ class Newsletter {
   /**
    * Resolves link shortcodes with the call the click redirect makes. The whole shortcode is
    * passed, arguments included ([link:action | name:value]), because processShortcodeAction()
-   * parses the brackets itself. The (?!\/\/) guard and the /i flag mirror the extractor in
-   * Shortcodes::extract(), so [link://example.com] stays a URL and [LINK:...] is still resolved.
+   * parses the brackets itself. The (?!\/\/) guard, the /i flag and stopping at a line break
+   * mirror the extractor in Shortcodes::extract(), so [link://example.com] stays a URL and
+   * [LINK:...] is still resolved.
    */
   private function resolveLinkShortcodes(string $content, NewsletterEntity $newsletter, SubscriberEntity $subscriber, SendingQueueEntity $queue): string {
     return (string)preg_replace_callback(
-      '/\[link:(?!\/\/)(?<action>[^\]]+)\]/i',
+      '/\[link:(?!\/\/)(?<action>[^\]\n]+)\]/i',
       function (array $matches) use ($newsletter, $subscriber, $queue): string {
         return $this->linkShortcodeCategory->processShortcodeAction($matches[0], $newsletter, $subscriber, $queue) ?? '';
       },
@@ -527,7 +533,8 @@ class Newsletter {
       $queue,
       $isPlainText = true
     );
-    $preparedNewsletter = Helpers::joinObject([$subject, $html, $text]);
+    $divider = Helpers::createDivider();
+    $preparedNewsletter = Helpers::joinObject([$subject, $html, $text], $divider);
     $context = $newsletter->getWpPostId() !== null
       ? $this->personalizationContextBuilder->build($newsletter, $subscriber, $queue)
       : null;
@@ -542,10 +549,10 @@ class Newsletter {
       // merely the recording of it. A tracked link still tells our server the
       // recipient clicked, so these recipients get the plain destination
       // instead of a redirect through us.
-      $preparedNewsletter = $this->untrackLinks($preparedNewsletter, $newsletter, $subscriber, $queue, $context);
+      $preparedNewsletter = $this->untrackLinks($preparedNewsletter, $newsletter, $subscriber, $queue, $context, $divider);
       $preparedNewsletter = OpenTracking::removeTrackingImage($preparedNewsletter);
     }
-    [$subject, $html, $text] = Helpers::splitObject($preparedNewsletter);
+    [$subject, $html, $text] = Helpers::splitObject($preparedNewsletter, $divider);
     if ($context !== null) {
       $this->guardOrderReviewUrlPersonalization($newsletter, $queue, [$subject, $html, $text], $context);
 

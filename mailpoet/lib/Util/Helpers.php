@@ -99,12 +99,19 @@ class Helpers {
     }, $str);
   }
 
-  public static function joinObject($object = []) {
-    return implode(self::DIVIDER, $object);
+  /**
+   * Returns a new separator for one joinObject()/splitObject() round trip.
+   */
+  public static function createDivider(): string {
+    return '***MailPoet' . bin2hex(random_bytes(16)) . '***';
   }
 
-  public static function splitObject($object = []) {
-    return explode(self::DIVIDER, $object);
+  public static function joinObject($object = [], string $divider = self::DIVIDER) {
+    return implode($divider, $object);
+  }
+
+  public static function splitObject($object = [], string $divider = self::DIVIDER) {
+    return explode($divider, $object);
   }
 
   public static function getIP() {

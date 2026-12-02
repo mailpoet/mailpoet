@@ -40,6 +40,7 @@ use MailPoet\Test\DataFactories\Newsletter as NewsletterFactory;
 use MailPoet\Test\DataFactories\ScheduledTask as ScheduledTaskFactory;
 use MailPoet\Test\DataFactories\SendingQueue as SendingQueueFactory;
 use MailPoet\Test\DataFactories\Subscriber as SubscriberFactory;
+use MailPoet\Util\Helpers;
 use MailPoet\WooCommerce\Helper;
 use MailPoet\WP\Emoji;
 use MailPoet\WP\Functions as WPFunctions;
@@ -446,6 +447,42 @@ class NewsletterTest extends \MailPoetTest {
       $this->sendingQueueEntity
     );
     verify($result['subject'])->equals("Hi O'Brien / Friend's & co");
+  }
+
+  public function testItKeepsSubjectAndBodyWholeForAnySubscriberName() {
+    $this->newsletterTask->trackingEnabled = true;
+    $this->subscriber->setFirstName(Helpers::DIVIDER);
+    $this->sendingQueueEntity->setNewsletterRenderedSubject('Hello [subscriber:firstname], fresh bread');
+    $this->sendingQueueEntity->setNewsletterRenderedBody([
+      'html' => '<p>Hi [subscriber:firstname]</p><p><a href="https://example.com/rye">Rye</a></p>',
+      'text' => 'Hi [subscriber:firstname] [Rye](https://example.com/rye)',
+    ]);
+    foreach ([SubscriberEntity::TRACKING_CONSENT_GRANTED, SubscriberEntity::TRACKING_CONSENT_DENIED] as $consent) {
+      $this->subscriber->setTrackingConsent($consent);
+      $this->entityManager->flush();
+      $result = $this->newsletterTask->prepareNewsletterForSending($this->newsletter, $this->subscriber, $this->sendingQueueEntity);
+      verify($result['subject'])->equals('Hello ' . Helpers::DIVIDER . ', fresh bread');
+      verify($result['body']['html'])->stringStartsWith('<p>Hi ' . Helpers::DIVIDER . '</p><p><a href="');
+      verify($result['body']['html'])->stringEndsWith('">Rye</a></p>');
+      verify($result['body']['text'])->stringStartsWith('Hi ' . Helpers::DIVIDER . ' [Rye](');
+      verify($result['body']['text'])->stringNotContainsString('<');
+    }
+  }
+
+  public function testItKeepsSubjectAndBodyWholeForAnySubscriberNameWithoutTrackingConsent() {
+    $this->newsletterTask->trackingEnabled = true;
+    $this->subscriber->setFirstName('[link:x');
+    $this->subscriber->setTrackingConsent(SubscriberEntity::TRACKING_CONSENT_DENIED);
+    $this->entityManager->flush();
+    $this->sendingQueueEntity->setNewsletterRenderedSubject('Hello [subscriber:firstname], fresh bread');
+    $this->sendingQueueEntity->setNewsletterRenderedBody([
+      'html' => '<!--[if mso]><![endif]--><p>Hi [subscriber:firstname]</p>' . "\n" . '<!--[if mso]><br><![endif]--><p><a href="https://example.com/rye">Rye</a></p>',
+      'text' => 'Hi [subscriber:firstname]' . "\n" . '[Rye](https://example.com/rye)',
+    ]);
+    $result = $this->newsletterTask->prepareNewsletterForSending($this->newsletter, $this->subscriber, $this->sendingQueueEntity);
+    verify($result['subject'])->equals('Hello [link:x, fresh bread');
+    verify($result['body']['html'])->equals('<!--[if mso]><![endif]--><p>Hi [link:x</p>' . "\n" . '<!--[if mso]><br><![endif]--><p><a href="https://example.com/rye">Rye</a></p>');
+    verify($result['body']['text'])->equals('Hi [link:x' . "\n" . '[Rye](https://example.com/rye)');
   }
 
   public function testItKeepsShortcodeValuesInTextBodyAsTheyAre() {

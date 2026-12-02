@@ -6,6 +6,7 @@ use MailPoet\Entities\NewsletterEntity;
 use MailPoet\Settings\SettingsController;
 use MailPoet\Settings\TrackingConfig;
 use MailPoet\Test\DataFactories\Newsletter as NewsletterFactory;
+use MailPoet\Util\Helpers;
 
 class GATrackingTest extends \MailPoetTest {
 
@@ -353,5 +354,17 @@ class GATrackingTest extends \MailPoetTest {
     }
     verify($url)->equals(home_url('/review/'));
     verify($result)->equals($this->renderedNewsletter);
+  }
+
+  public function testItKeepsHtmlAndTextWholeForAnyPostTitle() {
+    $renderedNewsletter = [
+      'html' => '<h3>Big news ' . Helpers::DIVIDER . ' today</h3><p><a href="' . $this->link . '">Click here</a></p>',
+      'text' => 'Big news ' . Helpers::DIVIDER . ' today' . "\n" . '[Click here](' . $this->link . ')',
+    ];
+    $result = $this->tracking->applyGATracking($renderedNewsletter, $this->newsletter, $this->internalHost);
+    verify($result['html'])->stringStartsWith('<h3>Big news ' . Helpers::DIVIDER . ' today</h3><p><a href="');
+    verify($result['html'])->stringContainsString('utm_campaign=' . $this->gaCampaign);
+    verify($result['text'])->stringStartsWith('Big news ' . Helpers::DIVIDER . ' today' . "\n" . '[Click here](');
+    verify($result['text'])->stringNotContainsString('<');
   }
 }
