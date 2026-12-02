@@ -322,9 +322,9 @@ class EmailPresetsController {
    */
   private function mergeByTitle(array $saved, array $builtIn, bool $isAscending): array {
     $direction = $isAscending ? 1 : -1;
-    // Close to how MySQL sorts the saved presets, where É sorts like E.
+    // Close to how MySQL sorts the saved presets: É sorts like E, and case is ignored in any alphabet.
     $compare = function (string $a, string $b) use ($direction): int {
-      return $direction * strcasecmp($this->wp->removeAccents($a), $this->wp->removeAccents($b));
+      return $direction * strcmp(mb_strtolower($this->wp->removeAccents($a), 'UTF-8'), mb_strtolower($this->wp->removeAccents($b), 'UTF-8'));
     };
     usort($builtIn, function (array $a, array $b) use ($compare): int {
       return $compare($a['title'], $b['title']);

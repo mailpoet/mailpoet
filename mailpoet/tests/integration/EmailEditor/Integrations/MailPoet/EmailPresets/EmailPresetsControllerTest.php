@@ -230,6 +230,20 @@ class EmailPresetsControllerTest extends \MailPoetTest {
     verify($this->getTitles($sorted['items']))->equals(['Écho', 'Newsletter', 'Zeta']);
   }
 
+  public function testItSortsNamesInOtherAlphabetsWithoutCase(): void {
+    $this->keepBuiltInPresets(['newsletter-content']);
+    add_filter('mailpoet_email_editor_integration_register_pattern', function ($patternData) {
+      if (is_array($patternData) && is_array($patternData['properties']) && $patternData['name'] === 'mailpoet/newsletter-content') {
+        $patternData['properties']['title'] = 'Бета';
+      }
+      return $patternData;
+    });
+    $this->controller->create('альфа');
+
+    $sorted = $this->controller->list(['orderby' => 'title', 'order' => 'asc']);
+    verify($this->getTitles($sorted['items']))->equals(['альфа', 'Бета']);
+  }
+
   public function testItDuplicatesABuiltInPresetAsASavedPreset(): void {
     $builtIn = $this->controller->getBuiltInPreset('welcome-email-content');
     $this->assertIsArray($builtIn);
