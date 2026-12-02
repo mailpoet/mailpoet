@@ -48,7 +48,9 @@ jobs:
         with:
           php-version: '8.3'
           extensions: mbstring, xml, mysql, gd, zip, intl
-          tools: wp-cli
+          # A fixed release: the `latest` download fails now and then, and a new
+          # major release changes CI without notice (WP-CLI 3.0 did on 1 Dec 2026).
+          tools: wp-cli:3.0.1
         # Fail here when WP-CLI can't be downloaded, not later with `wp: command not found`.
         env:
           fail-fast: true
