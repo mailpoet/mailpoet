@@ -89,4 +89,10 @@
       color: var(--wp-admin-theme-color);
     }
   }
+
+  // A mouse click leaves focus on the name, for example after the preview closes.
+  // Keep the focus ring for keyboard users only.
+  .dataviews-title-field--clickable:focus:not(:focus-visible) {
+    box-shadow: none;
+  }
 }
