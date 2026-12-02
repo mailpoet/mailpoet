@@ -1,5 +1,6 @@
 import { Component } from 'react';
 import PropTypes from 'prop-types';
+import { decodeEntities } from '@wordpress/html-entities';
 import { Checkbox } from 'common/form/checkbox/checkbox';
 
 class FormFieldCheckbox extends Component {
@@ -29,7 +30,7 @@ class FormFieldCheckbox extends Component {
           name={this.props.field.name}
           onCheck={this.onValueChange}
         >
-          {this.props.field.values[value]}
+          {decodeEntities(this.props.field.values[value])}
         </Checkbox>
       </p>
     ));
