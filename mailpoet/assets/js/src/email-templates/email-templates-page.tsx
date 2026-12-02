@@ -13,6 +13,7 @@ import { Categories } from 'common/categories/categories';
 import {
   filterToExtraParams,
   getDataViewsPreference,
+  getSingleFilterValue,
   groupsToTabs,
   usePersistedDataViewsPreference,
   useDataViewsQuery,
@@ -88,11 +89,10 @@ async function settleAll(requests: Promise<void>[]): Promise<void> {
 
 type Tab = PresetsGroup | 'classic';
 
-function getSourceFilter(view: View): Record<string, unknown> {
-  const value = view.filters?.find(
-    (filter) => filter.field === SOURCE_FIELD,
-  )?.value;
-  return typeof value === 'string' ? { source: value } : {};
+// Both sources selected is the same as no filter.
+function sourceToFilter(filters: View['filters']): Record<string, unknown> {
+  const source = getSingleFilterValue(filters, SOURCE_FIELD);
+  return source ? { source } : {};
 }
 
 // Users who always pick the classic editor see their templates first.
@@ -136,7 +136,7 @@ export function EmailTemplatesPage() {
     initialView,
     load,
     extraParams: (currentView) =>
-      filterToExtraParams(getSourceFilter(currentView)),
+      filterToExtraParams(sourceToFilter(currentView.filters)),
   });
   const handleViewChange = usePersistedDataViewsPreference(
     PREFERENCE_KEY,
