@@ -1073,6 +1073,27 @@ class SubscriberSubscribeControllerTest extends \MailPoetTest {
     $this->assertInstanceOf(SubscriberCustomFieldEntity::class, $subscriber->getSubscriberCustomField($dateField));
   }
 
+  public function testItIgnoresADatePartTheFieldNoLongerShows(): void {
+    $this->settings->set('signup_confirmation.enabled', false);
+    $segment = $this->segmentsRepository->createOrUpdate('Segment 1');
+    $dateField = $this->createDateCustomField('year_month', 'MM/YYYY');
+    $form = $this->createForm($segment, [$dateField]);
+    $email = 'date-field-' . rand(0, 10000) . '@example.com';
+
+    $this->subscribeController->subscribe([
+      $this->obfuscatedEmail => $email,
+      $this->obfuscatedSegments => [$segment->getId()],
+      'form_id' => $form->getId(),
+      'cf_' . $dateField->getId() => ['day' => '5', 'month' => '3', 'year' => '1990'],
+    ]);
+
+    $subscriber = $this->subscribersRepository->findOneBy(['email' => $email]);
+    $this->assertInstanceOf(SubscriberEntity::class, $subscriber);
+    $subscriberCustomField = $subscriber->getSubscriberCustomField($dateField);
+    $this->assertInstanceOf(SubscriberCustomFieldEntity::class, $subscriberCustomField);
+    verify($subscriberCustomField->getValue())->stringStartsWith('1990-03-01');
+  }
+
   /**
    * @dataProvider dataForDateValuesThatDoNotMatchTheDateType
    */
@@ -1101,7 +1122,7 @@ class SubscriberSubscribeControllerTest extends \MailPoetTest {
     return [
       'parts without names' => [['5', '3', '1990']],
       'missing part' => [['month' => '3', 'year' => '1990']],
-      'extra part' => [['day' => '5', 'month' => '3', 'year' => '1990', 'hour' => '1']],
+      'part no date field has' => [['day' => '5', 'month' => '3', 'year' => '1990', 'hour' => '1']],
       'several values in a part' => [['day' => ['5', '6'], 'month' => '3', 'year' => '1990']],
     ];
   }
