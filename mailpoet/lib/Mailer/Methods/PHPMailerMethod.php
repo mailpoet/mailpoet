@@ -76,7 +76,7 @@ abstract class PHPMailerMethod implements MailerMethod {
       if ($acceptedCount > 0) {
         return $this->formatPartialDeliveryResult($acceptedCount, $rejectedCount);
       }
-      return Mailer::formatMailerErrorResult($this->errorMapper->getErrorFromException($e, $subscriber));
+      return Mailer::formatMailerErrorResult($this->errorMapper->getErrorFromException($e, $subscriber, $this->mailer->getSMTPInstance()->getError()));
     } finally {
       $this->mailer->action_function = $originalCallback; // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
     }

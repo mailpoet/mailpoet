@@ -7,6 +7,9 @@ class Exception extends \Exception {
 }
 
 class PHPMailer {
+  const STOP_MESSAGE = 0;
+  const STOP_CONTINUE = 1;
+  const STOP_CRITICAL = 2;
 }
 
 class SMTP {
