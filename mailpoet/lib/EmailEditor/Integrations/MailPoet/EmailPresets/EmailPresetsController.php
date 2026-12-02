@@ -5,7 +5,6 @@ namespace MailPoet\EmailEditor\Integrations\MailPoet\EmailPresets;
 use Automattic\WooCommerce\EmailEditor\Email_Editor_Container;
 use Automattic\WooCommerce\EmailEditor\Engine\Personalizer;
 use Automattic\WooCommerce\EmailEditor\Engine\Renderer\Renderer;
-use MailPoet\Automation\Integrations\MailPoet\Templates\TemplateEmailPreviewRenderer;
 use MailPoet\EmailEditor\Integrations\MailPoet\EmailEditor;
 use MailPoet\EmailEditor\Integrations\MailPoet\Patterns\PatternsController;
 use MailPoet\EmailEditor\Integrations\MailPoet\PersonalizationTagManager;
@@ -24,6 +23,7 @@ class EmailPresetsController {
   const GROUP_TRASH = 'trash';
   const SOURCE_BUILT_IN = 'mailpoet';
   const SOURCE_SAVED = 'saved';
+  private const META_ROBOTS = '<meta name="robots" content="noindex, nofollow" />';
 
   private WPFunctions $wp;
 
@@ -43,8 +43,6 @@ class EmailPresetsController {
 
   private PatternsController $patternsController;
 
-  private TemplateEmailPreviewRenderer $templateEmailPreviewRenderer;
-
   public function __construct(
     WPFunctions $wp,
     TemplatesController $templatesController,
@@ -54,8 +52,7 @@ class EmailPresetsController {
     PersonalizationTagLinkResolver $linkResolver,
     PersonalizationTagManager $personalizationTagManager,
     SendPreviewController $sendPreviewController,
-    PatternsController $patternsController,
-    TemplateEmailPreviewRenderer $templateEmailPreviewRenderer
+    PatternsController $patternsController
   ) {
     $this->wp = $wp;
     $this->templatesController = $templatesController;
@@ -66,7 +63,6 @@ class EmailPresetsController {
     $this->personalizationTagManager = $personalizationTagManager;
     $this->sendPreviewController = $sendPreviewController;
     $this->patternsController = $patternsController;
-    $this->templateEmailPreviewRenderer = $templateEmailPreviewRenderer;
   }
 
   public function getPreset(int $postId, bool $includeTrashed = false): ?\WP_Post {
@@ -126,19 +122,11 @@ class EmailPresetsController {
     if ($content === null) {
       throw InvalidStateException::create()->withMessage('Could not find the built-in email preset: ' . $preset['name']);
     }
-    // translators: %s is the name of the preset that was copied.
-    $title = sprintf(__('Copy of %s', 'mailpoet'), $preset['title']);
-    return $this->insert($title, $content, ['_wp_page_template' => $this->templatesController->getDefaultTemplateSlug()]);
-  }
-
-  public function renderBuiltIn(string $name): ?string {
-    $preset = $this->getBuiltInPreset($name);
-    return $preset ? $this->templateEmailPreviewRenderer->render($name, $preset['title']) : null;
+    return $this->insert($this->getCopyTitle($preset['title']), $content, ['_wp_page_template' => $this->templatesController->getDefaultTemplateSlug()]);
   }
 
   public function duplicate(\WP_Post $preset): int {
-    // translators: %s is the name of the preset that was copied.
-    return $this->create(sprintf(__('Copy of %s', 'mailpoet'), $preset->post_title), $preset); // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
+    return $this->create($this->getCopyTitle($preset->post_title), $preset); // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
   }
 
   public function rename(\WP_Post $preset, string $title): void {
@@ -241,42 +229,26 @@ class EmailPresetsController {
       $subject = $preset->post_title; // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
     }
     $preheader = (string)$this->wp->getPostMeta($preset->ID, EmailPresetPostType::META_PREHEADER, true);
+    return $this->renderEmail($subject, function (Renderer $renderer, string $language) use ($preset, $subject, $preheader): array {
+      return $renderer->render($preset, $subject, $preheader, $language, self::META_ROBOTS);
+    });
+  }
 
-    // Without the MailPoet context, the coupon block renders nothing instead of its placeholder.
-    $contextFilter = function (array $context): array {
-      return array_merge($context, [
-        'integration' => 'mailpoet',
-        'is_real_send' => false,
-        'is_preview' => true,
-      ]);
-    };
-    $this->wp->addFilter('woocommerce_email_editor_rendering_email_context', $contextFilter);
-    try {
-      $rendered = Email_Editor_Container::container()->get(Renderer::class)->render(
-        $preset,
-        $subject,
-        $preheader,
-        (string)$this->wp->getBloginfo('language'),
-        '<meta name="robots" content="noindex, nofollow" />'
-      );
-    } finally {
-      $this->wp->removeFilter('woocommerce_email_editor_rendering_email_context', $contextFilter);
+  /**
+   * Renders the pattern's preview content, the same way as a saved preset.
+   *
+   * @param array{name: string, title: string} $preset
+   * @return array{subject: string, html: string, text: string}|null
+   */
+  public function renderBuiltIn(array $preset): ?array {
+    $content = $this->patternsController->getPatternPreviewContent($preset['name']);
+    if ($content === null) {
+      return null;
     }
-
-    $context = $this->sendPreviewController->addSampleDataToContext([
-      'recipient_email' => $this->wp->wpGetCurrentUser()->user_email, // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
-      'is_preview' => true,
-    ]);
-    $this->personalizationTagManager->extendPersonalizationTagsByAllSubjects();
-    $personalizer = Email_Editor_Container::container()->get(Personalizer::class);
-    $personalizer->set_context($context);
-    $text = $personalizer->personalize_content((string)$rendered['text'], Personalizer::RENDERING_CONTEXT_TEXT);
-
-    return [
-      'subject' => $personalizer->personalize_content($subject, Personalizer::RENDERING_CONTEXT_TEXT),
-      'html' => $personalizer->personalize_content((string)$rendered['html'], Personalizer::RENDERING_CONTEXT_HTML),
-      'text' => $this->linkResolver->resolveMarkdownLinks($text, $context),
-    ];
+    $templateSlug = $this->templatesController->getDefaultTemplateSlug();
+    return $this->renderEmail($preset['title'], function (Renderer $renderer, string $language) use ($content, $templateSlug, $preset): array {
+      return $renderer->render_from_content($content, $templateSlug, $preset['title'], '', $language, self::META_ROBOTS);
+    });
   }
 
   public function sendPreview(\WP_Post $preset, string $emailAddress): void {
@@ -306,6 +278,42 @@ class EmailPresetsController {
   }
 
   /**
+   * @param callable(Renderer, string): array $render Returns Renderer::render()'s result.
+   * @return array{subject: string, html: string, text: string}
+   */
+  private function renderEmail(string $subject, callable $render): array {
+    // Without the MailPoet context, the coupon block renders nothing instead of its placeholder.
+    $contextFilter = function (array $context): array {
+      return array_merge($context, [
+        'integration' => 'mailpoet',
+        'is_real_send' => false,
+        'is_preview' => true,
+      ]);
+    };
+    $this->wp->addFilter('woocommerce_email_editor_rendering_email_context', $contextFilter);
+    try {
+      $rendered = $render(Email_Editor_Container::container()->get(Renderer::class), (string)$this->wp->getBloginfo('language'));
+    } finally {
+      $this->wp->removeFilter('woocommerce_email_editor_rendering_email_context', $contextFilter);
+    }
+
+    $context = $this->sendPreviewController->addSampleDataToContext([
+      'recipient_email' => $this->wp->wpGetCurrentUser()->user_email, // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
+      'is_preview' => true,
+    ]);
+    $this->personalizationTagManager->extendPersonalizationTagsByAllSubjects();
+    $personalizer = Email_Editor_Container::container()->get(Personalizer::class);
+    $personalizer->set_context($context);
+    $text = $personalizer->personalize_content((string)$rendered['text'], Personalizer::RENDERING_CONTEXT_TEXT);
+
+    return [
+      'subject' => $personalizer->personalize_content($subject, Personalizer::RENDERING_CONTEXT_TEXT),
+      'html' => $personalizer->personalize_content((string)$rendered['html'], Personalizer::RENDERING_CONTEXT_HTML),
+      'text' => $this->linkResolver->resolveMarkdownLinks($text, $context),
+    ];
+  }
+
+  /**
    * Places the built-in presets, already sorted by name, between the saved ones from the database.
    *
    * @param \WP_Post[] $saved
@@ -323,6 +331,11 @@ class EmailPresetsController {
       $items[] = $isSavedFirst ? array_shift($saved) : array_shift($builtIn);
     }
     return array_merge($items, $saved, $builtIn);
+  }
+
+  private function getCopyTitle(string $title): string {
+    // translators: %s is the name of the preset that was copied.
+    return sprintf(__('Copy of %s', 'mailpoet'), $title);
   }
 
   /**
