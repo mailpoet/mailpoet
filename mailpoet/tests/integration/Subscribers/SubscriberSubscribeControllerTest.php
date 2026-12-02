@@ -1113,6 +1113,29 @@ class SubscriberSubscribeControllerTest extends \MailPoetTest {
     verify($subscriber->getSubscriberCustomField($dateField))->null();
   }
 
+  public function testItRejectsARequiredDateThatMissesAPartTheFieldShows(): void {
+    $this->settings->set('signup_confirmation.enabled', false);
+    $segment = $this->segmentsRepository->createOrUpdate('Segment 1');
+    $dateField = $this->createDateCustomField();
+    $dateField->setParams(array_merge((array)$dateField->getParams(), ['required' => '1']));
+    $this->entityManager->flush();
+    $form = $this->createForm($segment, [$dateField]);
+    $email = 'date-field-' . rand(0, 10000) . '@example.com';
+
+    try {
+      $this->subscribeController->subscribe([
+        $this->obfuscatedEmail => $email,
+        $this->obfuscatedSegments => [$segment->getId()],
+        'form_id' => $form->getId(),
+        'cf_' . $dateField->getId() => ['month' => '3', 'year' => '1990'],
+      ]);
+      $this->fail('Expected UnexpectedValueException was not thrown.');
+    } catch (UnexpectedValueException $e) {
+      verify($e->getMessage())->equals('Missing value for custom field "Birthday"');
+    }
+    verify($this->subscribersRepository->findOneBy(['email' => $email]))->null();
+  }
+
   public function testItKeepsAStoredDateWhenTheSubmittedDateMissesAPart(): void {
     $this->settings->set('signup_confirmation.enabled', false);
     $segment = $this->segmentsRepository->createOrUpdate('Segment 1');
