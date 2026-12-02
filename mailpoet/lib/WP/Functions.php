@@ -718,6 +718,7 @@ class Functions {
   }
 
   public function wpSetCurrentUser(int $userId) {
+    // phpcs:ignore Generic.PHP.ForbiddenFunctions.Discouraged -- The JSON API uses it to drop to a logged-out visitor, as DynamicProducts does.
     return wp_set_current_user($userId);
   }
 
