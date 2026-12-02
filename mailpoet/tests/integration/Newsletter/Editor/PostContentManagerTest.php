@@ -189,6 +189,19 @@ class PostContentManagerTest extends \MailPoetTest {
     );
   }
 
+  public function testItKeepsNumericColorsAndMessagingAppLinks(): void {
+    $html = '<p><a href="whatsapp://send?text=hi">Share</a>'
+      . ' <span style="color: rgb(1, 2, 3)">rgb</span>'
+      . ' <span style="color: hsl(10, 20%, 30%)">hsl</span>'
+      . ' <span style="color: hsl(expression(1))">Other</span></p>';
+    verify($this->postContent->filterContent($html, 'full'))->same(
+      '<p class="' . PostContentManager::WP_POST_CLASS . '"><a href="whatsapp://send?text=hi">Share</a>'
+      . ' <span style="color: rgb(1, 2, 3)">rgb</span>'
+      . ' <span style="color: hsl(10, 20%, 30%)">hsl</span>'
+      . ' <span>Other</span></p>'
+    );
+  }
+
   public function testItReplacesEmbeddedMediaWithLinks(): void {
     $html = '<iframe src="https://example.com/embed/video"></iframe>';
     verify($this->postContent->filterContent($html, 'full'))->same(

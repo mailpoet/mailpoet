@@ -1050,6 +1050,10 @@ class Functions {
     return wp_kses_allowed_html($context);
   }
 
+  public function wpAllowedProtocols(): array {
+    return wp_allowed_protocols();
+  }
+
   public function wpKsesPost(string $string): string {
     return wp_kses_post($string);
   }
