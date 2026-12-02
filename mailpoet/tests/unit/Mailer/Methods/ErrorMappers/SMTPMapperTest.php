@@ -7,6 +7,7 @@ use MailPoet\Mailer\MailerError;
 use MailPoet\Mailer\Methods\ErrorMappers\SMTPMapper;
 use MailPoet\WP\Functions as WPFunctions;
 use PHPMailer\PHPMailer\Exception;
+use PHPMailer\PHPMailer\PHPMailer;
 
 class SMTPMapperTest extends \MailPoetUnitTest {
 
@@ -27,6 +28,36 @@ class SMTPMapperTest extends \MailPoetUnitTest {
     $message = 'Invalid address (to): john@rambo.com';
     $error = $this->mapper->getErrorFromException(new Exception($message), 'john@rambo.com');
     verify($error->getLevel())->equals(MailerError::LEVEL_SOFT);
+  }
+
+  public function testItCreatesSoftErrorForRefusedMailbox() {
+    $message = 'SMTP Error: The following recipients failed: john@rambo.com: 550 5.1.1 User unknown';
+    $smtpError = ['smtp_code' => '550', 'smtp_code_ex' => '5.1.1'];
+    $error = $this->mapper->getErrorFromException(new Exception($message, PHPMailer::STOP_CONTINUE), 'john@rambo.com', $smtpError);
+    verify($error->getLevel())->equals(MailerError::LEVEL_SOFT);
+    verify($error->getSubscriberErrors())->arrayCount(1);
+  }
+
+  public function testItCreatesHardErrorForRefusalByPolicy() {
+    $smtpError = ['smtp_code' => '550', 'smtp_code_ex' => '5.7.1'];
+    $error = $this->mapper->getErrorFromException(new Exception('SMTP Error: The following recipients failed: john@rambo.com: 550 5.7.1 Relay denied', PHPMailer::STOP_CONTINUE), 'john@rambo.com', $smtpError);
+    verify($error->getLevel())->equals(MailerError::LEVEL_HARD);
+  }
+
+  public function testItCreatesHardErrorForTemporaryRefusal() {
+    $smtpError = ['smtp_code' => '452', 'smtp_code_ex' => '4.5.3'];
+    $error = $this->mapper->getErrorFromException(new Exception('SMTP Error: The following recipients failed: john@rambo.com: 452 Too many recipients', PHPMailer::STOP_CONTINUE), 'john@rambo.com', $smtpError);
+    verify($error->getLevel())->equals(MailerError::LEVEL_HARD);
+  }
+
+  public function testItCreatesHardErrorWithoutSmtpCode() {
+    $error = $this->mapper->getErrorFromException(new Exception('SMTP Error: The following recipients failed: john@rambo.com', PHPMailer::STOP_CONTINUE), 'john@rambo.com');
+    verify($error->getLevel())->equals(MailerError::LEVEL_HARD);
+  }
+
+  public function testItCreatesHardErrorForConnectionFailure() {
+    $error = $this->mapper->getErrorFromException(new Exception('SMTP Error: Could not connect to SMTP host.', PHPMailer::STOP_CRITICAL), 'john@rambo.com', ['smtp_code' => '550']);
+    verify($error->getLevel())->equals(MailerError::LEVEL_HARD);
   }
 
   public function _after() {
