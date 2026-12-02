@@ -2,7 +2,7 @@ import { __ } from '@wordpress/i18n';
 import { t } from 'common/functions/t';
 import { useSelector } from 'settings/store/hooks';
 import { checkboxField, choiceField } from '../fields';
-import { ExternalLink, SummaryValue, WithLink } from '../parts';
+import { SummaryValue, WithLink } from '../parts';
 import type { SettingsSection, SummaryProps } from '../types';
 
 function TrackingValue({ item }: SummaryProps) {
@@ -37,17 +37,14 @@ export function privacySection(): SettingsSection {
       {
         id: 'tracking',
         label: __('Tracking', 'mailpoet'),
-        description: (
-          <>
-            {__(
-              'If you have subscribers in the EU, you need to comply with its data privacy law.',
-              'mailpoet',
-            )}{' '}
-            <ExternalLink href="https://kb.mailpoet.com/article/246-guide-to-conform-to-gdpr">
-              {__('Read our GDPR guide', 'mailpoet')}
-            </ExternalLink>
-          </>
+        description: __(
+          'If you have subscribers in the EU, you need to comply with its data privacy law.',
+          'mailpoet',
         ),
+        link: {
+          href: 'https://kb.mailpoet.com/article/246-guide-to-conform-to-gdpr',
+          label: __('Read our GDPR guide', 'mailpoet'),
+        },
         Value: TrackingValue,
         fields: [
           choiceField(

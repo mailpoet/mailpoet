@@ -1,4 +1,4 @@
-import { ComponentType, ReactNode } from 'react';
+import { ComponentType } from 'react';
 import type { Settings, State } from 'settings/store/types';
 import type { CardId } from '../navigation';
 import type { SettingsField, SettingsFormField } from './fields';
@@ -22,7 +22,10 @@ export type SummaryProps = { item: Settings };
 export type SettingsCard = {
   id: CardId;
   label: string;
-  description: ReactNode;
+  // Plain text: the header is one toggle button, so no links in it.
+  description: string;
+  // A help article, shown at the top of the open card.
+  link?: { href: string; label?: string };
   // A badge that stays in the header while the card is open.
   Status?: ComponentType<SummaryProps>;
   // A value that shows in the header only while the card is closed.

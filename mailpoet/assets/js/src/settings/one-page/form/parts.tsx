@@ -53,12 +53,7 @@ export function ExternalLink({
   children: ReactNode;
 }) {
   return (
-    <Link
-      href={href}
-      openInNewTab
-      // Links also sit in card headers, which open and close on click.
-      onClick={(event) => event.stopPropagation()}
-    >
+    <Link href={href} openInNewTab>
       {children}
     </Link>
   );

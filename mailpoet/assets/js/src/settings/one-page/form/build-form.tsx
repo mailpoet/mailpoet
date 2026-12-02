@@ -1,6 +1,7 @@
 import type { FormField } from '@wordpress/dataviews';
 import type { Settings } from 'settings/store/types';
-import { displayField, SettingsField } from './fields';
+import { customField, displayField, SettingsField } from './fields';
+import { ExternalLink, ReadMore } from './parts';
 import type { SettingsCard, SettingsSection } from './types';
 
 function CardDescription({ card }: { card: SettingsCard }) {
@@ -9,6 +10,22 @@ function CardDescription({ card }: { card: SettingsCard }) {
       {card.description}
     </span>
   );
+}
+
+function linkField(card: SettingsCard): SettingsField[] {
+  const { link } = card;
+  if (!link) {
+    return [];
+  }
+  return [
+    customField(`card-${card.id}-link`, link.label ?? card.label, () =>
+      link.label ? (
+        <ExternalLink href={link.href}>{link.label}</ExternalLink>
+      ) : (
+        <ReadMore href={link.href} />
+      ),
+    ),
+  ];
 }
 
 function headerFields(card: SettingsCard): SettingsField[] {
@@ -35,7 +52,11 @@ function headerFields(card: SettingsCard): SettingsField[] {
 
 export function getFields(sections: SettingsSection[]): SettingsField[] {
   return sections.flatMap((section) =>
-    section.cards.flatMap((card) => [...headerFields(card), ...card.fields]),
+    section.cards.flatMap((card) => [
+      ...headerFields(card),
+      ...linkField(card),
+      ...card.fields,
+    ]),
   );
 }
 
@@ -66,10 +87,12 @@ function cardForm(
           : []),
       ],
     },
-    children:
-      typeof card.children === 'function'
+    children: [
+      ...(card.link ? [`card-${card.id}-link`] : []),
+      ...(typeof card.children === 'function'
         ? card.children(settings)
-        : card.children,
+        : card.children),
+    ],
   };
 }
 
