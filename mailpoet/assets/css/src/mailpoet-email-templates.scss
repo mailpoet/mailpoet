@@ -33,6 +33,14 @@
   width: 100%;
 }
 
+.mailpoet-email-templates-preview-image {
+  display: block;
+  height: auto;
+  margin: 0 auto;
+  max-width: 660px;
+  width: 100%;
+}
+
 // The email scrolls inside the iframe, so the modal itself must not scroll too.
 .mailpoet-email-templates-preview-modal--email {
   height: 70%;
