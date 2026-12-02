@@ -16,10 +16,6 @@ export const presetFields: Field<ListedPreset>[] = [
     enableHiding: false,
     // The server filters by source only.
     filterBy: false,
-    // DataViews makes the title and preview open the preset (onClickItem).
-    render: ({ item }) => (
-      <span className="mailpoet-listing-title">{item.title}</span>
-    ),
   },
   {
     id: 'thumbnail',
