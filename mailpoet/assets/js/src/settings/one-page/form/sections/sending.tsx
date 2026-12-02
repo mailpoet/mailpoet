@@ -279,6 +279,17 @@ export function sendingSection(context: SettingsContext): SettingsSection {
             <SendWithControl {...props} methodForm={methodForm} />
           )),
           checkboxField(
+            'mss_super_sending.enabled',
+            __('Super Sending', 'mailpoet'),
+            {
+              description: __(
+                'Send to large lists in a fraction of the time, even on regular hosting.',
+                'mailpoet',
+              ),
+              isVisible: (settings) => settings.mta.method === 'MailPoet',
+            },
+          ),
+          checkboxField(
             'allow_sending_in_non_production',
             __('Allow sending on this site', 'mailpoet'),
             {
@@ -294,7 +305,11 @@ export function sendingSection(context: SettingsContext): SettingsSection {
             },
           ),
         ],
-        children: ['send-with', 'allow_sending_in_non_production'],
+        children: [
+          'send-with',
+          'mss_super_sending.enabled',
+          'allow_sending_in_non_production',
+        ],
       },
       {
         id: 'sender',
