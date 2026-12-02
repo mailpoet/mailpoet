@@ -1,7 +1,7 @@
 import type { FormField } from '@wordpress/dataviews';
 import type { Settings } from 'settings/store/types';
 import { customField, displayField, SettingsField } from './fields';
-import { ExternalLink, ReadMore } from './parts';
+import { ExternalLink } from './parts';
 import type { SettingsCard, SettingsSection } from './types';
 
 function CardDescription({ card }: { card: SettingsCard }) {
@@ -18,13 +18,9 @@ function linkField(card: SettingsCard): SettingsField[] {
     return [];
   }
   return [
-    customField(`card-${card.id}-link`, link.label ?? card.label, () =>
-      link.label ? (
-        <ExternalLink href={link.href}>{link.label}</ExternalLink>
-      ) : (
-        <ReadMore href={link.href} />
-      ),
-    ),
+    customField(`card-${card.id}-link`, link.label, () => (
+      <ExternalLink href={link.href}>{link.label}</ExternalLink>
+    )),
   ];
 }
 
