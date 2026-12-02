@@ -54,7 +54,7 @@ jobs:
       - name: 'Set up WordPress'
         run: |
           sudo apt-get update && sudo apt-get install -y gettext
-          # Same fixed WP-CLI release as the other workflows.
+          # Same fixed WP-CLI release as plugin-check.yml and create-trunk-snapshot-build.yml.
           curl -sSfL --retry 3 --retry-all-errors -o "$RUNNER_TEMP/wp" https://github.com/wp-cli/wp-cli/releases/download/v3.0.1/wp-cli-3.0.1.phar
           chmod +x "$RUNNER_TEMP/wp" && sudo mv "$RUNNER_TEMP/wp" /usr/local/bin/wp
           wp core download --path=wordpress

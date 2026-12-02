@@ -48,8 +48,10 @@ jobs:
         with:
           php-version: '8.3'
           extensions: mbstring, xml, mysql, gd, zip, intl
-          # A fixed release: the `latest` download fails now and then, and a new
-          # major release changes CI without notice (WP-CLI 3.0 did on 1 Dec 2026).
+          # A fixed release from the GitHub release page, not the `latest` build,
+          # whose download failed now and then. A new WP-CLI release can't change
+          # this job without notice. Bump it together with
+          # create-trunk-snapshot-build.yml and release-zip.yml.
           tools: wp-cli:3.0.1
         # Fail here when WP-CLI can't be downloaded, not later with `wp: command not found`.
         env:
