@@ -7,7 +7,12 @@ import { AlertDialog, Button, CheckboxControl } from '@wordpress/ui';
 import { MailPoet } from 'mailpoet';
 import { GlobalContext } from 'context';
 import { useAction, useSelector } from 'settings/store/hooks';
-import type { SaveResult, Settings } from 'settings/store/types';
+import type {
+  Action,
+  SaveFailed,
+  SaveResult,
+  Settings,
+} from 'settings/store/types';
 import { SettingBlock, WithLink } from './parts';
 
 type ControlProps = DataFormControlProps<Settings>;
@@ -101,10 +106,10 @@ export function ConfirmationEmailControl({ data }: ControlProps) {
       help={__('Opens in the MailPoet email editor.', 'mailpoet')}
       buttonText={__('Edit email', 'mailpoet')}
       onClick={async () => {
-        // It opens the editor on success; it only returns a result on a failure.
+        // On success it opens the editor.
         const result = (await openEmailCustomizer(
           data.signup_confirmation.transactional_email_id,
-        )) as unknown as SaveResult | null;
+        )) as unknown as SaveFailed;
         if (result?.type === 'SAVE_FAILED') {
           notices.error(
             <p>
@@ -169,9 +174,8 @@ export function RecalculateScoresControl() {
           loading={isBusy}
           onClick={async () => {
             setIsBusy(true);
-            // It returns a result only on a failure.
             const result =
-              (await recalculateSubscribersScore()) as unknown as SaveResult | null;
+              (await recalculateSubscribersScore()) as unknown as SaveFailed;
             setIsBusy(false);
             if (result?.type === 'SAVE_FAILED') {
               notices.error(
@@ -227,7 +231,10 @@ export function ReinstallControl() {
         open={isConfirming}
         onOpenChange={setIsConfirming}
         onConfirm={async () => {
-          const result = (await reinstall()) as unknown as SaveResult;
+          const result = (await reinstall()) as unknown as Extract<
+            Action,
+            { type: 'SAVE_DONE' | 'SAVE_FAILED' }
+          >;
           if (result.type === 'SAVE_FAILED') {
             return { close: false, error: result.error.join(' ') };
           }

@@ -5,7 +5,7 @@ import { Button } from 'common/button/button';
 import { t } from 'common/functions';
 import { GlobalContext } from 'context';
 import { useAction } from 'settings/store/hooks';
-import type { SaveResult } from 'settings/store/types';
+import type { SaveFailed } from 'settings/store/types';
 import { Label, Inputs } from 'settings/components';
 
 export function RecalculateSubscriberScore(): JSX.Element {
@@ -13,9 +13,8 @@ export function RecalculateSubscriberScore(): JSX.Element {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { notices } = useContext<any>(GlobalContext);
   const onClick = async (): Promise<void> => {
-    // It returns a result only on a failure.
     const result =
-      (await recalculateSubscribersScore()) as unknown as SaveResult | null;
+      (await recalculateSubscribersScore()) as unknown as SaveFailed;
     if (result?.type === 'SAVE_FAILED') {
       notices.error(
         <p>
