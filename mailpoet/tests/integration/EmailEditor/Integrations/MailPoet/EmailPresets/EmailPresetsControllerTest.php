@@ -199,6 +199,10 @@ class EmailPresetsControllerTest extends \MailPoetTest {
 
     $trash = $this->controller->list(['group' => 'trash']);
     verify($this->getTitles($trash['items']))->equals(['Gone']);
+
+    // The Trash holds only saved presets, so a source filter left on must not hide them.
+    $trashWithBuiltInFilter = $this->controller->list(['group' => 'trash', 'source' => EmailPresetsController::SOURCE_BUILT_IN]);
+    verify($this->getTitles($trashWithBuiltInFilter['items']))->equals(['Gone']);
   }
 
   public function testItDuplicatesABuiltInPresetAsASavedPreset(): void {

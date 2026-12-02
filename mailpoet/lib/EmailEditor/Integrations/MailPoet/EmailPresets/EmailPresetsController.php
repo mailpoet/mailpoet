@@ -177,7 +177,8 @@ class EmailPresetsController {
    */
   public function list(array $args): array {
     $isTrash = ($args['group'] ?? self::GROUP_ALL) === self::GROUP_TRASH;
-    $source = $args['source'] ?? '';
+    // The Trash holds only saved presets, so a source filter doesn't apply there.
+    $source = $isTrash ? '' : ($args['source'] ?? '');
     $search = $args['search'] ?? '';
     $isAscending = strtolower($args['order'] ?? '') === 'asc';
     $isByTitle = ($args['orderby'] ?? '') === 'title';
