@@ -105,7 +105,6 @@ export function EmailTemplatesPage() {
     [],
   );
   const [isLoadingClassic, setIsLoadingClassic] = useState(true);
-  const [selection, setSelection] = useState<string[]>([]);
   const [isEmptyingTrash, setIsEmptyingTrash] = useState(false);
   const [notice, setNotice] = useState<NoticeState | null>(null);
   const [previewTarget, setPreviewTarget] = useState<ListedPreset | null>(null);
@@ -215,7 +214,6 @@ export function EmailTemplatesPage() {
   const switchTab = (next: string) => {
     if (next !== 'all' && next !== 'trash' && next !== 'classic') return;
     if (next === tab) return;
-    setSelection([]);
     setTab(next);
     if (next !== 'classic') {
       setView((current) => ({ ...current, page: 1 }));
@@ -234,7 +232,6 @@ export function EmailTemplatesPage() {
         setNotice({ status: 'error', message: errorMessage(error) });
         return false;
       } finally {
-        setSelection([]);
         refresh();
       }
     },
@@ -363,7 +360,6 @@ export function EmailTemplatesPage() {
       setNotice({ status: 'error', message: errorMessage(error) });
     } finally {
       setIsEmptyingTrash(false);
-      setSelection([]);
       refresh();
     }
   };
@@ -534,7 +530,7 @@ export function EmailTemplatesPage() {
         id: 'trash',
         label: __('Move to trash', 'mailpoet'),
         isDestructive: true,
-        supportsBulk: true,
+        supportsBulk: false,
         isEligible: isActiveSaved,
         callback: (presets) => void handleTrash(presets.filter(isSavedPreset)),
       },
@@ -543,7 +539,7 @@ export function EmailTemplatesPage() {
         label: __('Restore', 'mailpoet'),
         isPrimary: true,
         icon: 'backup',
-        supportsBulk: true,
+        supportsBulk: false,
         isEligible: isTrashed,
         callback: (presets) =>
           void handleRestore(presets.filter(isSavedPreset)),
@@ -552,7 +548,7 @@ export function EmailTemplatesPage() {
         id: 'delete',
         label: __('Delete permanently', 'mailpoet'),
         isDestructive: true,
-        supportsBulk: true,
+        supportsBulk: false,
         isEligible: isTrashed,
         callback: (presets) => void handleDelete(presets.filter(isSavedPreset)),
       },
@@ -695,8 +691,6 @@ export function EmailTemplatesPage() {
             paginationInfo={paginationInfo}
             defaultLayouts={{ grid: {} }}
             getItemId={(item) => String(item.id)}
-            selection={selection}
-            onChangeSelection={setSelection}
             onClickItem={(preset) => {
               if (isSavedPreset(preset)) {
                 window.location.href = preset.edit_url;
