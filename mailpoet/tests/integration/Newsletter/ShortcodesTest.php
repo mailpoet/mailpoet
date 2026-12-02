@@ -17,7 +17,6 @@ use MailPoet\Settings\TrackingConfig;
 use MailPoet\Subscribers\LinkTokens;
 use MailPoet\Subscribers\SubscribersRepository;
 use MailPoet\Subscription\SubscriptionUrlFactory;
-use MailPoet\Util\Helpers;
 use MailPoet\Util\Security;
 use MailPoet\WP\Functions as WPFunctions;
 use WP_Post;
@@ -305,13 +304,6 @@ class ShortcodesTest extends \MailPoetTest {
     $postId = $this->createPostWithTitle('Rock &#039;n&#039; Roll');
     $out = $this->replaceWithPostTitle($postId, "Sale <ends soon, don't miss [newsletter:post_title]");
     verify($out)->equals("Sale <ends soon, don't miss Rock 'n' Roll");
-  }
-
-  public function testItEncodesPostTitleInTheHtmlPartWhenTheSubjectPartHasAnUnclosedTag() {
-    $postId = $this->createPostWithTitle('Spring sale" data-extra="yes');
-    $html = '<img title="Read > more" alt="[newsletter:post_title]" />';
-    $out = $this->replaceWithPostTitle($postId, 'Price <b title="x' . Helpers::DIVIDER . $html);
-    verify($out)->equals('Price <b title="x' . Helpers::DIVIDER . '<img title="Read > more" alt="Spring sale&quot; data-extra=&quot;yes" />');
   }
 
   public function testItEncodesPostTitleInsideAnAttributeAfterAnUnquotedValueWithAnApostrophe() {

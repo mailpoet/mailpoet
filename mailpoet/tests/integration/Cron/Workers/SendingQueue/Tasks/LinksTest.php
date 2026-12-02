@@ -8,6 +8,7 @@ use MailPoet\Entities\NewsletterEntity;
 use MailPoet\Entities\NewsletterLinkEntity;
 use MailPoet\Entities\SendingQueueEntity;
 use MailPoet\Test\DataFactories\Newsletter as NewsletterFactory;
+use MailPoet\Util\Helpers;
 
 class LinksTest extends \MailPoetTest {
   /** @var Links */
@@ -63,6 +64,18 @@ class LinksTest extends \MailPoetTest {
     verify($processedRenderedNewsletterBody['text'])
       ->stringContainsString($processedAndHashedLinks[0]['hash']);
     verify($processedAndHashedLinks[0]['link'])->equals('http://example.com');
+  }
+
+  public function testItKeepsHtmlAndTextWholeForAnyPostTitle() {
+    $renderedNewsletter = [
+      'html' => '<h3>Big news ' . Helpers::DIVIDER . ' today</h3><p><a href="http://example.com/unsubscribe">Unsubscribe</a></p>',
+      'text' => 'Big news ' . Helpers::DIVIDER . ' today' . "\n" . '[Unsubscribe](http://example.com/unsubscribe)',
+    ];
+    [$result, $links] = $this->links->hashAndReplaceLinks($renderedNewsletter, 0, 0);
+    verify($result['html'])->stringStartsWith('<h3>Big news ' . Helpers::DIVIDER . ' today</h3>');
+    verify($result['html'])->stringContainsString($links[0]['hash'] . '">Unsubscribe</a></p>');
+    verify($result['text'])->stringStartsWith('Big news ' . Helpers::DIVIDER . ' today' . "\n" . '[Unsubscribe](');
+    verify($result['text'])->stringNotContainsString('<');
   }
 
   public function testItCanProcessRenderedBody() {
