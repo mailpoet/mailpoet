@@ -13,9 +13,10 @@ export function RecalculateSubscriberScore(): JSX.Element {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { notices } = useContext<any>(GlobalContext);
   const onClick = async (): Promise<void> => {
+    // It returns a result only on a failure.
     const result =
-      (await recalculateSubscribersScore()) as unknown as SaveResult;
-    if (result?.type !== 'SAVE_DONE') {
+      (await recalculateSubscribersScore()) as unknown as SaveResult | null;
+    if (result?.type === 'SAVE_FAILED') {
       notices.error(
         <p>
           {result?.error?.join(' ') ||

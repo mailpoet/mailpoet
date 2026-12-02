@@ -133,7 +133,7 @@ export function WooCommerceEmailControl({ data }: ControlProps) {
       disabled={hasError}
       onClick={async () => {
         const result = (await saveSettings()) as unknown as SaveResult;
-        if (result?.type !== 'SAVE_DONE') {
+        if (result?.type !== 'FULL_SAVE_DONE') {
           notices.error(
             <p>
               {result?.error?.join(' ') ||
@@ -169,10 +169,11 @@ export function RecalculateScoresControl() {
           loading={isBusy}
           onClick={async () => {
             setIsBusy(true);
+            // It returns a result only on a failure.
             const result =
-              (await recalculateSubscribersScore()) as unknown as SaveResult;
+              (await recalculateSubscribersScore()) as unknown as SaveResult | null;
             setIsBusy(false);
-            if (result?.type !== 'SAVE_DONE') {
+            if (result?.type === 'SAVE_FAILED') {
               notices.error(
                 <p>
                   {result?.error?.join(' ') ||

@@ -73,8 +73,6 @@ export function createReducer(defaultValue: State) {
       case 'SAVE_DONE':
         return {
           ...state,
-          // Later changes compare with what was saved, not with the page load.
-          originalData: state.data,
           save: { inProgress: false, error: null, hasUnsavedChanges: false },
         };
       case 'FULL_SAVE_DONE':
