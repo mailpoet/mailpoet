@@ -697,6 +697,16 @@ export function EmailTemplatesPage() {
             getItemId={(item) => String(item.id)}
             selection={selection}
             onChangeSelection={setSelection}
+            onClickItem={(preset) => {
+              if (isSavedPreset(preset)) {
+                window.location.href = preset.edit_url;
+              } else {
+                setPreviewTarget(preset);
+              }
+            }}
+            isItemClickable={(preset) =>
+              !isSavedPreset(preset) || preset.status !== 'trash'
+            }
             isLoading={isLoading}
             empty={
               <EmptyState.Root>
