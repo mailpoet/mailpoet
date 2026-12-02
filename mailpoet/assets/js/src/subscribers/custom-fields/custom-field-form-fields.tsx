@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
+import { decodeEntities } from '@wordpress/html-entities';
 import { __, sprintf } from '@wordpress/i18n';
 import {
   Button,
@@ -145,7 +146,8 @@ export function getCustomFieldFormDataFromCustomField(
     label: getStringParam(params, 'label', customField.label),
     required: isTruthyParam(params.required),
     validate: getStringParam(params, 'validate'),
-    checkboxValue: values[0]?.value ?? '',
+    // The checkbox value is stored as HTML, the other values as plain text.
+    checkboxValue: decodeEntities(values[0]?.value ?? ''),
     checkboxChecked: values[0]?.isChecked ?? false,
     options: values.length > 0 ? values : initialData.options,
     dateType,
