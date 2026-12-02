@@ -139,6 +139,29 @@ class GitHubControllerTest extends \MailPoetUnitTest {
     ]]);
   }
 
+  public function testItMergesTheExpectedCommit() {
+    $merges = [];
+    $controller = $this->makeMergeController([
+      $this->pullRequest(2, 'mailpoet/mailpoet', 'abc'),
+    ], $merges);
+
+    $controller->mergePullRequest(GitHubController::PROJECT_MAILPOET, 'release', 'abc');
+
+    verify($merges[0]['body']['sha'])->equals('abc');
+  }
+
+  public function testItDoesNotMergeWhenTheCommitIsNotTheExpectedOne() {
+    $merges = [];
+    $controller = $this->makeMergeController([
+      $this->pullRequest(2, 'mailpoet/mailpoet', 'new'),
+    ], $merges);
+
+    $message = $this->mergeFailureMessage($controller, 'old');
+
+    verify($message)->equals("Pull Request for branch 'release' has new commits since it was checked");
+    verify($merges)->equals([]);
+  }
+
   public function testItDoesNotMergeWithoutAMatchingPullRequest() {
     $merges = [];
     $controller = $this->makeMergeController([
@@ -164,9 +187,9 @@ class GitHubControllerTest extends \MailPoetUnitTest {
     verify($merges)->equals([]);
   }
 
-  private function mergeFailureMessage(GitHubController $controller): string {
+  private function mergeFailureMessage(GitHubController $controller, ?string $expectedSha = null): string {
     try {
-      $controller->mergePullRequest(GitHubController::PROJECT_MAILPOET, 'release');
+      $controller->mergePullRequest(GitHubController::PROJECT_MAILPOET, 'release', $expectedSha);
     } catch (\Exception $e) {
       return $e->getMessage();
     }
