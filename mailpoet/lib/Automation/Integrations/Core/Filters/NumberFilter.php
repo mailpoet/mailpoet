@@ -171,6 +171,6 @@ class NumberFilter implements Filter {
    * @phpstan-assert-if-true int|float $value
    */
   private function isNumber($value): bool {
-    return is_integer($value) || is_float($value);
+    return is_int($value) || is_float($value);
   }
 }
