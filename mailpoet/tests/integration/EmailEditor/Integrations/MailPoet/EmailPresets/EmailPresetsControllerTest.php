@@ -205,6 +205,22 @@ class EmailPresetsControllerTest extends \MailPoetTest {
     verify($this->getTitles($trashWithBuiltInFilter['items']))->equals(['Gone']);
   }
 
+  public function testItSortsSavedAndBuiltInPresetsByNameTogether(): void {
+    $this->keepBuiltInPresets(['newsletter-content', 'welcome-email-content']);
+    $this->controller->create('Zeta');
+    $this->controller->create('Alpha');
+
+    $firstPage = $this->controller->list(['orderby' => 'title', 'order' => 'asc', 'per_page' => 2, 'page' => 1]);
+    verify($this->getTitles($firstPage['items']))->equals(['Alpha', 'Newsletter']);
+    verify($firstPage['count'])->equals(4);
+
+    $secondPage = $this->controller->list(['orderby' => 'title', 'order' => 'asc', 'per_page' => 2, 'page' => 2]);
+    verify($this->getTitles($secondPage['items']))->equals(['Welcome Email', 'Zeta']);
+
+    $descending = $this->controller->list(['orderby' => 'title', 'order' => 'desc', 'per_page' => 3]);
+    verify($this->getTitles($descending['items']))->equals(['Zeta', 'Welcome Email', 'Newsletter']);
+  }
+
   public function testItDuplicatesABuiltInPresetAsASavedPreset(): void {
     $builtIn = $this->controller->getBuiltInPreset('welcome-email-content');
     $this->assertIsArray($builtIn);

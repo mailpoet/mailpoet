@@ -170,7 +170,7 @@ class EmailPresetsController {
   }
 
   /**
-   * Saved presets come first, then the built-in ones, which have no date to sort by.
+   * Built-in presets have no date, so they come after saved ones unless sorted by name.
    *
    * @param array{group?: string, source?: string, search?: string, orderby?: string, order?: string, page?: int, per_page?: int} $args
    * @return array{items: array<\WP_Post|array{name: string, title: string, description: string, categories: string[]}>, count: int, groups: array<string, int>}
@@ -188,7 +188,8 @@ class EmailPresetsController {
     $saved = [];
     $savedCount = 0;
     if ($source !== self::SOURCE_BUILT_IN) {
-      $queryArgs = [
+      // The saved presets before the page are loaded too, to know how many built-in ones go before it.
+      $query = $this->wp->wpQuery([
         'post_type' => EmailPresetPostType::NAME,
         'post_status' => $isTrash ? 'trash' : EmailPresetPostType::STATUS,
         's' => $search,
@@ -196,20 +197,13 @@ class EmailPresetsController {
         'search_columns' => ['post_title'],
         'orderby' => $isByTitle ? 'title' : 'modified',
         'order' => $isAscending ? 'ASC' : 'DESC',
-        'offset' => $offset,
-        'posts_per_page' => $perPage,
+        'posts_per_page' => $offset + $perPage,
         'ignore_sticky_posts' => true,
-      ];
-      $query = $this->wp->wpQuery($queryArgs);
+      ]);
       $saved = array_values(array_filter($query->posts ?: [], function ($post): bool {
         return $post instanceof \WP_Post;
       }));
       $savedCount = (int)$query->found_posts; // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
-      // WordPress doesn't count the posts when the page is past the last one.
-      if (!$saved && $offset > 0) {
-        $countQuery = $this->wp->wpQuery(array_merge($queryArgs, ['offset' => 0, 'posts_per_page' => 1, 'fields' => 'ids']));
-        $savedCount = (int)$countQuery->found_posts; // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
-      }
     }
 
     $allBuiltIn = $this->patternsController->getBuiltInPresets();
@@ -218,17 +212,16 @@ class EmailPresetsController {
       $builtIn = array_values(array_filter($allBuiltIn, function (array $preset) use ($search): bool {
         return $search === '' || mb_stripos($preset['title'], $search) !== false;
       }));
-      if ($isByTitle) {
-        usort($builtIn, function (array $a, array $b) use ($isAscending): int {
-          $result = strnatcasecmp($a['title'], $b['title']);
-          return $isAscending ? $result : -$result;
-        });
-      }
+    }
+
+    $items = array_merge($saved, $builtIn);
+    if ($isByTitle) {
+      $items = $this->mergeByTitle($saved, $builtIn, $isAscending);
     }
 
     $counts = $this->wp->wpCountPosts(EmailPresetPostType::NAME, 'readable');
     return [
-      'items' => array_merge($saved, array_slice($builtIn, max(0, $offset - $savedCount), $perPage - count($saved))),
+      'items' => array_slice($items, $offset, $perPage),
       'count' => $savedCount + count($builtIn),
       'groups' => [
         self::GROUP_ALL => (int)($counts->{EmailPresetPostType::STATUS} ?? 0) + count($allBuiltIn),
@@ -310,6 +303,26 @@ class EmailPresetsController {
 
   public function getEditUrl(int $postId): string {
     return $this->wp->adminUrl('post.php?post=' . $postId . '&action=edit');
+  }
+
+  /**
+   * Places the built-in presets, already sorted by name, between the saved ones from the database.
+   *
+   * @param \WP_Post[] $saved
+   * @param array<array{name: string, title: string, description: string, categories: string[]}> $builtIn
+   * @return array<\WP_Post|array{name: string, title: string, description: string, categories: string[]}>
+   */
+  private function mergeByTitle(array $saved, array $builtIn, bool $isAscending): array {
+    $direction = $isAscending ? 1 : -1;
+    usort($builtIn, function (array $a, array $b) use ($direction): int {
+      return $direction * strcasecmp($a['title'], $b['title']);
+    });
+    $items = [];
+    while ($saved && $builtIn) {
+      $isSavedFirst = $direction * strcasecmp($saved[0]->post_title, $builtIn[0]['title']) <= 0; // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
+      $items[] = $isSavedFirst ? array_shift($saved) : array_shift($builtIn);
+    }
+    return array_merge($items, $saved, $builtIn);
   }
 
   /**
