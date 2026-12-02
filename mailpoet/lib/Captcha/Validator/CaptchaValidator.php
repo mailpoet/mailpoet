@@ -88,14 +88,11 @@ class CaptchaValidator {
 
   /**
    * Validates a challenge that was started earlier and never starts a new one.
-   * Logged-in users that are exempt from CAPTCHA pass without an answer.
+   * Registration forms carry no MailPoet token, so no role is exempt here.
    *
    * @param array<string,mixed> $data
    */
   public function validateExistingChallenge(array $data): bool {
-    if ($this->isUserExemptFromCaptcha()) {
-      return true;
-    }
     return $this->validateChallenge($data, false);
   }
 

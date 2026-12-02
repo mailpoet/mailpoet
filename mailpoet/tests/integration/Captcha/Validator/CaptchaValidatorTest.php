@@ -268,16 +268,6 @@ class CaptchaValidatorTest extends \MailPoetTest {
     $this->assertTrue($this->testee->validateExistingChallenge(['captcha' => 'abc', 'captcha_session_id' => self::SESSION_ID]));
   }
 
-  public function testExistingChallengeIsSkippedForExemptUsers() {
-    $adminId = $this->tester->createWordPressUser('captcha-exempt@example.com', 'administrator');
-    wp_set_current_user($adminId);
-    try {
-      $this->assertTrue($this->testee->validateExistingChallenge([]));
-    } finally {
-      wp_set_current_user(0);
-    }
-  }
-
   public function testItRefusesNewChallengesWhenTheSourceHasTooManySessions() {
     $wp = new WPFunctions;
     $filter = function () {
