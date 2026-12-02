@@ -25,7 +25,7 @@ export type SettingsCard = {
   // Plain text: the header is one toggle button, so no links in it.
   description: string;
   // A help article, shown at the top of the open card.
-  link?: { href: string; label?: string };
+  link?: { href: string; label: string };
   // A badge that stays in the header while the card is open.
   Status?: ComponentType<SummaryProps>;
   // A value that shows in the header only while the card is closed.

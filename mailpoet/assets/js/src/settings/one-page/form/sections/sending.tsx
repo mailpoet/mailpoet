@@ -367,6 +367,7 @@ export function sendingSection(context: SettingsContext): SettingsSection {
         ),
         link: {
           href: 'https://kb.mailpoet.com/article/292-choose-how-to-send-your-wordpress-websites-emails',
+          label: __('How to send your site’s emails', 'mailpoet'),
         },
         fields: [
           choiceField(

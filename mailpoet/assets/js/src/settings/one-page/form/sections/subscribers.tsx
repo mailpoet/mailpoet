@@ -225,6 +225,7 @@ export function subscribersSection(context: SettingsContext): SettingsSection {
         ),
         link: {
           href: 'https://kb.mailpoet.com/article/264-inactive-subscribers',
+          label: __('About inactive subscribers', 'mailpoet'),
         },
         Value: ListCleanupValue,
         fields: [
