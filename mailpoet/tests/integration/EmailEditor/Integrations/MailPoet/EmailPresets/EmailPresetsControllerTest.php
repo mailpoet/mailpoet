@@ -271,6 +271,7 @@ class EmailPresetsControllerTest extends \MailPoetTest {
     $userEmail = (new \WP_User($this->userId))->user_email; // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
     verify($rendered['subject'])->equals('Welcome Email');
     verify($rendered['html'])->stringContainsString('Hi ' . $userEmail);
+    verify($this->controller->renderBuiltIn(['name' => 'unknown-pattern', 'title' => 'Unknown']))->null();
   }
 
   public function testItOnlyAcceptsBlockEmailsAndPresetsAsSources(): void {
