@@ -11,25 +11,29 @@ import {
 import { EmptyState, Notice } from '@wordpress/ui';
 import { Categories } from 'common/categories/categories';
 import {
+  filterToExtraParams,
   getDataViewsPreference,
   groupsToTabs,
   usePersistedDataViewsPreference,
   useDataViewsQuery,
   type ListingQueryParams,
 } from 'common/dataviews';
-import type { EmailPreset } from 'common/email-presets';
 import { PageHeader } from 'common/page-header';
 import { TopBarWithBoundary } from 'common/top-bar/top-bar';
 import {
   createPreset,
   deletePreset,
+  duplicateBuiltInPreset,
   duplicatePreset,
   getPresets,
   getTrashedPresetIds,
+  isSavedPreset,
   renamePreset,
   restorePreset,
   trashPreset,
+  type ListedPreset,
   type PresetsGroup,
+  type SavedPreset,
 } from './api';
 import {
   createClassicTemplate,
@@ -39,7 +43,7 @@ import {
   type ClassicTemplate,
 } from './classic-api';
 import { ClassicTemplates } from './classic-templates';
-import { presetFields } from './fields';
+import { presetFields, SOURCE_FIELD } from './fields';
 import { PresetNameForm, PresetPreviewModal } from './modals';
 
 const PREFERENCE_KEY = 'email-templates-presets';
@@ -49,7 +53,7 @@ const DEFAULT_VIEW: View = {
   perPage: 20,
   page: 1,
   sort: { field: 'updated_at', direction: 'desc' },
-  fields: ['source', 'author', 'updated_at'],
+  fields: ['source', 'category', 'author', 'updated_at'],
   titleField: 'title',
   mediaField: 'thumbnail',
   descriptionField: 'description',
@@ -84,6 +88,13 @@ async function settleAll(requests: Promise<void>[]): Promise<void> {
 
 type Tab = PresetsGroup | 'classic';
 
+function getSourceFilter(view: View): Record<string, unknown> {
+  const value = view.filters?.find(
+    (filter) => filter.field === SOURCE_FIELD,
+  )?.value;
+  return typeof value === 'string' ? { source: value } : {};
+}
+
 // Users who always pick the classic editor see their templates first.
 const isClassicFirst = !!window.mailpoet_email_templates_classic_first;
 
@@ -97,7 +108,7 @@ export function EmailTemplatesPage() {
   const [selection, setSelection] = useState<string[]>([]);
   const [isEmptyingTrash, setIsEmptyingTrash] = useState(false);
   const [notice, setNotice] = useState<NoticeState | null>(null);
-  const [previewTarget, setPreviewTarget] = useState<EmailPreset | null>(null);
+  const [previewTarget, setPreviewTarget] = useState<ListedPreset | null>(null);
   const [addModal, setAddModal] = useState<'preset' | 'classic' | null>(null);
   const importInput = useRef<HTMLInputElement>(null);
   const [initialView] = useState<View>(() =>
@@ -121,7 +132,12 @@ export function EmailTemplatesPage() {
     onChangeView,
     clearError,
     refresh,
-  } = useDataViewsQuery<EmailPreset>({ initialView, load });
+  } = useDataViewsQuery<ListedPreset>({
+    initialView,
+    load,
+    extraParams: (currentView) =>
+      filterToExtraParams(getSourceFilter(currentView)),
+  });
   const handleViewChange = usePersistedDataViewsPreference(
     PREFERENCE_KEY,
     view,
@@ -208,7 +224,7 @@ export function EmailTemplatesPage() {
 
   const runForEach = useCallback(
     async (
-      presets: EmailPreset[],
+      presets: SavedPreset[],
       run: (id: number) => Promise<void>,
     ): Promise<boolean> => {
       try {
@@ -226,7 +242,7 @@ export function EmailTemplatesPage() {
   );
 
   const handleTrash = useCallback(
-    async (presets: EmailPreset[]) => {
+    async (presets: SavedPreset[]) => {
       if (!(await runForEach(presets, trashPreset))) return;
       setNotice({
         status: 'success',
@@ -265,7 +281,7 @@ export function EmailTemplatesPage() {
   };
 
   const handleRestore = useCallback(
-    async (presets: EmailPreset[]) => {
+    async (presets: SavedPreset[]) => {
       if (!(await runForEach(presets, restorePreset))) return;
       setNotice({
         status: 'success',
@@ -285,7 +301,7 @@ export function EmailTemplatesPage() {
   );
 
   const handleDelete = useCallback(
-    async (presets: EmailPreset[]) => {
+    async (presets: SavedPreset[]) => {
       if (
         // eslint-disable-next-line no-alert -- the same confirm as the other listings
         !window.confirm(
@@ -353,9 +369,15 @@ export function EmailTemplatesPage() {
   };
 
   const handleDuplicate = useCallback(
-    async (preset: EmailPreset) => {
+    async (preset: ListedPreset, openEditor = false) => {
       try {
-        const copy = await duplicatePreset(preset.id);
+        const copy = isSavedPreset(preset)
+          ? await duplicatePreset(preset.id)
+          : await duplicateBuiltInPreset(preset.id);
+        if (openEditor) {
+          window.location.href = copy.edit_url;
+          return;
+        }
         setNotice({
           status: 'success',
           message: sprintf(
@@ -430,7 +452,7 @@ export function EmailTemplatesPage() {
   };
 
   const handleRename = useCallback(
-    async (preset: EmailPreset, title: string): Promise<boolean> => {
+    async (preset: SavedPreset, title: string): Promise<boolean> => {
       try {
         await renamePreset(preset.id, title);
         setNotice({
@@ -449,9 +471,13 @@ export function EmailTemplatesPage() {
 
   // Eligibility follows the row, so rows left from the previous tab while
   // the next one loads never offer the wrong actions.
-  const actions = useMemo<Action<EmailPreset>[]>(() => {
-    const isTrashed = (preset: EmailPreset) => preset.status === 'trash';
-    const isActive = (preset: EmailPreset) => !isTrashed(preset);
+  const actions = useMemo<Action<ListedPreset>[]>(() => {
+    const isTrashed = (preset: ListedPreset) =>
+      isSavedPreset(preset) && preset.status === 'trash';
+    const isActive = (preset: ListedPreset) => !isTrashed(preset);
+    const isActiveSaved = (preset: ListedPreset) =>
+      isSavedPreset(preset) && isActive(preset);
+    const isBuiltIn = (preset: ListedPreset) => !isSavedPreset(preset);
     return [
       {
         id: 'edit',
@@ -459,10 +485,19 @@ export function EmailTemplatesPage() {
         isPrimary: true,
         icon: 'edit',
         supportsBulk: false,
-        isEligible: isActive,
+        isEligible: isActiveSaved,
         callback: ([preset]) => {
-          window.location.href = preset.edit_url;
+          if (isSavedPreset(preset)) window.location.href = preset.edit_url;
         },
+      },
+      {
+        id: 'duplicate-and-edit',
+        label: __('Duplicate and edit', 'mailpoet'),
+        isPrimary: true,
+        icon: 'edit',
+        supportsBulk: false,
+        isEligible: isBuiltIn,
+        callback: ([preset]) => void handleDuplicate(preset, true),
       },
       {
         id: 'preview',
@@ -482,25 +517,26 @@ export function EmailTemplatesPage() {
         id: 'rename',
         label: __('Rename', 'mailpoet'),
         supportsBulk: false,
-        isEligible: isActive,
+        isEligible: isActiveSaved,
         modalHeader: __('Rename preset', 'mailpoet'),
         modalFocusOnMount: 'firstContentElement',
-        RenderModal: ({ items: [preset], closeModal }) => (
-          <PresetNameForm
-            defaultTitle={preset.title}
-            submitLabel={__('Save', 'mailpoet')}
-            onSubmit={(title) => handleRename(preset, title)}
-            onClose={() => closeModal?.()}
-          />
-        ),
+        RenderModal: ({ items: [preset], closeModal }) =>
+          isSavedPreset(preset) ? (
+            <PresetNameForm
+              defaultTitle={preset.title}
+              submitLabel={__('Save', 'mailpoet')}
+              onSubmit={(title) => handleRename(preset, title)}
+              onClose={() => closeModal?.()}
+            />
+          ) : null,
       },
       {
         id: 'trash',
         label: __('Move to trash', 'mailpoet'),
         isDestructive: true,
         supportsBulk: true,
-        isEligible: isActive,
-        callback: (presets) => void handleTrash(presets),
+        isEligible: isActiveSaved,
+        callback: (presets) => void handleTrash(presets.filter(isSavedPreset)),
       },
       {
         id: 'restore',
@@ -509,7 +545,8 @@ export function EmailTemplatesPage() {
         icon: 'backup',
         supportsBulk: true,
         isEligible: isTrashed,
-        callback: (presets) => void handleRestore(presets),
+        callback: (presets) =>
+          void handleRestore(presets.filter(isSavedPreset)),
       },
       {
         id: 'delete',
@@ -517,7 +554,7 @@ export function EmailTemplatesPage() {
         isDestructive: true,
         supportsBulk: true,
         isEligible: isTrashed,
-        callback: (presets) => void handleDelete(presets),
+        callback: (presets) => void handleDelete(presets.filter(isSavedPreset)),
       },
     ];
   }, [handleDelete, handleDuplicate, handleRename, handleRestore, handleTrash]);
@@ -526,7 +563,7 @@ export function EmailTemplatesPage() {
     'No presets yet. Save an email as a preset from the email editor or the Emails page.',
     'mailpoet',
   );
-  if (view.search) {
+  if (view.search || view.filters?.length) {
     emptyMessage = __('No presets found.', 'mailpoet');
   } else if (group === 'trash') {
     emptyMessage = __('The Trash is empty.', 'mailpoet');
@@ -646,7 +683,7 @@ export function EmailTemplatesPage() {
           className="mailpoet-dataviews mailpoet-email-templates-dataviews"
           data-automation-id="email_templates_listing"
         >
-          <DataViews<EmailPreset>
+          <DataViews<ListedPreset>
             data={items}
             fields={presetFields}
             view={view}
@@ -679,9 +716,11 @@ export function EmailTemplatesPage() {
                   </Button>
                 )}
                 <DataViews.Search label={__('Search presets', 'mailpoet')} />
+                <DataViews.FiltersToggle />
                 <DataViews.ViewConfig />
               </div>
             </div>
+            <DataViews.FiltersToggled className="mailpoet-dataviews__filters" />
             <DataViews.Layout />
             <DataViews.Footer />
           </DataViews>
