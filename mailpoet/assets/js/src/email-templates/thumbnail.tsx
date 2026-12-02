@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { __ } from '@wordpress/i18n';
 import { Text } from '@wordpress/ui';
-import { getPresetPreview } from './api';
+import { getPresetPreview, isSavedPreset, type ListedPreset } from './api';
 
 // Width of the rendered email layout; the iframe is scaled down from it.
 const EMAIL_WIDTH = 660;
@@ -11,8 +11,15 @@ const IFRAME_HEIGHT = EMAIL_WIDTH * 6;
 // Rendered HTML per preset version, so switching layouts or pages does not render again.
 const previewCache = new Map<string, string>();
 
+// A saved preset renders again after each change; a built-in one only on page load.
+export function getPreviewCacheKey(preset: ListedPreset): string {
+  return isSavedPreset(preset)
+    ? `${preset.id}:${preset.updated_at}`
+    : `mailpoet:${preset.id}`;
+}
+
 export function loadPreview(
-  id: number,
+  id: number | string,
   cacheKey: string,
   signal?: AbortSignal,
 ): Promise<string> {
@@ -27,7 +34,7 @@ export function loadPreview(
 }
 
 type Props = {
-  id: number;
+  id: number | string;
   cacheKey: string;
   title: string;
 };
