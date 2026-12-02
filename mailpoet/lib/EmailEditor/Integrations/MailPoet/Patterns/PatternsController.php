@@ -153,10 +153,22 @@ class PatternsController {
   private function getFilteredPatternData(Pattern $pattern): ?array {
     $patternData = $this->wp->applyFilters('mailpoet_email_editor_integration_register_pattern', [
       'name' => $pattern->get_namespace() . '/' . $pattern->get_name(),
-      'properties' => $pattern->get_properties(),
+      'properties' => $this->getPatternProperties($pattern),
       'email_content' => $pattern->get_email_content(),
     ], $pattern);
     return is_array($patternData) ? $patternData : null;
+  }
+
+  /**
+   * @return array<string, mixed>
+   */
+  private function getPatternProperties(Pattern $pattern): array {
+    $patternProperties = $pattern->get_properties();
+    // Patterns for block emails are also offered when editing a preset.
+    if (in_array(EmailEditor::MAILPOET_EMAIL_POST_TYPE, $patternProperties['postTypes'] ?? [], true)) {
+      $patternProperties['postTypes'] = array_values(array_unique(array_merge($patternProperties['postTypes'], EmailEditor::EDITOR_POST_TYPES)));
+    }
+    return $patternProperties;
   }
 
   private function ensurePatternsInitialized(): void {
@@ -225,11 +237,7 @@ class PatternsController {
 
     foreach ($this->patterns as $pattern) {
       $patternName = $pattern->get_namespace() . '/' . $pattern->get_name();
-      $patternProperties = $pattern->get_properties();
-      // Patterns for block emails are also offered when editing a preset.
-      if (in_array(EmailEditor::MAILPOET_EMAIL_POST_TYPE, $patternProperties['postTypes'] ?? [], true)) {
-        $patternProperties['postTypes'] = array_values(array_unique(array_merge($patternProperties['postTypes'], EmailEditor::EDITOR_POST_TYPES)));
-      }
+      $patternProperties = $this->getPatternProperties($pattern);
 
       /**
        * Filters pattern data before it is registered as a block pattern.

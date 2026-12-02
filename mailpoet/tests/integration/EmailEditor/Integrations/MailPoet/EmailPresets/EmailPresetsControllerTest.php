@@ -244,6 +244,15 @@ class EmailPresetsControllerTest extends \MailPoetTest {
     verify($this->getTitles($sorted['items']))->equals(['альфа', 'Бета']);
   }
 
+  public function testItListsBuiltInPresetsThatFiltersOfferForPresets(): void {
+    // A filter can keep only the patterns offered in the preset editor.
+    add_filter('mailpoet_email_editor_integration_register_pattern', function ($patternData) {
+      return in_array(EmailPresetPostType::NAME, $patternData['properties']['postTypes'] ?? [], true) ? $patternData : null;
+    });
+
+    verify($this->controller->getBuiltInPreset('newsletter-content'))->notNull();
+  }
+
   public function testItDuplicatesABuiltInPresetAsASavedPreset(): void {
     $builtIn = $this->controller->getBuiltInPreset('welcome-email-content');
     $this->assertIsArray($builtIn);
