@@ -93,7 +93,7 @@ export function PresetPreviewModal({ preset, onClose }: PreviewModalProps) {
       title={preset.title}
       onRequestClose={onClose}
       size="large"
-      className="mailpoet-email-templates-preview-modal"
+      className="mailpoet-email-templates-preview-modal mailpoet-email-templates-preview-modal--email"
     >
       {html === null && !hasError && <Spinner />}
       {hasError && <p>{__('Preview unavailable', 'mailpoet')}</p>}

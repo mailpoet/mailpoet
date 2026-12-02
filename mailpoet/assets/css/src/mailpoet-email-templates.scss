@@ -33,17 +33,25 @@
   width: 100%;
 }
 
-.mailpoet-email-templates-preview-modal iframe {
-  border: 0;
-  display: block;
-  height: 70vh;
-  width: 100%;
-}
+// The email scrolls inside the iframe, so the modal itself must not scroll too.
+.mailpoet-email-templates-preview-modal--email {
+  height: 70%;
 
-.mailpoet-email-templates-preview-image {
-  display: block;
-  height: auto;
-  margin: 0 auto;
-  max-width: 660px;
-  width: 100%;
+  .components-modal__content {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .components-modal__children-container {
+    flex: 1;
+    min-height: 0;
+  }
+
+  iframe {
+    border: 0;
+    display: block;
+    height: 100%;
+    width: 100%;
+  }
 }
