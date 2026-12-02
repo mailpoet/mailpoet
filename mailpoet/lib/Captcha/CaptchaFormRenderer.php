@@ -188,7 +188,7 @@ class CaptchaFormRenderer {
     $excluded = ['captcha_session_id', 'referrer_form', 'referrer_form_url', 'rendered', 'action_url'];
     foreach ($stash as $key => $value) {
       if (!is_scalar($value) || in_array($key, $excluded, true)) continue;
-      $hiddenFields .= '<input type="hidden" name="' . $this->wp->escAttr($key) . '" value="' . Helpers::encodeSquareBrackets($this->wp->escAttr($value)) . '" />';
+      $hiddenFields .= '<input type="hidden" name="' . $this->wp->escAttr($key) . '" value="' . $this->wp->escAttr(Helpers::encodeSquareBrackets((string)$value)) . '" />';
     }
 
     $html = $this->renderForm($sessionId, $hiddenFields, $actionUrl, $submitLabel);

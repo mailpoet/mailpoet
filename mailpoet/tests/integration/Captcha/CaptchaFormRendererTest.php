@@ -191,7 +191,7 @@ class CaptchaFormRendererTest extends \MailPoetTest {
     ]);
     $this->assertIsString($result);
     $this->assertStringContainsString('type="submit" class="mailpoet_submit" value="Sign &#091;up&#093;"', $result);
-    $this->assertStringContainsString('name="user_login" value="jane&#91;doe&#93;"', $result);
+    $this->assertStringContainsString('name="user_login" value="jane&#091;doe&#093;"', $result);
   }
 
   public function testItRendersInWCRegisterForm() {
