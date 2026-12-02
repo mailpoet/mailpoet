@@ -55,3 +55,10 @@
     width: 100%;
   }
 }
+
+.mailpoet-email-templates-dataviews {
+  // The Source chip has its own reset, and search has its own clear button.
+  .mailpoet-dataviews__toolbar .dataviews-filters__reset-button {
+    display: none;
+  }
+}
