@@ -361,15 +361,13 @@ export function sendingSection(context: SettingsContext): SettingsSection {
       {
         id: 'wordpress-emails',
         label: __('WordPress emails', 'mailpoet'),
-        description: (
-          <WithLink
-            text={__(
-              'Use the same sending method for password resets, receipts, and other site emails.',
-              'mailpoet',
-            )}
-            href="https://kb.mailpoet.com/article/292-choose-how-to-send-your-wordpress-websites-emails"
-          />
+        description: __(
+          'Use the same sending method for password resets, receipts, and other site emails.',
+          'mailpoet',
         ),
+        link: {
+          href: 'https://kb.mailpoet.com/article/292-choose-how-to-send-your-wordpress-websites-emails',
+        },
         fields: [
           choiceField(
             'send_transactional_emails',

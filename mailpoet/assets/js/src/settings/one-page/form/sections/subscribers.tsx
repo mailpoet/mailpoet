@@ -10,7 +10,7 @@ import {
   pageField,
 } from '../fields';
 import { RecalculateScoresControl } from '../action-controls';
-import { ExternalLink, SummaryValue, WithLink, WithPreview } from '../parts';
+import { ExternalLink, SummaryValue, WithPreview } from '../parts';
 import type { SettingsContext, SettingsSection, SummaryProps } from '../types';
 
 const isBasicTracking = (settings: Settings) =>
@@ -219,15 +219,13 @@ export function subscribersSection(context: SettingsContext): SettingsSection {
       {
         id: 'list-cleanup',
         label: __('List cleanup', 'mailpoet'),
-        description: (
-          <WithLink
-            text={__(
-              'Email providers treat mail as spam when it goes unopened for long.',
-              'mailpoet',
-            )}
-            href="https://kb.mailpoet.com/article/264-inactive-subscribers"
-          />
+        description: __(
+          'Email providers treat mail as spam when it goes unopened for long.',
+          'mailpoet',
         ),
+        link: {
+          href: 'https://kb.mailpoet.com/article/264-inactive-subscribers',
+        },
         Value: ListCleanupValue,
         fields: [
           choiceField(
