@@ -80,14 +80,51 @@ class EmailPresetsEndpointsTest extends Test {
   }
 
   public function testItListsPresets(): void {
+    $this->keepOnlyTheWelcomeBuiltInPreset();
     $this->controller->create('Alpha');
     $this->controller->create('Beta');
 
     $response = $this->get(self::BASE_PATH, ['query' => ['orderby' => 'title', 'order' => 'asc', 'per_page' => 1]]);
 
     verify(array_column($response['data']['items'], 'title'))->equals(['Alpha']);
-    verify($response['data']['meta'])->equals(['count' => 2, 'pages' => 2]);
-    verify($response['data']['groups'])->equals([['name' => 'all', 'count' => 2], ['name' => 'trash', 'count' => 0]]);
+    verify($response['data']['items'][0]['source'])->equals('saved');
+    verify($response['data']['meta'])->equals(['count' => 3, 'pages' => 3]);
+    verify($response['data']['groups'])->equals([['name' => 'all', 'count' => 3], ['name' => 'trash', 'count' => 0]]);
+  }
+
+  public function testItListsBuiltInPresets(): void {
+    $this->keepOnlyTheWelcomeBuiltInPreset();
+    $this->controller->create('Alpha');
+
+    $response = $this->get(self::BASE_PATH, ['query' => ['filter' => ['source' => 'mailpoet']]]);
+
+    verify($response['data']['items'])->equals([[
+      'id' => 'welcome-email-content',
+      'source' => 'mailpoet',
+      'title' => 'Welcome Email',
+      'description' => '',
+      'category' => 'Welcome',
+    ]]);
+  }
+
+  public function testItDuplicatesABuiltInPreset(): void {
+    $response = $this->post(self::BASE_PATH . '/built-in/welcome-email-content/duplicate');
+
+    verify($response['data']['title'])->equals('Copy of Welcome Email');
+    verify($response['data']['source'])->equals('saved');
+    verify(get_post_type($response['data']['id']))->equals(EmailPresetPostType::NAME);
+  }
+
+  public function testItRendersABuiltInPresetPreview(): void {
+    $response = $this->get(self::BASE_PATH . '/built-in/welcome-email-content/preview');
+
+    verify($response['data']['html'])->stringContainsString('we are so glad to have you onboard');
+  }
+
+  public function testItReturnsNotFoundForAnUnknownBuiltInPreset(): void {
+    $response = $this->post(self::BASE_PATH . '/built-in/unknown-pattern/duplicate');
+
+    verify($response['code'])->equals('mailpoet_email_preset_not_found');
   }
 
   public function testItRenamesAPreset(): void {
@@ -184,5 +221,11 @@ class EmailPresetsEndpointsTest extends Test {
     $this->diContainer->get(FeaturesController::class)->resetCache();
     global $wp_rest_server;
     $wp_rest_server = null;
+  }
+
+  private function keepOnlyTheWelcomeBuiltInPreset(): void {
+    add_filter('mailpoet_email_editor_integration_register_pattern', function ($patternData) {
+      return $patternData['name'] === 'mailpoet/welcome-email-content' ? $patternData : null;
+    });
   }
 }

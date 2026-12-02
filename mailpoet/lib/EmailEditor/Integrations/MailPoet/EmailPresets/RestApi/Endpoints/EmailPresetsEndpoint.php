@@ -46,6 +46,18 @@ abstract class EmailPresetsEndpoint extends Endpoint {
     return $title;
   }
 
+  /**
+   * @return array{name: string, title: string, description: string, categories: string[]}
+   */
+  protected function getBuiltInPreset(Request $request): array {
+    $name = $request->getParam('name');
+    $preset = is_string($name) ? $this->controller->getBuiltInPreset($name) : null;
+    if (!$preset) {
+      throw new ApiException(__('The email preset does not exist.', 'mailpoet'), 404, 'mailpoet_email_preset_not_found');
+    }
+    return $preset;
+  }
+
   protected function presetResponse(int $presetId, bool $includeTrashed = false): Response {
     $preset = $this->controller->getPreset($presetId, $includeTrashed);
     if (!$preset) {
@@ -59,6 +71,7 @@ abstract class EmailPresetsEndpoint extends Endpoint {
     $author = $this->wp->getUserdata((int)$preset->post_author); // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
     return [
       'id' => $preset->ID,
+      'source' => EmailPresetsController::SOURCE_SAVED,
       'title' => $preset->post_title, // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
       'status' => $preset->post_status, // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
       'description' => (string)$this->wp->getPostMeta($preset->ID, EmailPresetPostType::META_DESCRIPTION, true),
