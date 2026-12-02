@@ -218,7 +218,15 @@ export function EmailTemplatesPage() {
     setSelection([]);
     setTab(next);
     if (next !== 'classic') {
-      setView((current) => ({ ...current, page: 1 }));
+      // The Trash holds only saved presets, so the Source filter is left out there.
+      setView((current) => ({
+        ...current,
+        page: 1,
+        filters:
+          next === 'trash'
+            ? current.filters?.filter((filter) => filter.field !== SOURCE_FIELD)
+            : current.filters,
+      }));
     }
   };
 
@@ -716,11 +724,13 @@ export function EmailTemplatesPage() {
                   </Button>
                 )}
                 <DataViews.Search label={__('Search presets', 'mailpoet')} />
-                <DataViews.FiltersToggle />
+                {group !== 'trash' && <DataViews.FiltersToggle />}
                 <DataViews.ViewConfig />
               </div>
             </div>
-            <DataViews.FiltersToggled className="mailpoet-dataviews__filters" />
+            {group !== 'trash' && (
+              <DataViews.FiltersToggled className="mailpoet-dataviews__filters" />
+            )}
             <DataViews.Layout />
             <DataViews.Footer />
           </DataViews>
