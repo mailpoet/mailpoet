@@ -170,7 +170,16 @@ class SubscriberSubscribeController {
     if ($this->hasUnexpectedFieldValues($data, $datePartsByFieldId)) {
       throw new UnexpectedValueException(__('An unknown error occurred.', 'mailpoet'));
     }
-    $data = $this->withoutIncompleteDates($data, $datePartsByFieldId);
+    $completeData = $this->withoutIncompleteDates($data, $datePartsByFieldId);
+    if (count($completeData) < count($data)) {
+      // A required date that was dropped above still has to stop the sign-up.
+      try {
+        $this->requiredCustomFieldValidator->validate($completeData, $form);
+      } catch (\Exception $e) {
+        throw new UnexpectedValueException($e->getMessage());
+      }
+    }
+    $data = $completeData;
     if ($submittedTimeZone !== null) {
       $data[SubscriberEntity::TIME_ZONE_FIELD_NAME] = $submittedTimeZone;
     }
