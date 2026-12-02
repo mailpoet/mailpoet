@@ -246,9 +246,22 @@ class EmailPresetsControllerTest extends \MailPoetTest {
     verify($copy->post_content)->stringContainsString('woocommerce/product-collection/cart-contents'); // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
   }
 
-  public function testItRendersABuiltInPreset(): void {
-    verify($this->controller->renderBuiltIn('welcome-email-content'))->stringContainsString('we are so glad to have you onboard');
-    verify($this->controller->renderBuiltIn('unknown-pattern'))->null();
+  public function testItRendersABuiltInPresetForTheCurrentUserLikeASavedOne(): void {
+    add_filter('mailpoet_email_editor_integration_register_pattern', function ($patternData) {
+      if ($patternData['name'] === 'mailpoet/welcome-email-content') {
+        $patternData['properties']['content'] = '<!-- wp:paragraph --><p>Hi <!--[mailpoet/subscriber-email]--></p><!-- /wp:paragraph -->';
+      }
+      return $patternData;
+    });
+    $builtIn = $this->controller->getBuiltInPreset('welcome-email-content');
+    $this->assertIsArray($builtIn);
+
+    $rendered = $this->controller->renderBuiltIn($builtIn);
+    $this->assertIsArray($rendered);
+
+    $userEmail = (new \WP_User($this->userId))->user_email; // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
+    verify($rendered['subject'])->equals('Welcome Email');
+    verify($rendered['html'])->stringContainsString('Hi ' . $userEmail);
   }
 
   public function testItOnlyAcceptsBlockEmailsAndPresetsAsSources(): void {
