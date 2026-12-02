@@ -126,7 +126,7 @@ class ServicesCheckerTest extends \MailPoetTest {
   /**
    * @dataProvider premiumKeyNoticeProvider
    */
-  public function testItRendersPremiumKeyNoticeForKeyState(array $keyState, ?string $expectedText, ?string $unexpectedText, bool $showsDate) {
+  public function testItRendersPremiumKeyNoticeForKeyState(array $keyState, ?string $expectedText, ?string $linkText, ?string $unexpectedText, bool $showsDate) {
     $this->settings->set(Bridge::PREMIUM_KEY_STATE_SETTING_NAME, $keyState);
     $checker = Stub::construct(ServicesChecker::class, [], ['isPremiumPluginActive' => true], $this);
     $output = $this->renderAdminNotices(function () use ($checker) {
@@ -136,9 +136,12 @@ class ServicesCheckerTest extends \MailPoetTest {
       verify($output)->equals('');
       return;
     }
-    // Text only: wp_kses() may write the link's attributes in a different order on some WordPress versions
+    // wp_kses() may write the link's attributes in a different order on some WordPress versions,
+    // so check the text without tags, and the link without its other attributes
     verify(strip_tags($output))->stringContainsString($expectedText);
     verify(substr_count($output, 'href="https://account.mailpoet.com/account"'))->equals(1);
+    // An <a> tag with the account URL among its attributes, wrapping exactly $linkText
+    verify(preg_match('#<a [^>]*href="https://account\.mailpoet\.com/account"[^>]*>' . preg_quote((string)$linkText, '#') . '</a>#', $output))->equals(1);
     verify($output)->stringNotContainsString((string)$unexpectedText);
     $date = (new DateTime())->formatDate(strtotime($keyState['data']['expire_at']));
     verify(strpos($output, $date) !== false)->equals($showsDate);
@@ -149,17 +152,20 @@ class ServicesCheckerTest extends \MailPoetTest {
       'future date: renew by that date' => [
         ['state' => Bridge::KEY_EXPIRING, 'data' => ['expire_at' => date('c', strtotime('+7 days'))]],
         'Your License Key for MailPoet is expiring!',
+        'renew your license',
         'We couldn’t renew',
         true,
       ],
       'past date: failed renewal, no date' => [
         ['state' => Bridge::KEY_EXPIRING, 'data' => ['expire_at' => date('c', strtotime('-3 days'))]],
         'We couldn’t renew your MailPoet Premium license because the payment didn’t go through. Update your payment details to keep getting automatic updates and Premium support.',
+        'Update your payment details',
         'is expiring',
         false,
       ],
       'paid: valid key, no notice' => [
         ['state' => Bridge::KEY_VALID, 'data' => []],
+        null,
         null,
         null,
         false,
