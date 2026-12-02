@@ -136,7 +136,8 @@ class ServicesCheckerTest extends \MailPoetTest {
       verify($output)->equals('');
       return;
     }
-    verify($output)->stringContainsString($expectedText);
+    // Text only: wp_kses() may write the link's attributes in a different order on some WordPress versions
+    verify(strip_tags($output))->stringContainsString($expectedText);
     verify(substr_count($output, 'href="https://account.mailpoet.com/account"'))->equals(1);
     verify($output)->stringNotContainsString((string)$unexpectedText);
     $date = (new DateTime())->formatDate(strtotime($keyState['data']['expire_at']));
@@ -153,7 +154,7 @@ class ServicesCheckerTest extends \MailPoetTest {
       ],
       'past date: failed renewal, no date' => [
         ['state' => Bridge::KEY_EXPIRING, 'data' => ['expire_at' => date('c', strtotime('-3 days'))]],
-        'We couldn’t renew your MailPoet Premium license because the payment didn’t go through. <a target="_blank" href="https://account.mailpoet.com/account">Update your payment details</a> to keep getting automatic updates and Premium support.',
+        'We couldn’t renew your MailPoet Premium license because the payment didn’t go through. Update your payment details to keep getting automatic updates and Premium support.',
         'is expiring',
         false,
       ],
