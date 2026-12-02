@@ -705,6 +705,8 @@ export function EmailTemplatesPage() {
             }
           >
             <div className="mailpoet-dataviews__toolbar">
+              {/* The Source filter is primary, so it is always shown here. */}
+              {group !== 'trash' && <DataViews.FiltersToggled />}
               <div className="mailpoet-dataviews__toolbar-end">
                 {group === 'trash' && counts.trash > 0 && (
                   <Button
@@ -719,13 +721,10 @@ export function EmailTemplatesPage() {
                   </Button>
                 )}
                 <DataViews.Search label={__('Search presets', 'mailpoet')} />
-                {group !== 'trash' && <DataViews.FiltersToggle />}
                 <DataViews.ViewConfig />
               </div>
             </div>
-            {group !== 'trash' && (
-              <DataViews.FiltersToggled className="mailpoet-dataviews__filters" />
-            )}
+
             <DataViews.Layout />
             <DataViews.Footer />
           </DataViews>
