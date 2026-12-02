@@ -432,9 +432,8 @@ class SubscriberSubscribeController {
    */
   private function isDateValue(array $value, array $expectedParts): bool {
     $parts = array_map('strval', array_keys($value));
-    sort($parts);
-    sort($expectedParts);
-    if ($parts !== $expectedParts) {
+    // A page cached before the field's format changed can still post a part the field no longer shows.
+    if (array_diff($expectedParts, $parts) !== [] || array_diff($parts, ['day', 'month', 'year']) !== []) {
       return false;
     }
     foreach ($value as $part) {
