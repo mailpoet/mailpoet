@@ -253,6 +253,7 @@ export function signupSection(context: SettingsContext): SettingsSection {
         ),
         link: {
           href: 'https://kb.mailpoet.com/article/182-add-a-captcha-to-subscription-forms',
+          label: __('How to protect your forms', 'mailpoet'),
         },
         Status: SpamProtectionBadge,
         fields: [
