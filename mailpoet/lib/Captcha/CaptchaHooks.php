@@ -5,21 +5,25 @@ namespace MailPoet\Captcha;
 use MailPoet\Captcha\Validator\CaptchaValidator;
 use MailPoet\Captcha\Validator\ValidationError;
 use MailPoet\Settings\SettingsController;
+use MailPoet\WP\Functions as WPFunctions;
 
 class CaptchaHooks {
 
   private SettingsController $settings;
   private CaptchaValidator $captchaValidator;
   private CaptchaRenderer $captchaRenderer;
+  private WPFunctions $wp;
 
   public function __construct(
     SettingsController $settings,
     CaptchaValidator $captchaValidator,
-    CaptchaRenderer $captchaRenderer
+    CaptchaRenderer $captchaRenderer,
+    WPFunctions $wp
   ) {
     $this->settings = $settings;
     $this->captchaValidator = $captchaValidator;
     $this->captchaRenderer = $captchaRenderer;
+    $this->wp = $wp;
   }
 
   public function isEnabled(): bool {
@@ -47,6 +51,7 @@ class CaptchaHooks {
   }
 
   private function render($formSelector, $referrer) {
+    $ajaxUrl = $this->wp->escJs($this->wp->adminUrl('admin-ajax.php'));
     // phpcs:disable WordPress.Security.EscapeOutput.HeredocOutputNotEscaped
     // phpcs:ignore PluginCheck.CodeAnalysis.Heredoc.NotAllowed -- Long inline HTML and JS; a heredoc keeps it readable.
     echo <<<HTML
@@ -66,7 +71,7 @@ class CaptchaHooks {
           form.insertAdjacentHTML('beforeend', '<input type="hidden" name="referrer_form_url" value="' + actionUrl + '">');
 
           // Submit the form to MP's AJAX endpoint
-          form.setAttribute('action', '/wp-admin/admin-ajax.php');
+          form.setAttribute('action', '$ajaxUrl');
 
           // Transform 'name' attr to 'data[name]' format
           form.querySelectorAll('input,select,textarea,button[name][value]').forEach(function (field) {
