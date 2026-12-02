@@ -51,7 +51,7 @@ class CaptchaHooks {
   }
 
   private function render($formSelector, $referrer) {
-    $ajaxUrl = $this->wp->escJs($this->wp->adminUrl('admin-ajax.php'));
+    $ajaxUrl = (string)$this->wp->wpJsonEncode($this->wp->adminUrl('admin-ajax.php'), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
     // phpcs:disable WordPress.Security.EscapeOutput.HeredocOutputNotEscaped
     // phpcs:ignore PluginCheck.CodeAnalysis.Heredoc.NotAllowed -- Long inline HTML and JS; a heredoc keeps it readable.
     echo <<<HTML
@@ -75,7 +75,7 @@ class CaptchaHooks {
           form.appendChild(referrerUrlField);
 
           // Submit the form to MP's AJAX endpoint
-          form.setAttribute('action', '$ajaxUrl');
+          form.setAttribute('action', $ajaxUrl);
 
           // Transform 'name' attr to 'data[name]' format
           form.querySelectorAll('input,select,textarea,button[name][value]').forEach(function (field) {
