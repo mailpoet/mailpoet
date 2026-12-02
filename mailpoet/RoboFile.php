@@ -13,6 +13,9 @@ class RoboFile extends \Robo\Tasks {
   /** @var int|null */
   private $releaseZipRunId;
 
+  /** @var string|null */
+  private $checkedReleaseSha;
+
   public function __construct() {
 
     // disable xdebug to avoid slowing down command execution
@@ -1197,12 +1200,13 @@ class RoboFile extends \Robo\Tasks {
 
   public function releaseMergePullRequest(string $branch) {
     $this->createGitHubController()
-      ->mergePullRequest(\MailPoetTasks\Release\GitHubController::PROJECT_MAILPOET, $branch);
+      ->mergePullRequest(\MailPoetTasks\Release\GitHubController::PROJECT_MAILPOET, $branch, $this->checkedReleaseSha);
     $this->say("Pull request for branch: '{$branch}' was successfully merged");
   }
 
   public function releaseCheckPullRequest($version) {
     $releaseSha = $this->createGitHubController()->checkReleasePullRequestPassed($version);
+    $this->checkedReleaseSha = $releaseSha;
     $this->createGitHubActionsController(\MailPoetTasks\Release\GitHubController::PROJECT_PREMIUM)
       ->checkFreeReleaseTestsPassed($releaseSha);
   }

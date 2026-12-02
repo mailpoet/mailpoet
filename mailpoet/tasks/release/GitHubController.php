@@ -173,16 +173,22 @@ class GitHubController {
     return true;
   }
 
-  public function mergePullRequest(string $project, string $branch): void {
+  public function mergePullRequest(string $project, string $branch, ?string $expectedSha = null): void {
     $githubProject = $this->getGithubPathByProject($project);
     $pullRequest = $this->findPullRequest($githubProject, $branch);
 
-    // The sha makes GitHub refuse the merge when the branch changed after we found the pull request.
+    // Merge only the commit that was checked. Without one, merge the commit found just now.
+    $sha = $expectedSha ?? $pullRequest['head']['sha'];
+    if ($sha !== $pullRequest['head']['sha']) {
+      throw new \Exception("Pull Request for branch '{$branch}' has new commits since it was checked");
+    }
+
+    // The sha makes GitHub refuse the merge when the branch changes after this point.
     $response = $this->httpClient->put(
       self::API_BASE_URI . "/{$githubProject}/pulls/{$pullRequest['number']}/merge",
       [
         'http_errors' => false,
-        'json' => ['merge_method' => 'rebase', 'sha' => $pullRequest['head']['sha']],
+        'json' => ['merge_method' => 'rebase', 'sha' => $sha],
       ]
     );
 
