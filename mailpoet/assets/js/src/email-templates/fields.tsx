@@ -14,6 +14,8 @@ export const presetFields: Field<ListedPreset>[] = [
     type: 'text',
     enableSorting: true,
     enableHiding: false,
+    // The server filters by source only.
+    filterBy: false,
     render: ({ item }) =>
       isSavedPreset(item) && item.status !== 'trash' ? (
         <a className="mailpoet-listing-title" href={item.edit_url}>
@@ -78,6 +80,7 @@ export const presetFields: Field<ListedPreset>[] = [
     label: __('Last modified', 'mailpoet'),
     type: 'datetime',
     enableSorting: true,
+    filterBy: false,
     // Built-in presets change with plugin updates.
     getValue: ({ item }) => (isSavedPreset(item) ? item.updated_at : null),
     render: ({ item }) =>
