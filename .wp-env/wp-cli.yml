@@ -1,0 +1,10 @@
+# Mapped into the site root by .wp-env.json. wp-env writes its own file only
+# when none exists, so this keeps its default too.
+apache_modules:
+  - mod_rewrite
+
+# WP-CLI 3 runs `wp plugin` and `wp theme` in admin context. On a new site,
+# WooCommerce then prints a database error while it is being activated, and
+# `wp plugin activate woocommerce` fails. Run commands in CLI context, as
+# WP-CLI 2 did.
+context: cli
