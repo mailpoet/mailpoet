@@ -100,6 +100,12 @@ jobs:
           mkdir plugin-build
           unzip -q mailpoet/mailpoet.zip -d plugin-build
 
+      # WP-CLI 3 runs with PHP's 128M and WordPress's 256M cap, which the check of
+      # MailPoet goes over. wp-env merges this file into the one the action writes.
+      - name: 'Raise the memory limit for Plugin Check'
+        run: |
+          echo '{ "config": { "WP_MEMORY_LIMIT": "1024M", "WP_MAX_MEMORY_LIMIT": "1024M" } }' > .wp-env.override.json
+
       # Errors fail the job. Warnings only show as annotations.
       - name: 'WP.org Plugin Check'
         uses: wordpress/plugin-check-action@10857da14b6c2246d15402b3e69f777edcf8c12e # v1.1.9
