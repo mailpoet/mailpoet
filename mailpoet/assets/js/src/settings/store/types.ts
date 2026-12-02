@@ -355,3 +355,7 @@ export type SaveResult = Extract<
   Action,
   { type: 'FULL_SAVE_DONE' | 'SAVE_FAILED' }
 >;
+
+// What actions return that report only a failure, such as recalculating
+// subscriber scores or opening the email editor.
+export type SaveFailed = Extract<Action, { type: 'SAVE_FAILED' }> | null;
