@@ -218,15 +218,7 @@ export function EmailTemplatesPage() {
     setSelection([]);
     setTab(next);
     if (next !== 'classic') {
-      // The Trash holds only saved presets, so the Source filter is left out there.
-      setView((current) => ({
-        ...current,
-        page: 1,
-        filters:
-          next === 'trash'
-            ? current.filters?.filter((filter) => filter.field !== SOURCE_FIELD)
-            : current.filters,
-      }));
+      setView((current) => ({ ...current, page: 1 }));
     }
   };
 
@@ -571,10 +563,13 @@ export function EmailTemplatesPage() {
     'No presets yet. Save an email as a preset from the email editor or the Emails page.',
     'mailpoet',
   );
-  if (view.search || view.filters?.length) {
+  // The Trash ignores the Source filter, so only a search narrows it.
+  if (group === 'trash') {
+    emptyMessage = view.search
+      ? __('No presets found.', 'mailpoet')
+      : __('The Trash is empty.', 'mailpoet');
+  } else if (view.search || view.filters?.length) {
     emptyMessage = __('No presets found.', 'mailpoet');
-  } else if (group === 'trash') {
-    emptyMessage = __('The Trash is empty.', 'mailpoet');
   }
 
   const paginationInfo = useMemo(
