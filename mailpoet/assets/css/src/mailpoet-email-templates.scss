@@ -96,3 +96,9 @@
     box-shadow: none;
   }
 }
+
+// The preview modal hides the page scrollbar, which made the cards jump wider
+// and back. This stylesheet loads only on the Email templates page.
+html {
+  scrollbar-gutter: stable;
+}
