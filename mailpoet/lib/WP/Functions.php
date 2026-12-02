@@ -717,6 +717,10 @@ class Functions {
     return wp_get_current_user();
   }
 
+  public function wpSetCurrentUser(int $userId) {
+    return wp_set_current_user($userId);
+  }
+
   public function wpGetImageMime($file) {
     return wp_get_image_mime($file);
   }
