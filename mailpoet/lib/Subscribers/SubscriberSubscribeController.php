@@ -166,9 +166,11 @@ class SubscriberSubscribeController {
       return is_numeric($formField['id']) ? "cf_{$formField['id']}" : $formField['id'];
     }, $form->getBlocksByTypes(FormEntity::FORM_FIELD_TYPES)));
     $data = array_intersect_key($data, array_flip($formFieldIds));
-    if ($this->hasUnexpectedFieldValues($data, $form)) {
+    $datePartsByFieldId = $this->getDatePartsByFieldId($form);
+    if ($this->hasUnexpectedFieldValues($data, $datePartsByFieldId)) {
       throw new UnexpectedValueException(__('An unknown error occurred.', 'mailpoet'));
     }
+    $data = $this->withoutIncompleteDates($data, $datePartsByFieldId);
     if ($submittedTimeZone !== null) {
       $data[SubscriberEntity::TIME_ZONE_FIELD_NAME] = $submittedTimeZone;
     }
@@ -404,10 +406,11 @@ class SubscriberSubscribeController {
   }
 
   /**
-   * Date fields post the parts their format shows (day, month, year) as separate values.
-   * Every other field posts one value.
+   * The parts each date field of the form shows (day, month, year), by field ID.
+   *
+   * @return array<string, string[]>
    */
-  private function hasUnexpectedFieldValues(array $data, FormEntity $form): bool {
+  private function getDatePartsByFieldId(FormEntity $form): array {
     $datePartsByFieldId = [];
     foreach ($form->getBlocksByTypes([FormEntity::DATE_BLOCK_TYPE]) as $dateBlock) {
       if (isset($dateBlock['id']) && is_numeric($dateBlock['id'])) {
@@ -415,11 +418,20 @@ class SubscriberSubscribeController {
         $datePartsByFieldId["cf_{$dateBlock['id']}"] = DateBlock::getPostedDateParts($params);
       }
     }
+    return $datePartsByFieldId;
+  }
+
+  /**
+   * Date fields post their day, month and year as separate values. Every other field posts one value.
+   *
+   * @param array<string, string[]> $datePartsByFieldId
+   */
+  private function hasUnexpectedFieldValues(array $data, array $datePartsByFieldId): bool {
     foreach ($data as $fieldId => $value) {
       if (!is_array($value)) {
         continue;
       }
-      if (!isset($datePartsByFieldId[$fieldId]) || !$this->isDateValue($value, $datePartsByFieldId[$fieldId])) {
+      if (!isset($datePartsByFieldId[$fieldId]) || !$this->isDateValue($value)) {
         return true;
       }
     }
@@ -428,12 +440,10 @@ class SubscriberSubscribeController {
 
   /**
    * @param array<mixed> $value
-   * @param string[] $expectedParts
    */
-  private function isDateValue(array $value, array $expectedParts): bool {
+  private function isDateValue(array $value): bool {
     $parts = array_map('strval', array_keys($value));
-    // A page cached before the field's format changed can still post a part the field no longer shows.
-    if (array_diff($expectedParts, $parts) !== [] || array_diff($parts, ['day', 'month', 'year']) !== []) {
+    if (array_diff($parts, ['day', 'month', 'year']) !== []) {
       return false;
     }
     foreach ($value as $part) {
@@ -442,6 +452,25 @@ class SubscriberSubscribeController {
       }
     }
     return true;
+  }
+
+  /**
+   * A page cached before a date field's format changed can post fewer or more parts than the field
+   * now shows. Extra parts are ignored when the date is saved; a date missing a part is not saved.
+   *
+   * @param array<string, string[]> $datePartsByFieldId
+   */
+  private function withoutIncompleteDates(array $data, array $datePartsByFieldId): array {
+    foreach ($datePartsByFieldId as $fieldId => $expectedParts) {
+      if (!isset($data[$fieldId]) || !is_array($data[$fieldId])) {
+        continue;
+      }
+      $parts = array_map('strval', array_keys($data[$fieldId]));
+      if (array_diff($expectedParts, $parts) !== []) {
+        unset($data[$fieldId]);
+      }
+    }
+    return $data;
   }
 
   private function validateCaptcha($captchaSettings, $data, FormEntity $form): array {

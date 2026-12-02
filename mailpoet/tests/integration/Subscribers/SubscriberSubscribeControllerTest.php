@@ -1094,6 +1094,46 @@ class SubscriberSubscribeControllerTest extends \MailPoetTest {
     verify($subscriberCustomField->getValue())->stringStartsWith('1990-03-01');
   }
 
+  public function testItSubscribesWithoutADateThatMissesAPartTheFieldShows(): void {
+    $this->settings->set('signup_confirmation.enabled', false);
+    $segment = $this->segmentsRepository->createOrUpdate('Segment 1');
+    $dateField = $this->createDateCustomField();
+    $form = $this->createForm($segment, [$dateField]);
+    $email = 'date-field-' . rand(0, 10000) . '@example.com';
+
+    $this->subscribeController->subscribe([
+      $this->obfuscatedEmail => $email,
+      $this->obfuscatedSegments => [$segment->getId()],
+      'form_id' => $form->getId(),
+      'cf_' . $dateField->getId() => ['month' => '3', 'year' => '1990'],
+    ]);
+
+    $subscriber = $this->subscribersRepository->findOneBy(['email' => $email]);
+    $this->assertInstanceOf(SubscriberEntity::class, $subscriber);
+    verify($subscriber->getSubscriberCustomField($dateField))->null();
+  }
+
+  public function testItKeepsAStoredDateWhenTheSubmittedDateMissesAPart(): void {
+    $this->settings->set('signup_confirmation.enabled', false);
+    $segment = $this->segmentsRepository->createOrUpdate('Segment 1');
+    $dateField = $this->createDateCustomField();
+    $form = $this->createForm($segment, [$dateField]);
+    $subscriber = (new SubscriberFactory())->withEmail('stored-date@example.com')->create();
+    $storedDate = new SubscriberCustomFieldEntity($subscriber, $dateField, '1985-07-04 00:00:00');
+    $this->entityManager->persist($storedDate);
+    $this->entityManager->flush();
+
+    $this->subscribeController->subscribe([
+      $this->obfuscatedEmail => 'stored-date@example.com',
+      $this->obfuscatedSegments => [$segment->getId()],
+      'form_id' => $form->getId(),
+      'cf_' . $dateField->getId() => ['month' => '3', 'year' => '1990'],
+    ]);
+
+    $this->entityManager->refresh($storedDate);
+    verify($storedDate->getValue())->equals('1985-07-04 00:00:00');
+  }
+
   /**
    * @dataProvider dataForDateValuesThatDoNotMatchTheDateType
    */
@@ -1121,7 +1161,6 @@ class SubscriberSubscribeControllerTest extends \MailPoetTest {
   public function dataForDateValuesThatDoNotMatchTheDateType(): array {
     return [
       'parts without names' => [['5', '3', '1990']],
-      'missing part' => [['month' => '3', 'year' => '1990']],
       'part no date field has' => [['day' => '5', 'month' => '3', 'year' => '1990', 'hour' => '1']],
       'several values in a part' => [['day' => ['5', '6'], 'month' => '3', 'year' => '1990']],
     ];
