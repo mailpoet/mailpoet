@@ -108,19 +108,12 @@ function SettingsForm({
       return undefined;
     }
     if (target !== initialTarget.current) {
-      // A card opens when its isOpened setting changes. The user may have
-      // closed a linked card since, so mark the closed ones closed first; the effect
-      // below opens it once that render is done.
-      const closed = target.open.filter(
-        (id) =>
-          document
-            .querySelector(`[data-card-id="${id}"]`)
-            ?.closest('.dataforms-layouts-card__field')
-            ?.querySelector('[aria-expanded]')
-            ?.getAttribute('aria-expanded') !== 'true',
-      );
+      // A card opens only when its isOpened setting changes, and the user may
+      // have closed a linked card since. Mark the linked cards closed first;
+      // the effect below opens them once that render is done.
       setOpenCards(
-        (current) => new Set([...current].filter((id) => !closed.includes(id))),
+        (current) =>
+          new Set([...current].filter((id) => !target.open.includes(id))),
       );
       setCardsToReopen(target.open);
     }
