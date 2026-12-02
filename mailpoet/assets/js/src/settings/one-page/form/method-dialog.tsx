@@ -67,7 +67,7 @@ export function MethodDialog({
     onApply(changes);
     const result = (await saveSettings()) as unknown as SaveResult;
     setIsSaving(false);
-    if (result?.type !== 'SAVE_DONE') {
+    if (result?.type !== 'FULL_SAVE_DONE') {
       // Keep the values from before the first failed save.
       setUndoApplied((previous) => merge({}, undo, previous));
       setErrors(result?.type === 'SAVE_FAILED' ? result.error ?? [] : []);
