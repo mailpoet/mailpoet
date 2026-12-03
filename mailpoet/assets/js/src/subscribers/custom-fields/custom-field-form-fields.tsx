@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { decodeEntities } from '@wordpress/html-entities';
 import { __, sprintf } from '@wordpress/i18n';
 import {
   Button,
@@ -37,7 +36,6 @@ export type CustomFieldFormData = {
   required: boolean;
   validate: string;
   checkboxValue: string;
-  storedCheckboxValue: string;
   checkboxChecked: boolean;
   options: CustomFieldFormOption[];
   dateType: string;
@@ -108,6 +106,12 @@ function getOptionValue(value: unknown, index: number): CustomFieldFormOption {
   };
 }
 
+// Don't decode all entities here: the server strips tags on save, so "&lt;name&gt;" would be lost.
+// The regex skips an "&amp;" that starts another encoded entity, such as "&amp;lt;".
+function decodeAmpersands(html: string): string {
+  return html.replace(/&amp;(?!#?\w+;)/g, '&');
+}
+
 export function getInitialCustomFieldFormData(
   dateSettings: CustomFieldDateSettings,
 ): CustomFieldFormData {
@@ -120,7 +124,6 @@ export function getInitialCustomFieldFormData(
     required: false,
     validate: '',
     checkboxValue: '',
-    storedCheckboxValue: '',
     checkboxChecked: false,
     options: [createOption(__('Option 1', 'mailpoet'))],
     dateType,
@@ -139,7 +142,6 @@ export function getCustomFieldFormDataFromCustomField(
   const values = Array.isArray(params.values)
     ? params.values.map(getOptionValue).filter((option) => option.value !== '')
     : [];
-  const storedCheckboxValue = values[0]?.value ?? '';
   const dateType = getStringParam(params, 'date_type', initialData.dateType);
 
   return {
@@ -150,8 +152,7 @@ export function getCustomFieldFormDataFromCustomField(
     required: isTruthyParam(params.required),
     validate: getStringParam(params, 'validate'),
     // The checkbox value is stored as HTML, the other values as plain text.
-    checkboxValue: decodeEntities(storedCheckboxValue),
-    storedCheckboxValue,
+    checkboxValue: decodeAmpersands(values[0]?.value ?? ''),
     checkboxChecked: values[0]?.isChecked ?? false,
     options: values.length > 0 ? values : initialData.options,
     dateType,
@@ -180,15 +181,9 @@ export function buildCustomFieldPayload(
   }
 
   if (data.type === 'checkbox') {
-    // The server strips tags, so decoded text like "<me@example.com>" would be lost.
-    // Unchanged text is sent as stored.
-    const isUnchanged =
-      data.checkboxValue === decodeEntities(data.storedCheckboxValue);
     params.values = [
       {
-        value: isUnchanged
-          ? data.storedCheckboxValue
-          : data.checkboxValue.trim(),
+        value: data.checkboxValue.trim(),
         is_checked: data.checkboxChecked ? '1' : '',
       },
     ];

@@ -1,10 +1,6 @@
-import { JSDOM } from 'jsdom';
-import {
-  buildCustomFieldPayload,
-  getCustomFieldFormDataFromCustomField,
-} from '../../../../assets/js/src/subscribers/custom-fields/custom-field-form-fields';
+import { getCustomFieldFormDataFromCustomField } from '../../../../assets/js/src/subscribers/custom-fields/custom-field-form-fields';
 
-const getFormData = (type: string, value = 'Terms &amp; conditions') =>
+const getFormData = (type: string, value: string) =>
   getCustomFieldFormDataFromCustomField(
     {
       id: 1,
@@ -23,51 +19,28 @@ const getFormData = (type: string, value = 'Terms &amp; conditions') =>
     { dateTypes: [], dateFormats: {} },
   );
 
-describe('custom field form data', () => {
-  let dom: JSDOM;
-
-  before(() => {
-    dom = new JSDOM('<!doctype html><html><body></body></html>');
-    global.document = dom.window.document;
+describe('getCustomFieldFormDataFromCustomField', () => {
+  it('shows "&amp;" in the checkbox value as "&"', () => {
+    expect(
+      getFormData('checkbox', 'Terms &amp; conditions, R&amp;D').checkboxValue,
+    ).to.equal('Terms & conditions, R&D');
   });
 
-  after(() => {
-    dom.window.close();
-    delete (global as { document?: unknown }).document;
+  it('keeps encoded angle brackets in the checkbox value', () => {
+    expect(
+      getFormData('checkbox', 'Contact &lt;me@example.com&gt;').checkboxValue,
+    ).to.equal('Contact &lt;me@example.com&gt;');
   });
 
-  it('shows the checkbox value as text, not as HTML entities', () => {
-    expect(getFormData('checkbox').checkboxValue).to.equal(
-      'Terms & conditions',
-    );
+  it('keeps "&amp;" that would become part of another entity', () => {
+    expect(
+      getFormData('checkbox', '&amp;lt;b&amp;gt; &amp;#60;').checkboxValue,
+    ).to.equal('&amp;lt;b&amp;gt; &amp;#60;');
   });
 
   it('keeps radio options as stored', () => {
-    expect(getFormData('radio').options[0].value).to.equal(
-      'Terms &amp; conditions',
-    );
-  });
-
-  it('saves the stored checkbox value when its text is not changed', () => {
-    const data = getFormData('checkbox', 'Contact &lt;me@example.com&gt;');
-
-    const { params } = buildCustomFieldPayload({ ...data, name: 'New name' });
-
-    expect(params.values).to.deep.equal([
-      { value: 'Contact &lt;me@example.com&gt;', is_checked: '' },
-    ]);
-  });
-
-  it('saves the new checkbox value when its text is changed', () => {
-    const data = getFormData('checkbox');
-
-    const { params } = buildCustomFieldPayload({
-      ...data,
-      checkboxValue: 'Terms & privacy',
-    });
-
-    expect(params.values).to.deep.equal([
-      { value: 'Terms & privacy', is_checked: '' },
-    ]);
+    expect(
+      getFormData('radio', 'Terms &amp; conditions').options[0].value,
+    ).to.equal('Terms &amp; conditions');
   });
 });
