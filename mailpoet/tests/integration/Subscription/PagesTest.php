@@ -695,7 +695,7 @@ class PagesTest extends \MailPoetTest {
 
   public function testManageContentShowsSubscriberOfConfirmedWpUserLink(): void {
     $wpUserId = $this->createWpUserLinkedToSubscriber();
-    $this->wpUserSubscriberLink->confirm($wpUserId);
+    $this->wpUserSubscriberLink->confirm($wpUserId, (string)$this->subscriber->getEmail());
     wp_set_current_user($wpUserId);
 
     $content = $this->getPages()->init()->getManageContent();
@@ -717,7 +717,7 @@ class PagesTest extends \MailPoetTest {
 
   public function testManageLinkIsShownForConfirmedWpUserLink(): void {
     $wpUserId = $this->createWpUserLinkedToSubscriber();
-    $this->wpUserSubscriberLink->confirm($wpUserId);
+    $this->wpUserSubscriberLink->confirm($wpUserId, (string)$this->subscriber->getEmail());
     wp_set_current_user($wpUserId);
 
     $link = $this->getPages()->init()->getManageLink([]);
@@ -749,6 +749,30 @@ class PagesTest extends \MailPoetTest {
     $this->getPages()->init(Pages::ACTION_MANAGE, $otherData)->getManageContent();
 
     verify($this->wpUserSubscriberLink->isUnconfirmed($wpUserId))->true();
+  }
+
+  public function testOpeningManagePageOfOldAddressKeepsWpUserLinkOfNewAddressUnconfirmed(): void {
+    global $wpdb;
+    $wpUserId = $this->createWpUserLinkedToSubscriber();
+    $newEmail = 'new-' . $this->subscriber->getEmail();
+    $wpdb->update($wpdb->users, ['user_email' => $newEmail], ['ID' => $wpUserId]);
+    clean_user_cache($wpUserId);
+    $this->wpUserSubscriberLink->markUnconfirmed($wpUserId, $newEmail);
+    wp_set_current_user($wpUserId);
+
+    $this->getPages()->init(Pages::ACTION_MANAGE, $this->testData)->getManageContent();
+
+    verify($this->wpUserSubscriberLink->isUnconfirmed($wpUserId))->true();
+  }
+
+  public function testConfirmingSubscriptionConfirmsWpUserLink(): void {
+    $wpUserId = $this->createWpUserLinkedToSubscriber();
+    $this->wpUserSubscriberLink->markUnconfirmed($wpUserId, (string)$this->subscriber->getEmail());
+    wp_set_current_user($wpUserId);
+
+    $this->getPages()->init(false, $this->testData, false, false)->confirm();
+
+    verify($this->wpUserSubscriberLink->isUnconfirmed($wpUserId))->false();
   }
 
   public function testWindowTitleCanBeCalledWithSingleArgument() {

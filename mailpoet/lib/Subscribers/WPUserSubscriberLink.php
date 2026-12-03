@@ -5,8 +5,9 @@ namespace MailPoet\Subscribers;
 use MailPoet\WP\Functions as WPFunctions;
 
 /**
- * Tracks WordPress users linked to an existing subscriber whose email address
- * they haven't confirmed yet.
+ * Tracks WordPress users linked to a subscriber whose email address they
+ * haven't confirmed yet: an existing subscriber, an address the user set up
+ * themselves, or a new address the user changed to.
  *
  * Stores the address the user was linked with, as a per-site user option
  * because subscribers are per site. A confirmation counts only while the user
@@ -29,12 +30,20 @@ class WPUserSubscriberLink {
   }
 
   public function isUnconfirmed(int $wpUserId): bool {
-    return (bool)$this->wp->getUserOption(self::UNCONFIRMED_OPTION, $wpUserId);
+    return $this->getUnconfirmedEmail($wpUserId) !== null;
   }
 
-  public function confirm(int $wpUserId): void {
+  public function getUnconfirmedEmail(int $wpUserId): ?string {
     $linkedEmail = $this->wp->getUserOption(self::UNCONFIRMED_OPTION, $wpUserId);
-    if (!is_string($linkedEmail) || $linkedEmail === '') {
+    return is_string($linkedEmail) && $linkedEmail !== '' ? $linkedEmail : null;
+  }
+
+  /**
+   * @param string $confirmedEmail The address the user just proved they can read.
+   */
+  public function confirm(int $wpUserId, string $confirmedEmail): void {
+    $linkedEmail = $this->getUnconfirmedEmail($wpUserId);
+    if ($linkedEmail === null || strtolower($confirmedEmail) !== $linkedEmail) {
       return;
     }
     $wpUser = $this->wp->getUserdata($wpUserId);
@@ -63,13 +72,17 @@ class WPUserSubscriberLink {
     if (!$wpUser instanceof \WP_User) {
       return;
     }
-    $this->confirm((int)$wpUser->ID); // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
+    $this->confirm((int)$wpUser->ID, $wpUser->user_email); // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
   }
 
   /**
    * @param int|string $wpUserId
    */
   public function confirmOnEmailVerified($wpUserId): void {
-    $this->confirm((int)$wpUserId);
+    $wpUser = $this->wp->getUserdata((int)$wpUserId);
+    if (!$wpUser instanceof \WP_User) {
+      return;
+    }
+    $this->confirm((int)$wpUser->ID, $wpUser->user_email); // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
   }
 }
