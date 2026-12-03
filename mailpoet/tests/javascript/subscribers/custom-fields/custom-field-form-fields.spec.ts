@@ -1,14 +1,17 @@
 import { JSDOM } from 'jsdom';
-import { getCustomFieldFormDataFromCustomField } from '../../../../assets/js/src/subscribers/custom-fields/custom-field-form-fields';
+import {
+  buildCustomFieldPayload,
+  getCustomFieldFormDataFromCustomField,
+} from '../../../../assets/js/src/subscribers/custom-fields/custom-field-form-fields';
 
-const getFormData = (type: string) =>
+const getFormData = (type: string, value = 'Terms &amp; conditions') =>
   getCustomFieldFormDataFromCustomField(
     {
       id: 1,
       name: 'Consent',
       label: 'Consent',
       type,
-      params: { values: [{ value: 'Terms &amp; conditions' }] },
+      params: { values: [{ value }] },
       required: false,
       subscribers_count: 0,
       forms_count: 0,
@@ -20,7 +23,7 @@ const getFormData = (type: string) =>
     { dateTypes: [], dateFormats: {} },
   );
 
-describe('getCustomFieldFormDataFromCustomField', () => {
+describe('custom field form data', () => {
   let dom: JSDOM;
 
   before(() => {
@@ -43,5 +46,28 @@ describe('getCustomFieldFormDataFromCustomField', () => {
     expect(getFormData('radio').options[0].value).to.equal(
       'Terms &amp; conditions',
     );
+  });
+
+  it('saves the stored checkbox value when its text is not changed', () => {
+    const data = getFormData('checkbox', 'Contact &lt;me@example.com&gt;');
+
+    const { params } = buildCustomFieldPayload({ ...data, name: 'New name' });
+
+    expect(params.values).to.deep.equal([
+      { value: 'Contact &lt;me@example.com&gt;', is_checked: '' },
+    ]);
+  });
+
+  it('saves the new checkbox value when its text is changed', () => {
+    const data = getFormData('checkbox');
+
+    const { params } = buildCustomFieldPayload({
+      ...data,
+      checkboxValue: 'Terms & privacy',
+    });
+
+    expect(params.values).to.deep.equal([
+      { value: 'Terms & privacy', is_checked: '' },
+    ]);
   });
 });
