@@ -177,6 +177,42 @@ class WPTest extends \MailPoetTest {
     verify($this->wpUserSubscriberLink->isUnconfirmed($id))->false();
   }
 
+  /**
+   * @dataProvider providerConfirmations
+   */
+  public function testConfirmingPendingAddressDoesNotSendConfirmationEmail(string $confirmation): void {
+    $this->settings->set('sender', ['address' => 'sender@mailpoet.com', 'name' => 'Sender']);
+    $this->settings->set('signup_confirmation.enabled', '1');
+    $this->settings->set('subscribe.on_register.enabled', '1');
+    $randomNumber = rand();
+    $email = 'user-sync-test' . $randomNumber . '@example.com';
+    $id = $this->insertUser($randomNumber);
+    $this->setCurrentUser('admin', $id);
+    $this->wpSegment->synchronizeUser($id);
+    $this->setCurrentUser('self', $id);
+    wp_update_user(['ID' => $id, 'user_email' => 'changed-' . $email]);
+    $subscriber = $this->subscribersRepository->findOneBy(['wpUserId' => $id]);
+    $this->assertInstanceOf(SubscriberEntity::class, $subscriber);
+    verify($subscriber->getStatus())->equals(SubscriberEntity::STATUS_UNCONFIRMED);
+    $confirmationsCount = $subscriber->getConfirmationsCount();
+    $this->diContainer->get(ConfirmationEmailMailer::class)->clearSentEmailsCache();
+
+    $this->setCurrentUser('guest', $id);
+    if ($confirmation === 'password_reset') {
+      $wpUser = get_userdata($id);
+      $this->assertInstanceOf(\WP_User::class, $wpUser);
+      do_action('password_reset', $wpUser, 'new-password');
+    } else {
+      do_action('woocommerce_customer_email_verified', $id);
+    }
+
+    $this->entityManager->clear();
+    $subscriber = $this->subscribersRepository->findOneBy(['wpUserId' => $id]);
+    $this->assertInstanceOf(SubscriberEntity::class, $subscriber);
+    verify($subscriber->getEmail())->equals('changed-' . $email);
+    verify($subscriber->getConfirmationsCount())->equals($confirmationsCount);
+  }
+
   public static function providerConfirmations(): array {
     return [
       'password reset' => ['password_reset'],
