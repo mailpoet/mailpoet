@@ -9,8 +9,19 @@ type SenderContextValue = {
   partiallyVerifiedDomains: string[];
   addAuthorizedEmail: (email: string) => void;
   addVerifiedDomain: (domain: string) => void;
+  // Reads them again from the server, after a new key changed them.
+  refresh: () => Promise<void>;
   // A modal to open on load, from links such as #/basics/authorizedEmailModal.
   showModal?: string;
+};
+
+// What the settings endpoint's getSenderAuthorization returns. Without the
+// Sending Service, sender_restrictions is an empty list.
+type SenderAuthorization = {
+  authorized_emails: string[];
+  verified_sender_domains: string[];
+  partially_verified_sender_domains: string[];
+  sender_restrictions: Window['mailpoet_sender_restrictions'] | [];
 };
 
 const SenderContext = createContext<SenderContextValue>(null);
@@ -30,19 +41,43 @@ export function SenderProvider({
   const [verifiedDomains, setVerifiedDomains] = useState(
     () => window.mailpoet_verified_sender_domains ?? [],
   );
+  const [partiallyVerifiedDomains, setPartiallyVerifiedDomains] = useState(
+    () => window.mailpoet_partially_verified_sender_domains ?? [],
+  );
   const value = useMemo(
     () => ({
       authorizedEmails,
       verifiedDomains,
-      partiallyVerifiedDomains:
-        window.mailpoet_partially_verified_sender_domains ?? [],
+      partiallyVerifiedDomains,
       addAuthorizedEmail: (email: string) =>
         setAuthorizedEmails((emails) => [...emails, email]),
       addVerifiedDomain: (domain: string) =>
         setVerifiedDomains((domains) => [...domains, domain]),
+      refresh: async () => {
+        const response: { data: SenderAuthorization } =
+          await MailPoet.Ajax.post({
+            api_version: MailPoet.apiVersion,
+            endpoint: 'settings',
+            action: 'getSenderAuthorization',
+          });
+        const { data } = response;
+        // Other parts of the page read these from the page load.
+        window.mailpoet_authorized_emails = data.authorized_emails;
+        window.mailpoet_verified_sender_domains = data.verified_sender_domains;
+        window.mailpoet_partially_verified_sender_domains =
+          data.partially_verified_sender_domains;
+        window.mailpoet_sender_restrictions = Array.isArray(
+          data.sender_restrictions,
+        )
+          ? undefined
+          : data.sender_restrictions;
+        setAuthorizedEmails(data.authorized_emails);
+        setVerifiedDomains(data.verified_sender_domains);
+        setPartiallyVerifiedDomains(data.partially_verified_sender_domains);
+      },
       showModal,
     }),
-    [authorizedEmails, verifiedDomains, showModal],
+    [authorizedEmails, verifiedDomains, partiallyVerifiedDomains, showModal],
   );
   return (
     <SenderContext.Provider value={value}>{children}</SenderContext.Provider>

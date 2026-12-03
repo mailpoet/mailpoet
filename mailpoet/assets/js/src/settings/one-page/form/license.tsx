@@ -1,10 +1,14 @@
 import { __, sprintf } from '@wordpress/i18n';
 import { dateI18n } from '@wordpress/date';
+import { select } from '@wordpress/data';
 import { Button, Notice, Stack } from '@wordpress/ui';
 import { useSelector, useSetting } from 'settings/store/hooks';
+import { STORE_NAME } from 'settings/store/store-name';
 import { KeyInput } from 'common/premium-key/key-input';
 import { useKeyVerification } from 'common/premium-key/key-activation-button';
+import { FromAddressModal } from '../../pages/key-activation/key-activation';
 import { hasKeyProblem, isKeyValidForMss } from '../key-status';
+import { useSenderContext } from './sender-context';
 import { getLicenseStatus, LicenseStatus } from './license-status';
 import { ExternalLink, StatusBadge } from './parts';
 
@@ -98,10 +102,11 @@ export function useIsSendingPausedByKey(): boolean {
 
 export function LicenseKeyControl() {
   const isPaused = useIsSendingPausedByKey();
-  // The button shows that it's busy, so no full-page overlay.
+  // The page shows the new key state without reloading.
   const { verifyKey, isDisabled, isVerifying, messages } = useKeyVerification({
-    showLoadingOverlay: false,
+    inPlace: true,
   });
+  const { addAuthorizedEmail, refresh } = useSenderContext();
   return (
     <div className="mailpoet-settings-license-key">
       {isPaused && <SendingPausedNotice />}
@@ -123,8 +128,17 @@ export function LicenseKeyControl() {
           className="mailpoet-verify-key-button"
           disabled={isDisabled || isVerifying}
           loading={isVerifying}
-          onClick={() => {
-            void verifyKey();
+          onClick={async () => {
+            await verifyKey();
+            window.mailpoet_mss_key_valid = isKeyValidForMss(
+              select(STORE_NAME).getKeyActivationState().mssStatus,
+            );
+            try {
+              await refresh();
+            } catch {
+              // The sender data is out of date; the page load reads it again.
+              window.location.reload();
+            }
           }}
         >
           {__('Verify', 'mailpoet')}
@@ -137,6 +151,7 @@ export function LicenseKeyControl() {
           {__('Get your activation key', 'mailpoet')}
         </ExternalLink>
       </p>
+      <FromAddressModal onAuthorized={addAuthorizedEmail} />
     </div>
   );
 }

@@ -29,11 +29,12 @@ const reloadPageAfterKeyActivation = (): boolean => {
   return true;
 };
 
-// Verifies the entered key, then reloads the Settings page. Pages with
-// their own busy state turn off the full-page loading overlay.
+// Verifies the entered key, then reloads the Settings page. A page that
+// shows the new key state itself turns off the reload and the full-page
+// loading overlay.
 export function useKeyVerification({
-  showLoadingOverlay = true,
-}: { showLoadingOverlay?: boolean } = {}) {
+  inPlace = false,
+}: { inPlace?: boolean } = {}) {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { notices } = useContext<any>(GlobalContext);
   const state = useSelector('getKeyActivationState');
@@ -83,7 +84,7 @@ export function useKeyVerification({
       premiumInstallationStatus: null,
     });
     setIsVerifying(true);
-    if (showLoadingOverlay) {
+    if (!inPlace) {
       MailPoet.Modal.loading(true);
     }
     void setState({ inProgress: true });
@@ -96,14 +97,14 @@ export function useKeyVerification({
     }
     await verifyPremiumKey(state.key);
     void setState({ inProgress: false });
-    if (showLoadingOverlay) {
+    if (!inPlace) {
       MailPoet.Modal.loading(false);
     }
     saveStateFromAddressModalCanBeShown(true);
     // pending approval refresh link should only show on refresh of the page and should get hidden after the refresh button is clicked
     setShowRefreshMessage(false);
     // The page reloads on Settings, so it stays busy until then.
-    if (!reloadPageAfterKeyActivation()) {
+    if (inPlace || !reloadPageAfterKeyActivation()) {
       setIsVerifying(false);
     }
   };
