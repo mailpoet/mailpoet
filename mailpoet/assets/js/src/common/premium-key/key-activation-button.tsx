@@ -20,18 +20,20 @@ type KeyActivationButtonPropType = {
   hideMessages?: boolean;
 };
 
-const reloadPageAfterKeyActivation = () => {
-  if (!window.location.href.includes('page=mailpoet-settings')) return; // only reload on settings page
+// Returns whether the page reloads.
+const reloadPageAfterKeyActivation = (): boolean => {
+  if (!window.location.href.includes('page=mailpoet-settings')) return false; // only reload on settings page
   // Reopen the key activation on reload so the result stays visible.
   window.history.replaceState(null, '', '#/premium');
   setTimeout(() => window.location.reload(), 100); // using setTimeout to add a little delay
+  return true;
 };
 
-export function KeyActivationButton({
-  label,
-  isFullWidth = false,
-  hideMessages = false,
-}: KeyActivationButtonPropType) {
+// Verifies the entered key, then reloads the Settings page. Pages with
+// their own busy state turn off the full-page loading overlay.
+export function useKeyVerification({
+  showLoadingOverlay = true,
+}: { showLoadingOverlay?: boolean } = {}) {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { notices } = useContext<any>(GlobalContext);
   const state = useSelector('getKeyActivationState');
@@ -40,6 +42,7 @@ export function KeyActivationButton({
   const verifyPremiumKey = useAction('verifyPremiumKey');
   const sendCongratulatoryMssEmail = useAction('sendCongratulatoryMssEmail');
   const [apiKeyState] = useSetting('mta', 'mailpoet_api_key_state', 'data');
+  const [isVerifying, setIsVerifying] = useState(false);
 
   const saveStateFromAddressModalCanBeShown = (status: boolean) => {
     sessionStorage.setItem(
@@ -61,7 +64,7 @@ export function KeyActivationButton({
     apiKeyState &&
     (apiKeyState as KeyState).is_approved === false;
 
-  const buttonIsDisabled = state.key === '' || state.key === null;
+  const isDisabled = state.key === '' || state.key === null;
   const [showRefreshMessage, setShowRefreshMessage] = useState(true);
 
   const verifyKey = async () => {
@@ -79,7 +82,10 @@ export function KeyActivationButton({
       premiumStatus: null,
       premiumInstallationStatus: null,
     });
-    MailPoet.Modal.loading(true);
+    setIsVerifying(true);
+    if (showLoadingOverlay) {
+      MailPoet.Modal.loading(true);
+    }
     void setState({ inProgress: true });
     // Re-verifying a key that already works with MSS keeps the current sending method
     await verifyMssKey(state.key, true);
@@ -90,13 +96,38 @@ export function KeyActivationButton({
     }
     await verifyPremiumKey(state.key);
     void setState({ inProgress: false });
-    MailPoet.Modal.loading(false);
+    if (showLoadingOverlay) {
+      MailPoet.Modal.loading(false);
+    }
     saveStateFromAddressModalCanBeShown(true);
     // pending approval refresh link should only show on refresh of the page and should get hidden after the refresh button is clicked
     setShowRefreshMessage(false);
-    reloadPageAfterKeyActivation();
+    // The page reloads on Settings, so it stays busy until then.
+    if (!reloadPageAfterKeyActivation()) {
+      setIsVerifying(false);
+    }
   };
 
+  const messages =
+    state.isKeyValid !== null
+      ? Messages(
+          state,
+          showPendingApprovalNotice,
+          activationCallback,
+          verifyKey,
+          showRefreshMessage,
+        )
+      : null;
+
+  return { verifyKey, isDisabled, isVerifying, messages };
+}
+
+export function KeyActivationButton({
+  label,
+  isFullWidth = false,
+  hideMessages = false,
+}: KeyActivationButtonPropType) {
+  const { verifyKey, isDisabled, messages } = useKeyVerification();
   return (
     <>
       <Button
@@ -104,19 +135,11 @@ export function KeyActivationButton({
         type="button"
         onClick={verifyKey}
         isFullWidth={isFullWidth}
-        isDisabled={buttonIsDisabled}
+        isDisabled={isDisabled}
       >
         {label}
       </Button>
-      {!hideMessages &&
-        state.isKeyValid !== null &&
-        Messages(
-          state,
-          showPendingApprovalNotice,
-          activationCallback,
-          verifyKey,
-          showRefreshMessage,
-        )}
+      {!hideMessages && messages}
     </>
   );
 }

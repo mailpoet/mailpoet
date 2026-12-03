@@ -41,14 +41,7 @@ const premiumTabGetKey = ReactStringReplace(
   ),
 );
 
-// After a key starts working with the Sending Service, MailPoet asks for a
-// sender address it may send from.
-export function FromAddressModal({
-  onAuthorized,
-}: {
-  // Lets the page know about the authorized address.
-  onAuthorized?: (address: string) => void;
-} = {}) {
+export function KeyActivation({ subscribersCount }: Props) {
   const state = useSelector('getKeyActivationState');
   const setState = useAction('updateKeyActivationState');
   const sendCongratulatoryMssEmail = useAction('sendCongratulatoryMssEmail');
@@ -66,7 +59,6 @@ export function FromAddressModal({
       ['sender', 'address'],
       ['authorized_emails_addresses_check'],
     ]);
-    onAuthorized?.(address);
   };
 
   const showFromAddressModal =
@@ -77,22 +69,6 @@ export function FromAddressModal({
     state.mssStatus === MssStatus.VALID_MSS_ACTIVE &&
     (!senderAddress || unauthorizedAddresses);
 
-  if (!showFromAddressModal) {
-    return null;
-  }
-  return (
-    <SetFromAddressModal
-      onRequestClose={() => {
-        void setState({ fromAddressModalCanBeShown: false });
-        void sendCongratulatoryMssEmail();
-        sessionStorage.removeItem('mailpoet_from_address_modal_can_be_shown');
-      }}
-      setAuthorizedAddress={setAuthorizedAddress}
-    />
-  );
-}
-
-export function KeyActivation({ subscribersCount }: Props) {
   return (
     <div className="mailpoet-settings-grid">
       <Label
@@ -127,7 +103,18 @@ export function KeyActivation({ subscribersCount }: Props) {
         <KeyInput />
         <KeyActivationButton label={t('premiumTabVerifyButton')} />
       </Inputs>
-      <FromAddressModal />
+      {showFromAddressModal && (
+        <SetFromAddressModal
+          onRequestClose={() => {
+            void setState({ fromAddressModalCanBeShown: false });
+            void sendCongratulatoryMssEmail();
+            sessionStorage.removeItem(
+              'mailpoet_from_address_modal_can_be_shown',
+            );
+          }}
+          setAuthorizedAddress={setAuthorizedAddress}
+        />
+      )}
     </div>
   );
 }
