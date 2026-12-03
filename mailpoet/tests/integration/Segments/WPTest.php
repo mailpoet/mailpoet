@@ -142,7 +142,10 @@ class WPTest extends \MailPoetTest {
     ];
   }
 
-  public function testSynchronizeUserKeepsEmailWhenUserChangesOwnEmailUntilTheyConfirmIt(): void {
+  /**
+   * @dataProvider providerConfirmations
+   */
+  public function testSynchronizeUserKeepsEmailWhenUserChangesOwnEmailUntilTheyConfirmIt(string $confirmation): void {
     $randomNumber = rand();
     $email = 'user-sync-test' . $randomNumber . '@example.com';
     $id = $this->insertUser($randomNumber);
@@ -158,16 +161,27 @@ class WPTest extends \MailPoetTest {
     verify($subscriber->getEmail())->equals($email);
     verify($this->wpUserSubscriberLink->isUnconfirmed($id))->true();
 
-    $wpUser = get_userdata($id);
-    $this->assertInstanceOf(\WP_User::class, $wpUser);
-    do_action('password_reset', $wpUser, 'new-password');
-    wp_update_user(['ID' => $id, 'first_name' => 'Changed']);
+    $this->setCurrentUser('guest', $id);
+    if ($confirmation === 'password_reset') {
+      $wpUser = get_userdata($id);
+      $this->assertInstanceOf(\WP_User::class, $wpUser);
+      do_action('password_reset', $wpUser, 'new-password');
+    } else {
+      do_action('woocommerce_customer_email_verified', $id);
+    }
 
     $this->entityManager->clear();
     $subscriber = $this->subscribersRepository->findOneBy(['wpUserId' => $id]);
     $this->assertInstanceOf(SubscriberEntity::class, $subscriber);
     verify($subscriber->getEmail())->equals('changed-' . $email);
     verify($this->wpUserSubscriberLink->isUnconfirmed($id))->false();
+  }
+
+  public static function providerConfirmations(): array {
+    return [
+      'password reset' => ['password_reset'],
+      'WooCommerce email verification' => ['woocommerce_customer_email_verified'],
+    ];
   }
 
   public function testSynchronizeUserCopiesEmailChangedByAdmin(): void {

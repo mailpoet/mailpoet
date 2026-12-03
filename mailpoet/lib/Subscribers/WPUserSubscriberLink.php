@@ -40,17 +40,19 @@ class WPUserSubscriberLink {
 
   /**
    * @param string $confirmedEmail The address the user just proved they can read.
+   * @return bool Whether the link was waiting on that address and is now confirmed.
    */
-  public function confirm(int $wpUserId, string $confirmedEmail): void {
+  public function confirm(int $wpUserId, string $confirmedEmail): bool {
     $linkedEmail = $this->getUnconfirmedEmail($wpUserId);
     if ($linkedEmail === null || strtolower($confirmedEmail) !== $linkedEmail) {
-      return;
+      return false;
     }
     $wpUser = $this->wp->getUserdata($wpUserId);
     if (!$wpUser instanceof \WP_User || strtolower($wpUser->user_email) !== $linkedEmail) { // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
-      return;
+      return false;
     }
     $this->clear($wpUserId);
+    return true;
   }
 
   /**
@@ -63,26 +65,5 @@ class WPUserSubscriberLink {
 
   public function clear(int $wpUserId): void {
     $this->wp->deleteUserOption($wpUserId, self::UNCONFIRMED_OPTION);
-  }
-
-  /**
-   * @param \WP_User $wpUser
-   */
-  public function confirmOnPasswordReset($wpUser): void {
-    if (!$wpUser instanceof \WP_User) {
-      return;
-    }
-    $this->confirm((int)$wpUser->ID, $wpUser->user_email); // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
-  }
-
-  /**
-   * @param int|string $wpUserId
-   */
-  public function confirmOnEmailVerified($wpUserId): void {
-    $wpUser = $this->wp->getUserdata((int)$wpUserId);
-    if (!$wpUser instanceof \WP_User) {
-      return;
-    }
-    $this->confirm((int)$wpUser->ID, $wpUser->user_email); // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
   }
 }
