@@ -318,15 +318,18 @@ class WP {
     $isEmailChange = $oldWpUserData instanceof \WP_User
       && strtolower($oldWpUserData->user_email) !== strtolower($wpUser->user_email); // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
 
-    // An account that never confirmed its subscriber's address doesn't take that subscriber to a new address
-    if (
-      $subscriber instanceof SubscriberEntity
-      && $isChangedByUser
-      && $isEmailChange
-      && $this->wpUserSubscriberLink->getUnconfirmedEmail($wpUserId) === strtolower((string)$subscriber->getEmail())
-    ) {
-      $this->releaseSubscriber($subscriber);
-      $subscriber = null;
+    if ($subscriber instanceof SubscriberEntity && $isEmailChange) {
+      $subscriberEmail = strtolower((string)$subscriber->getEmail());
+      if ($this->wpUserSubscriberLink->getUnconfirmedEmail($wpUserId) === $subscriberEmail) {
+        // An account that never confirmed its subscriber's address doesn't take that subscriber to a new address
+        $this->releaseSubscriber($subscriber);
+        $subscriber = null;
+      } elseif ($isAddressUnconfirmed && strtolower($wpUser->user_email) !== $subscriberEmail) { // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
+        // The subscriber keeps its confirmed address until the user confirms the new one
+        $this->wpUserSubscriberLink->markUnconfirmed($wpUserId, $wpUser->user_email); // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
+      } else {
+        $this->wpUserSubscriberLink->clear($wpUserId);
+      }
     }
 
     // find subscriber by email when is null
@@ -343,12 +346,9 @@ class WP {
       }
       if ($isAddressUnconfirmed) {
         $this->wpUserSubscriberLink->markUnconfirmed($wpUserId, $wpUser->user_email); // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
-      } elseif (!$subscriber instanceof SubscriberEntity || $isChangedByUser) {
+      } else {
         $this->wpUserSubscriberLink->clear($wpUserId);
       }
-    } elseif ($isAddressUnconfirmed && $isEmailChange) {
-      // The subscriber keeps its address until the user confirms the new one
-      $this->wpUserSubscriberLink->markUnconfirmed($wpUserId, $wpUser->user_email); // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
     }
 
     // get first name & last name
