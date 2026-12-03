@@ -498,7 +498,7 @@ class WooCommerceTest extends \MailPoetTest {
   }
 
   public function testItSynchronizesFirstNamesForGuestCustomers(): void {
-    $guest = $this->insertGuestCustomer(null, ['first_name' => '']);
+    $guest = $this->insertGuestCustomer(null, ['first_name' => '', 'last_name' => '']);
     $this->synchronizeAllCustomers();
     update_post_meta($guest['order_id'], '_billing_first_name', 'First name');
     $this->createOrder(['email' => $guest['email'], 'first_name' => 'First name (newer)']);
@@ -509,7 +509,7 @@ class WooCommerceTest extends \MailPoetTest {
   }
 
   public function testItSynchronizesLastNamesForGuestCustomers(): void {
-    $guest = $this->insertGuestCustomer(null, ['last_name' => '']);
+    $guest = $this->insertGuestCustomer(null, ['first_name' => '', 'last_name' => '']);
     $this->synchronizeAllCustomers();
     update_post_meta($guest['order_id'], '_billing_last_name', 'Last name');
     $this->createOrder(['email' => $guest['email'], 'last_name' => 'Last name (newer)']);
@@ -522,29 +522,108 @@ class WooCommerceTest extends \MailPoetTest {
   public function testAGuestOrderDoesNotUseInvalidNames(): void {
     $this->settings->set('signup_confirmation', ['enabled' => false]);
     $this->settings->set('woocommerce.optin_on_checkout', ['enabled' => false]);
-    $guest = $this->insertGuestCustomer(null, ['first_name' => 'Jane', 'last_name' => 'Doe']);
+    $guest = $this->insertGuestCustomer(null, ['first_name' => 'Jane > Doe', 'last_name' => 'Smith']);
     $this->wooCommerceSegment->synchronizeGuestCustomer($guest['order_id']);
-
-    $orderId = $this->createOrder(['email' => $guest['email'], 'first_name' => 'Jane > Doe', 'last_name' => 'Smith']);
-    $this->wooCommerceSegment->synchronizeGuestCustomer($orderId);
 
     $subscriber = $this->subscribersRepository->findOneBy(['email' => $guest['email']]);
     $this->assertInstanceOf(SubscriberEntity::class, $subscriber);
-    verify($subscriber->getFirstName())->equals('Jane');
+    verify($subscriber->getFirstName())->equals('');
     verify($subscriber->getLastName())->equals('Smith');
   }
 
   public function testSynchronizingGuestCustomersDoesNotUseInvalidNames(): void {
-    $guest = $this->insertGuestCustomer(null, ['first_name' => 'Jane', 'last_name' => 'Doe']);
-    $this->synchronizeAllCustomers();
-
-    $this->createOrder(['email' => $guest['email'], 'first_name' => 'Anna', 'last_name' => 'Doe >']);
+    $guest = $this->insertGuestCustomer(null, ['first_name' => 'Anna', 'last_name' => 'Doe >']);
     $this->synchronizeAllCustomers();
 
     $subscriber = $this->subscribersRepository->findOneBy(['email' => $guest['email']]);
     $this->assertInstanceOf(SubscriberEntity::class, $subscriber);
     verify($subscriber->getFirstName())->equals('Anna');
+    verify($subscriber->getLastName())->equals('');
+  }
+
+  public function testAGuestOrderKeepsNamesOfExistingSubscriber(): void {
+    $email = 'user-sync-test-existing-names' . rand() . '@example.com';
+    $this->createSubscriber('Jane', 'Doe', $email, SubscriberEntity::STATUS_SUBSCRIBED);
+
+    $orderId = $this->createOrder(['email' => $email, 'first_name' => 'Anna', 'last_name' => 'Smith']);
+    $this->wooCommerceSegment->synchronizeGuestCustomer($orderId);
+
+    $this->entityManager->clear();
+    $subscriber = $this->subscribersRepository->findOneBy(['email' => $email]);
+    $this->assertInstanceOf(SubscriberEntity::class, $subscriber);
+    verify($subscriber->getFirstName())->equals('Jane');
     verify($subscriber->getLastName())->equals('Doe');
+  }
+
+  public function testAGuestOrderKeepsNamesOfSubscriberWithOnlyLastName(): void {
+    $email = 'user-sync-test-last-name-only' . rand() . '@example.com';
+    $this->createSubscriber('', 'Doe', $email, SubscriberEntity::STATUS_SUBSCRIBED);
+
+    $orderId = $this->createOrder(['email' => $email, 'first_name' => 'Anna', 'last_name' => 'Smith']);
+    $this->wooCommerceSegment->synchronizeGuestCustomer($orderId);
+
+    $this->entityManager->clear();
+    $subscriber = $this->subscribersRepository->findOneBy(['email' => $email]);
+    $this->assertInstanceOf(SubscriberEntity::class, $subscriber);
+    verify($subscriber->getFirstName())->equals('');
+    verify($subscriber->getLastName())->equals('Doe');
+  }
+
+  public function testAGuestOrderSetsNamesOfExistingSubscriberWithoutName(): void {
+    $email = 'user-sync-test-no-name' . rand() . '@example.com';
+    $this->createSubscriber('', '', $email, SubscriberEntity::STATUS_SUBSCRIBED);
+
+    $orderId = $this->createOrder(['email' => $email, 'first_name' => 'Anna', 'last_name' => 'Smith']);
+    $this->wooCommerceSegment->synchronizeGuestCustomer($orderId);
+
+    $this->entityManager->clear();
+    $subscriber = $this->subscribersRepository->findOneBy(['email' => $email]);
+    $this->assertInstanceOf(SubscriberEntity::class, $subscriber);
+    verify($subscriber->getFirstName())->equals('Anna');
+    verify($subscriber->getLastName())->equals('Smith');
+  }
+
+  public function testSynchronizingCustomersKeepsNamesOfExistingSubscriber(): void {
+    $email = 'user-sync-test-existing-names' . rand() . '@example.com';
+    $this->createSubscriber('Jane', 'Doe', $email, SubscriberEntity::STATUS_SUBSCRIBED);
+    $this->createOrder(['email' => $email, 'first_name' => 'Anna', 'last_name' => 'Smith']);
+
+    $this->synchronizeAllCustomers();
+
+    $this->entityManager->clear();
+    $subscriber = $this->subscribersRepository->findOneBy(['email' => $email]);
+    $this->assertInstanceOf(SubscriberEntity::class, $subscriber);
+    verify($subscriber->getFirstName())->equals('Jane');
+    verify($subscriber->getLastName())->equals('Doe');
+  }
+
+  public function testSynchronizingCustomersKeepsNamesOfSubscriberWithOnlyFirstName(): void {
+    $email = 'user-sync-test-first-name-only' . rand() . '@example.com';
+    $this->createSubscriber('Jane', '', $email, SubscriberEntity::STATUS_SUBSCRIBED);
+    $this->createOrder(['email' => $email, 'first_name' => 'Anna', 'last_name' => 'Smith']);
+
+    $this->synchronizeAllCustomers();
+
+    $this->entityManager->clear();
+    $subscriber = $this->subscribersRepository->findOneBy(['email' => $email]);
+    $this->assertInstanceOf(SubscriberEntity::class, $subscriber);
+    verify($subscriber->getFirstName())->equals('Jane');
+    verify($subscriber->getLastName())->equals('');
+  }
+
+  public function testSynchronizingCustomersSetsNamesOfExistingSubscriberWithoutName(): void {
+    $email = 'user-sync-test-no-name' . rand() . '@example.com';
+    $this->createSubscriber('', '', $email, SubscriberEntity::STATUS_SUBSCRIBED);
+    $this->createOrder(['email' => $email, 'first_name' => 'Anna', 'last_name' => 'Smith']);
+
+    $this->synchronizeAllCustomers();
+
+    $this->entityManager->clear();
+    $subscriber = $this->subscribersRepository->findOneBy(['email' => $email]);
+    $this->assertInstanceOf(SubscriberEntity::class, $subscriber);
+    verify($subscriber->getFirstName())->equals('Anna');
+    verify($subscriber->getLastName())->equals('Smith');
+    verify($subscriber->getWoocommerceSyncedAt())->notNull();
   }
 
   public function testItSynchronizesSegment(): void {
