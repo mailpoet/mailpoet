@@ -1,9 +1,7 @@
 import { __, sprintf } from '@wordpress/i18n';
 import { dateI18n } from '@wordpress/date';
-import { select } from '@wordpress/data';
 import { Button, Notice, Stack } from '@wordpress/ui';
-import { useSelector, useSetting } from 'settings/store/hooks';
-import { STORE_NAME } from 'settings/store/store-name';
+import { useAction, useSelector, useSetting } from 'settings/store/hooks';
 import { KeyInput } from 'common/premium-key/key-input';
 import { useKeyVerification } from 'common/premium-key/key-activation-button';
 import { FromAddressModal } from '../../pages/key-activation/key-activation';
@@ -100,6 +98,13 @@ export function useIsSendingPausedByKey(): boolean {
   return status.kind === 'sending-paused' && isKeyValid === false;
 }
 
+const KEY_SETTINGS = [
+  ['mta', 'mailpoet_api_key'],
+  ['mta', 'mailpoet_api_key_state'],
+  ['premium', 'premium_key'],
+  ['premium', 'premium_key_state'],
+];
+
 export function LicenseKeyControl() {
   const isPaused = useIsSendingPausedByKey();
   // The page shows the new key state without reloading.
@@ -107,6 +112,7 @@ export function LicenseKeyControl() {
     inPlace: true,
   });
   const { addAuthorizedEmail, refresh } = useSenderContext();
+  const loadSettingPaths = useAction('loadSettingPaths');
   return (
     <div className="mailpoet-settings-license-key">
       {isPaused && <SendingPausedNotice />}
@@ -130,13 +136,20 @@ export function LicenseKeyControl() {
           loading={isVerifying}
           onClick={async () => {
             await verifyKey();
-            window.mailpoet_mss_key_valid = isKeyValidForMss(
-              select(STORE_NAME).getKeyActivationState().mssStatus,
-            );
+            // The server stored the checked key even when it isn't valid,
+            // and a later Save would write the old one back.
+            const result = (await loadSettingPaths(
+              KEY_SETTINGS,
+            )) as unknown as {
+              type: string;
+            };
             try {
+              if (result.type === 'SAVE_FAILED') {
+                throw new Error('The key settings could not be loaded.');
+              }
               await refresh();
             } catch {
-              // The sender data is out of date; the page load reads it again.
+              // The page is out of date; the page load reads it again.
               window.location.reload();
             }
           }}
