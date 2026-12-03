@@ -321,6 +321,51 @@ class WPTest extends \MailPoetTest {
     verify($this->wpUserSubscriberLink->isUnconfirmed($id))->false();
   }
 
+  public function testAdminChangingEmailOfUnconfirmedAccountLetsGoOfTheSubscriber(): void {
+    $randomNumber = rand();
+    $email = 'user-sync-test' . $randomNumber . '@example.com';
+    $id = $this->insertUser($randomNumber);
+    $this->wpSegment->synchronizeUser($id);
+    $oldSubscriber = $this->subscribersRepository->findOneBy(['wpUserId' => $id]);
+    $this->assertInstanceOf(SubscriberEntity::class, $oldSubscriber);
+    $oldSubscriberId = $oldSubscriber->getId();
+    $this->setCurrentUser('admin', $id);
+
+    wp_update_user(['ID' => $id, 'user_email' => 'changed-' . $email]);
+
+    $this->entityManager->clear();
+    $oldSubscriber = $this->subscribersRepository->findOneById($oldSubscriberId);
+    $this->assertInstanceOf(SubscriberEntity::class, $oldSubscriber);
+    verify($oldSubscriber->getWpUserId())->null();
+    $linkedSubscriber = $this->subscribersRepository->findOneBy(['wpUserId' => $id]);
+    $this->assertInstanceOf(SubscriberEntity::class, $linkedSubscriber);
+    verify($linkedSubscriber->getEmail())->equals('changed-' . $email);
+    verify($this->wpUserSubscriberLink->isUnconfirmed($id))->false();
+  }
+
+  public function testUserChangingEmailBackToConfirmedAddressKeepsTheSubscriber(): void {
+    $randomNumber = rand();
+    $email = 'user-sync-test' . $randomNumber . '@example.com';
+    $id = $this->insertUser($randomNumber);
+    $this->setCurrentUser('admin', $id);
+    $this->wpSegment->synchronizeUser($id);
+    $subscriber = $this->subscribersRepository->findOneBy(['wpUserId' => $id]);
+    $this->assertInstanceOf(SubscriberEntity::class, $subscriber);
+    $subscriberId = $subscriber->getId();
+    $this->setCurrentUser('self', $id);
+
+    wp_update_user(['ID' => $id, 'user_email' => 'typo-' . $email]);
+    wp_update_user(['ID' => $id, 'user_email' => $email]);
+    verify($this->wpUserSubscriberLink->isUnconfirmed($id))->false();
+    wp_update_user(['ID' => $id, 'user_email' => 'changed-' . $email]);
+
+    $this->entityManager->clear();
+    $subscriber = $this->subscribersRepository->findOneById($subscriberId);
+    $this->assertInstanceOf(SubscriberEntity::class, $subscriber);
+    verify($subscriber->getWpUserId())->equals($id);
+    verify($subscriber->getEmail())->equals($email);
+  }
+
   public static function providerSubscriberExistedBeforeTheAccount(): array {
     return [
       'subscriber created for the account' => [false],
