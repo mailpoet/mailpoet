@@ -248,7 +248,12 @@ export function ReinstallControl() {
             { type: 'SAVE_DONE' | 'SAVE_FAILED' }
           >;
           if (result.type === 'SAVE_FAILED') {
-            return { close: false, error: result.error.join(' ') };
+            return {
+              close: false,
+              error:
+                result.error?.join(' ') ||
+                __('Couldn’t reinstall MailPoet. Try again.', 'mailpoet'),
+            };
           }
           window.location.href = `admin.php?page=${MailPoet.mainPageSlug}`;
           return { close: false };
