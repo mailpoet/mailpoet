@@ -343,6 +343,25 @@ class WPTest extends \MailPoetTest {
     verify($this->wpUserSubscriberLink->isUnconfirmed($id))->false();
   }
 
+  public function testAdminChangingEmailOfPendingAddressMovesTheSubscriber(): void {
+    $randomNumber = rand();
+    $email = 'user-sync-test' . $randomNumber . '@example.com';
+    $id = $this->insertUser($randomNumber);
+    $this->setCurrentUser('admin', $id);
+    $this->wpSegment->synchronizeUser($id);
+    $this->setCurrentUser('self', $id);
+    wp_update_user(['ID' => $id, 'user_email' => 'pending-' . $email]);
+    $this->setCurrentUser('admin', $id);
+
+    wp_update_user(['ID' => $id, 'user_email' => 'admin-' . $email]);
+
+    $this->entityManager->clear();
+    $subscriber = $this->subscribersRepository->findOneBy(['wpUserId' => $id]);
+    $this->assertInstanceOf(SubscriberEntity::class, $subscriber);
+    verify($subscriber->getEmail())->equals('admin-' . $email);
+    verify($this->wpUserSubscriberLink->isUnconfirmed($id))->false();
+  }
+
   public function testUserChangingEmailBackToConfirmedAddressKeepsTheSubscriber(): void {
     $randomNumber = rand();
     $email = 'user-sync-test' . $randomNumber . '@example.com';
