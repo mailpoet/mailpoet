@@ -96,7 +96,10 @@ export function Settings() {
       <GlobalNotices />
       <Notices />
       {isOnePage ? <OnePageSettings /> : <TabbedSettings />}
-      {window.mailpoet_mss_active &&
+      {/* The one-page layout says so in the License key card, which opens
+          by itself, and it checks keys without reloading. */}
+      {!isOnePage &&
+        window.mailpoet_mss_active &&
         !window.mailpoet_mss_key_valid &&
         !isOnSendWithPage && <SendingMethodConfirmationModal />}
     </>
