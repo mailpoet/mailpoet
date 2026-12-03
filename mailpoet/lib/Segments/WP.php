@@ -135,6 +135,27 @@ class WP {
     return $this->syncCreatedSubscriber[$wpUserId] ?? false;
   }
 
+  /**
+   * A password reset or WooCommerce's email verification proves the user can read
+   * the account's current address, so a subscriber waiting on it can follow it now.
+   *
+   * @param \WP_User|int|string $wpUser
+   */
+  public function confirmUserAddress($wpUser): void {
+    $wpUser = $wpUser instanceof \WP_User ? $wpUser : $this->wp->getUserdata((int)$wpUser);
+    if (!$wpUser instanceof \WP_User) {
+      return;
+    }
+    $wpUserId = (int)$wpUser->ID; // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
+    if (!$this->wpUserSubscriberLink->confirm($wpUserId, $wpUser->user_email)) { // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
+      return;
+    }
+    $subscriber = $this->subscribersRepository->findOneBy(['wpUserId' => $wpUserId]);
+    if ($subscriber instanceof SubscriberEntity) {
+      $this->handleCreatingOrUpdatingSubscriber($this->wp->currentFilter(), $wpUser, $subscriber);
+    }
+  }
+
   public function synchronizeUser(int $wpUserId, $oldWpUserData = false): void {
     $wpUser = $this->wp->getUserdata($wpUserId);
     if ($wpUser === false) return;
@@ -475,7 +496,7 @@ class WP {
     $sendConfirmationEmail =
       $signupConfirmationEnabled
       && $subscribeOnRegisterEnabled
-      && $currentFilter !== 'profile_update'
+      && !in_array($currentFilter, ['profile_update', 'password_reset', 'woocommerce_customer_email_verified'], true)
       && !$addingNewUserToDisabledWPSegment;
 
     if ($sendConfirmationEmail && ($subscriber->getStatus() === SubscriberEntity::STATUS_UNCONFIRMED)) {
