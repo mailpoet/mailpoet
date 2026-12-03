@@ -23,6 +23,7 @@ use MailPoet\Segments\SegmentsRepository;
 use MailPoet\Services\AuthorizedEmailsController;
 use MailPoet\Services\AuthorizedSenderDomainController;
 use MailPoet\Services\Bridge;
+use MailPoet\Services\SenderAuthorization;
 use MailPoet\Settings\SettingsChangeHandler;
 use MailPoet\Settings\SettingsController;
 use MailPoet\Settings\TrackingConfig;
@@ -93,6 +94,9 @@ class Settings extends APIEndpoint {
   /** @var SuperSendingController */
   private $superSendingController;
 
+  /** @var SenderAuthorization */
+  private $senderAuthorization;
+
   public function __construct(
     SettingsController $settings,
     Bridge $bridge,
@@ -111,8 +115,10 @@ class Settings extends APIEndpoint {
     TrackingConfig $trackingConfig,
     ConfirmationEmailCustomizer $confirmationEmailCustomizer,
     SendingEnvironment $sendingEnvironment,
-    SuperSendingController $superSendingController
+    SuperSendingController $superSendingController,
+    SenderAuthorization $senderAuthorization
   ) {
+    $this->senderAuthorization = $senderAuthorization;
     $this->sendingEnvironment = $sendingEnvironment;
     $this->superSendingController = $superSendingController;
     $this->settings = $settings;
@@ -311,6 +317,14 @@ class Settings extends APIEndpoint {
     $response = ['isAuthorized' => $this->authorizedEmailsController->isEmailAddressAuthorized($emailAddress)];
 
     return $this->successResponse($response);
+  }
+
+  /**
+   * The authorized addresses and domains, for a page that changed the key
+   * without reloading.
+   */
+  public function getSenderAuthorization() {
+    return $this->successResponse($this->senderAuthorization->getData());
   }
 
   public function getAuthorizedSenderDomains($data = []) {
