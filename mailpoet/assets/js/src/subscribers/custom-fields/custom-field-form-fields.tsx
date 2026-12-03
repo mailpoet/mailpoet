@@ -37,6 +37,7 @@ export type CustomFieldFormData = {
   required: boolean;
   validate: string;
   checkboxValue: string;
+  storedCheckboxValue: string;
   checkboxChecked: boolean;
   options: CustomFieldFormOption[];
   dateType: string;
@@ -119,6 +120,7 @@ export function getInitialCustomFieldFormData(
     required: false,
     validate: '',
     checkboxValue: '',
+    storedCheckboxValue: '',
     checkboxChecked: false,
     options: [createOption(__('Option 1', 'mailpoet'))],
     dateType,
@@ -137,6 +139,7 @@ export function getCustomFieldFormDataFromCustomField(
   const values = Array.isArray(params.values)
     ? params.values.map(getOptionValue).filter((option) => option.value !== '')
     : [];
+  const storedCheckboxValue = values[0]?.value ?? '';
   const dateType = getStringParam(params, 'date_type', initialData.dateType);
 
   return {
@@ -147,7 +150,8 @@ export function getCustomFieldFormDataFromCustomField(
     required: isTruthyParam(params.required),
     validate: getStringParam(params, 'validate'),
     // The checkbox value is stored as HTML, the other values as plain text.
-    checkboxValue: decodeEntities(values[0]?.value ?? ''),
+    checkboxValue: decodeEntities(storedCheckboxValue),
+    storedCheckboxValue,
     checkboxChecked: values[0]?.isChecked ?? false,
     options: values.length > 0 ? values : initialData.options,
     dateType,
@@ -176,9 +180,15 @@ export function buildCustomFieldPayload(
   }
 
   if (data.type === 'checkbox') {
+    // The server strips tags, so decoded text like "<me@example.com>" would be lost.
+    // Unchanged text is sent as stored.
+    const isUnchanged =
+      data.checkboxValue === decodeEntities(data.storedCheckboxValue);
     params.values = [
       {
-        value: data.checkboxValue.trim(),
+        value: isUnchanged
+          ? data.storedCheckboxValue
+          : data.checkboxValue.trim(),
         is_checked: data.checkboxChecked ? '1' : '',
       },
     ];
