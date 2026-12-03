@@ -735,15 +735,14 @@ class WP {
     $stmt->executeStatement();
 
     // Users who carried the mark and got a subscriber of their own haven't confirmed its address either.
-    // Only a few users carry the mark, so look those up instead of touching every inserted user.
-    $markedUserIds = $this->toUserIds($this->databaseConnection->fetchFirstColumn(
+    $markedUserIds = array_flip($this->toUserIds($this->databaseConnection->fetchFirstColumn(
       "SELECT user_id FROM {$wpdb->usermeta} WHERE meta_key = :unconfirmedLinkMetaKey",
       $this->getUnconfirmedLinkParams()
-    ));
-    $linkingUserIds = $this->toUserIds(array_column($linkingUsers, 'id'));
+    )));
+    $linkingUserIds = array_flip($this->toUserIds(array_column($linkingUsers, 'id')));
     foreach ($insertedUserIds as $insertedUser) {
       $userId = is_numeric($insertedUser['id']) ? (int)$insertedUser['id'] : 0;
-      if (in_array($userId, $markedUserIds, true) && !in_array($userId, $linkingUserIds, true) && is_string($insertedUser['email'])) {
+      if (isset($markedUserIds[$userId]) && !isset($linkingUserIds[$userId]) && is_string($insertedUser['email'])) {
         $this->wpUserSubscriberLink->markUnconfirmed($userId, $insertedUser['email']);
       }
     }
