@@ -963,6 +963,8 @@ class SubscribersRepositoryTest extends \MailPoetTest {
   }
 
   public function testGetCurrentWPUserReturnsSubscriberOfConfirmedWpUserLink(): void {
+    // An account an admin creates doesn't need to confirm its address
+    wp_set_current_user(1);
     $wpUserId = $this->createWpUser('confirmed-link@example.com');
     try {
       wp_set_current_user($wpUserId);
