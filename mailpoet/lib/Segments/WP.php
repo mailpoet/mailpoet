@@ -313,7 +313,7 @@ class WP {
     $currentUserId = (int)$this->wp->getCurrentUserId();
     // Accounts set up or edited by their own user (e.g. sign-up forms, profile pages) haven't confirmed the address.
     // Admins, including WP-CLI, don't need to.
-    $isChangedByUser = ($currentUserId === 0 && !(defined('WP_CLI') && WP_CLI)) || $currentUserId === $wpUserId;
+    $isChangedByUser = !(defined('WP_CLI') && WP_CLI) && ($currentUserId === 0 || $currentUserId === $wpUserId);
     $isAddressUnconfirmed = $isChangedByUser && !$this->isEmailConfirmedOnProfilePage($wpUser);
     $isEmailChange = $oldWpUserData instanceof \WP_User
       && strtolower($oldWpUserData->user_email) !== strtolower($wpUser->user_email); // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
