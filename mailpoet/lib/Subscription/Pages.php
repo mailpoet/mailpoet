@@ -270,6 +270,7 @@ class Pages {
     } catch (\Exception $e) {
       return false;
     }
+    $this->confirmCurrentWpUserLink($this->subscriber);
 
     // Schedule welcome emails
     $subscriberSegments = $this->subscriber->getSegments()->toArray();
@@ -743,7 +744,7 @@ class Pages {
   private function confirmCurrentWpUserLink(SubscriberEntity $subscriber): void {
     $wpUserId = (int)$this->wp->getCurrentUserId();
     if ($wpUserId && $subscriber->getWpUserId() === $wpUserId) {
-      $this->wpUserSubscriberLink->confirm($wpUserId);
+      $this->wpUserSubscriberLink->confirm($wpUserId, (string)$subscriber->getEmail());
     }
   }
 
