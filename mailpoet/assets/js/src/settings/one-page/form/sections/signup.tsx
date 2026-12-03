@@ -48,6 +48,11 @@ function subscribeOnFields(
     textField(`subscribe.${event}.label`, __('Checkbox label', 'mailpoet'), {
       required: true,
       isVisible: isEnabled,
+      // Saving trims spaces, so spaces alone would save an empty label.
+      validate: (settings) =>
+        settings.subscribe[event].label.trim()
+          ? null
+          : __('Enter the checkbox label.', 'mailpoet'),
     }),
     listsField(`subscribe.${event}.segments`, __('Subscribe to', 'mailpoet'), {
       isVisible: isEnabled,
