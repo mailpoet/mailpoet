@@ -21,6 +21,7 @@ type SenderAuthorization = {
   authorized_emails: string[];
   verified_sender_domains: string[];
   partially_verified_sender_domains: string[];
+  all_sender_domains: string[];
   sender_restrictions: Window['mailpoet_sender_restrictions'] | [];
 };
 
@@ -66,6 +67,7 @@ export function SenderProvider({
         window.mailpoet_verified_sender_domains = data.verified_sender_domains;
         window.mailpoet_partially_verified_sender_domains =
           data.partially_verified_sender_domains;
+        window.mailpoet_all_sender_domains = data.all_sender_domains;
         window.mailpoet_sender_restrictions = Array.isArray(
           data.sender_restrictions,
         )
