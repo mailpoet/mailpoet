@@ -1,4 +1,12 @@
-import { createContext, ReactNode, useContext, useMemo, useState } from 'react';
+import {
+  createContext,
+  ReactNode,
+  useContext,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import { union } from 'lodash';
 import { MailPoet } from 'mailpoet';
 import { useSelector } from 'settings/store/hooks';
 import { getSenderStatus, SenderStatus } from './sender-status';
@@ -45,16 +53,24 @@ export function SenderProvider({
   const [partiallyVerifiedDomains, setPartiallyVerifiedDomains] = useState(
     () => window.mailpoet_partially_verified_sender_domains ?? [],
   );
+  // What was authorized on this page while a refresh ran, so its older
+  // answer doesn't drop it.
+  const addedDuringRefresh = useRef({ emails: [], domains: [] });
   const value = useMemo(
     () => ({
       authorizedEmails,
       verifiedDomains,
       partiallyVerifiedDomains,
-      addAuthorizedEmail: (email: string) =>
-        setAuthorizedEmails((emails) => [...emails, email]),
-      addVerifiedDomain: (domain: string) =>
-        setVerifiedDomains((domains) => [...domains, domain]),
+      addAuthorizedEmail: (email: string) => {
+        addedDuringRefresh.current.emails.push(email);
+        setAuthorizedEmails((emails) => [...emails, email]);
+      },
+      addVerifiedDomain: (domain: string) => {
+        addedDuringRefresh.current.domains.push(domain);
+        setVerifiedDomains((domains) => [...domains, domain]);
+      },
       refresh: async () => {
+        addedDuringRefresh.current = { emails: [], domains: [] };
         const response: { data: SenderAuthorization } =
           await MailPoet.Ajax.post({
             api_version: MailPoet.apiVersion,
@@ -62,9 +78,12 @@ export function SenderProvider({
             action: 'getSenderAuthorization',
           });
         const { data } = response;
+        const added = addedDuringRefresh.current;
+        const emails = union(data.authorized_emails, added.emails);
+        const domains = union(data.verified_sender_domains, added.domains);
         // Other parts of the page read these from the page load.
-        window.mailpoet_authorized_emails = data.authorized_emails;
-        window.mailpoet_verified_sender_domains = data.verified_sender_domains;
+        window.mailpoet_authorized_emails = emails;
+        window.mailpoet_verified_sender_domains = domains;
         window.mailpoet_partially_verified_sender_domains =
           data.partially_verified_sender_domains;
         window.mailpoet_all_sender_domains = data.all_sender_domains;
@@ -73,8 +92,8 @@ export function SenderProvider({
         )
           ? undefined
           : data.sender_restrictions;
-        setAuthorizedEmails(data.authorized_emails);
-        setVerifiedDomains(data.verified_sender_domains);
+        setAuthorizedEmails(emails);
+        setVerifiedDomains(domains);
         setPartiallyVerifiedDomains(data.partially_verified_sender_domains);
       },
       showModal,
