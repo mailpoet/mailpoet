@@ -1557,6 +1557,21 @@ class WPTest extends \MailPoetTest {
     verify($deletedAt->getTimestamp())->equalsWithDelta(Carbon::now()->timestamp, 1);
   }
 
+  public function testItTrashesUserRegisteredByGuestWhenWpSegmentIsDisabled(): void {
+    $this->disableWpSegment();
+    $email = 'user-sync-test' . rand() . '@example.com';
+
+    $id = wp_insert_user(['user_login' => $email, 'user_email' => $email, 'user_pass' => 'password', 'role' => 'subscriber']);
+    $this->assertIsInt($id);
+    $this->userIds[] = $id;
+
+    $this->entityManager->clear();
+    $subscriber = $this->subscribersRepository->findOneBy(['wpUserId' => $id]);
+    $this->assertInstanceOf(SubscriberEntity::class, $subscriber);
+    $this->assertInstanceOf(\DateTimeInterface::class, $subscriber->getDeletedAt());
+    verify($this->wpUserSubscriberLink->isUnconfirmed($id))->true();
+  }
+
   public function testItAddsNewUserWhoUncheckedOptInOnCheckoutPageAsUnconfirmed(): void {
     $id = $this->insertUser();
     $wp = Stub::make(

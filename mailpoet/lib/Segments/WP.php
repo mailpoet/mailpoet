@@ -412,8 +412,10 @@ class WP {
     $isWooCustomer = $this->wooHelper->isWooCommerceActive() && in_array('customer', $wpUser->roles, true);
     // When WP Segment is disabled force trashed state and unconfirmed status for new WPUsers without active segment
     // or who are not WooCommerce customers at the same time since customers are added to the WooCommerce list
-    // A subscriber linked to an account that hasn't confirmed its address isn't the account's to trash
-    if ($addingNewUserToDisabledWPSegment && !$isRelinkingDeletedWpUser && !$isLinkUnconfirmed && !$otherActiveSegments && !$isWooCustomer) {
+    // A subscriber linked to an account that hasn't confirmed its address isn't the account's to trash,
+    // unless the sync created it for the account in this request
+    $isOthersSubscriber = $isLinkUnconfirmed && !$this->wasSubscriberCreatedBySync($wpUserId);
+    if ($addingNewUserToDisabledWPSegment && !$isRelinkingDeletedWpUser && !$isOthersSubscriber && !$otherActiveSegments && !$isWooCustomer) {
       $data['deleted_at'] = Carbon::now()->millisecond(0);
       $data['status'] = SubscriberEntity::STATUS_UNCONFIRMED;
     }
