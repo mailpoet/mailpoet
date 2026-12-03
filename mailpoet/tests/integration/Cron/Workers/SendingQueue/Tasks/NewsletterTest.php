@@ -476,13 +476,13 @@ class NewsletterTest extends \MailPoetTest {
     $this->entityManager->flush();
     $this->sendingQueueEntity->setNewsletterRenderedSubject('Hello [subscriber:firstname], fresh bread');
     $this->sendingQueueEntity->setNewsletterRenderedBody([
-      'html' => '<!--[if mso]><![endif]--><p>Hi [subscriber:firstname]</p>' . "\n" . '<!--[if mso]><br><![endif]--><p><a href="https://example.com/rye">Rye</a></p>',
-      'text' => 'Hi [subscriber:firstname]' . "\n" . '[Rye](https://example.com/rye)',
+      'html' => '<!--[if mso]><![endif]--><p>Hi [subscriber:firstname]</p><!--[if mso]><br><![endif]--><p><a href="https://example.com/rye">Rye</a></p>',
+      'text' => 'Hi [subscriber:firstname] [Rye](https://example.com/rye)',
     ]);
     $result = $this->newsletterTask->prepareNewsletterForSending($this->newsletter, $this->subscriber, $this->sendingQueueEntity);
     verify($result['subject'])->equals('Hello [link:x, fresh bread');
-    verify($result['body']['html'])->equals('<!--[if mso]><![endif]--><p>Hi [link:x</p>' . "\n" . '<!--[if mso]><br><![endif]--><p><a href="https://example.com/rye">Rye</a></p>');
-    verify($result['body']['text'])->equals('Hi [link:x' . "\n" . '[Rye](https://example.com/rye)');
+    verify($result['body']['html'])->equals('<!--[if mso]><![endif]--><p>Hi [link:x</p><!--[if mso]><br><![endif]--><p><a href="https://example.com/rye">Rye</a></p>');
+    verify($result['body']['text'])->equals('Hi [link:x [Rye](https://example.com/rye)');
   }
 
   public function testItKeepsShortcodeValuesInTextBodyAsTheyAre() {

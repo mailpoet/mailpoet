@@ -164,8 +164,8 @@ class Newsletter {
    * recipients get no redirect, they are resolved here with the same call the redirect would
    * have made. A restored URL may also carry a non-link shortcode of its own, such as
    * `http://example.com/?email=[subscriber:email]`, or a personalization tag embedded the same way.
-   * The click redirect resolves both; for these recipients the shortcodes are resolved here
-   * (STOMAIL-8340) and the embedded tags later, by the Personalizer. Links of block emails whose
+   * The click redirect resolves both; for these recipients both are resolved here (STOMAIL-8340),
+   * by resolveUntrackedUrl(), the same way as on the templated path. Links of block emails whose
    * URL is a personalization tag token are resolved with the resolver the redirect uses. A token
    * link or shortcode that cannot be resolved becomes empty rather than shipping as literal text;
    * an embedded tag that cannot be resolved stays literal.
@@ -180,26 +180,28 @@ class Newsletter {
     ?array $personalizationContext,
     string $divider
   ): string {
-    // true = convert every hashed link, not only the shortcode ones.
-    $content = $this->newsletterLinks->convertHashedLinksToShortcodesAndUrls(
-      $content,
-      $queue->getId(),
-      true,
-      function (string $url) use ($newsletter, $personalizationContext): string {
-        return $this->resolveTokenUrl($url, $newsletter, $personalizationContext);
-      }
-    );
-    $parts = Helpers::splitObject($content, $divider);
-    foreach ($parts as $index => $part) {
-      $parts[$index] = $this->resolveLinkShortcodes($part, $newsletter, $subscriber, $queue);
+    [$subject, $html, $text] = Helpers::splitObject($content, $divider);
+    $parts = [
+      PlaceholderCollector::PART_SUBJECT => $subject,
+      PlaceholderCollector::PART_HTML => $html,
+      PlaceholderCollector::PART_TEXT => $text,
+    ];
+    $urlsByHash = $this->getStoredLinkUrlsByHash($queue);
+    foreach ($parts as $part => $partContent) {
+      // Only the restored URLs are resolved: the rest of the part went through the shortcode pass
+      // while every link was still a hashed tag. true = convert every hashed link, not only the
+      // shortcode ones.
+      $parts[$part] = $this->newsletterLinks->convertHashedLinksToShortcodesAndUrls(
+        $partContent,
+        $queue->getId(),
+        true,
+        function (string $url) use ($part, $content, $newsletter, $subscriber, $queue, $personalizationContext): string {
+          return $this->resolveUntrackedUrl($url, $part, $content, $newsletter, $subscriber, $queue, $personalizationContext);
+        },
+        $urlsByHash
+      );
     }
-    [$subject, $html, $text] = $parts;
-    $content = Helpers::joinObject($parts, $divider);
-    // Only the restored URLs can still carry shortcodes: the pass in prepareNewsletterForSending()
-    // ran while every link was a hashed tag.
-    $html = (string)ShortcodesTask::process($html, $content, $newsletter, $subscriber, $queue);
-    $text = (string)ShortcodesTask::process($text, $content, $newsletter, $subscriber, $queue, $isPlainText = true);
-    return Helpers::joinObject([$subject, $html, $text], $divider);
+    return Helpers::joinObject(array_values($parts), $divider);
   }
 
   /**
