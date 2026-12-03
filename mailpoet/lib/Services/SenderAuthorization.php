@@ -2,13 +2,19 @@
 
 namespace MailPoet\Services;
 
+use MailPoet\Config\ServicesChecker;
+
 /**
  * The addresses and domains MailPoet Sending Service lets the site send
- * from, as the Settings page shows them.
+ * from, as the Settings page shows them. They also load for a valid key
+ * while another method sends, so a page can switch to the Sending Service.
  */
 class SenderAuthorization {
   /** @var Bridge */
   private $bridge;
+
+  /** @var ServicesChecker */
+  private $servicesChecker;
 
   /** @var AuthorizedEmailsController */
   private $authorizedEmailsController;
@@ -18,16 +24,22 @@ class SenderAuthorization {
 
   public function __construct(
     Bridge $bridge,
+    ServicesChecker $servicesChecker,
     AuthorizedEmailsController $authorizedEmailsController,
     AuthorizedSenderDomainController $senderDomainController
   ) {
     $this->bridge = $bridge;
+    $this->servicesChecker = $servicesChecker;
     $this->authorizedEmailsController = $authorizedEmailsController;
     $this->senderDomainController = $senderDomainController;
   }
 
   public function getData(): array {
-    if (!$this->bridge->isMailpoetSendingServiceEnabled()) {
+    // A site over its plan limit still sends with the Sending Service.
+    if (
+      !$this->bridge->isMailpoetSendingServiceEnabled()
+      && !$this->servicesChecker->isMailPoetAPIKeyValid(false, true)
+    ) {
       return [
         'authorized_emails' => [],
         'verified_sender_domains' => [],
