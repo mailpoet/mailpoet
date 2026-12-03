@@ -85,9 +85,9 @@ class PostContentManagerTest extends \MailPoetTest {
   }
 
   public function testFilterContentRetainsImagesAndLinks() {
-    $html = '<img src="#" alt="some alt" />';
+    $html = '<img alt="some alt" src="#" />';
     verify($this->postContent->filterContent($html, 'full'))->equals(
-      '<p class="' . PostContentManager::WP_POST_CLASS . '"><img src="#" alt="some alt" /></p>'
+      '<p class="' . PostContentManager::WP_POST_CLASS . '"><img alt="some alt" src="#" /></p>'
     );
 
     $html = '<a href="#" title="link title">some link</a>';
