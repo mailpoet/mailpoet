@@ -123,7 +123,10 @@ class WooCommerceTest extends \MailPoetTest {
     verify($kept->getDeletedAt())->null();
   }
 
-  public function testItKeepsSourceOfSubscriberWithUnconfirmedLinkWhenSynchronizingNewCustomer(): void {
+  /**
+   * @dataProvider providerSourcesOfSubscriberWithUnconfirmedLink
+   */
+  public function testItKeepsSourceOfSubscriberWithUnconfirmedLinkWhenSynchronizingNewCustomer(string $source, string $expectedSource): void {
     $user = $this->insertRegisteredCustomer();
     $this->createSubscriber(
       'Earlier',
@@ -131,7 +134,7 @@ class WooCommerceTest extends \MailPoetTest {
       $user->user_email, // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
       SubscriberEntity::STATUS_SUBSCRIBED,
       $user->ID,
-      Source::FORM
+      $source
     );
     $this->diContainer->get(WPUserSubscriberLink::class)->markUnconfirmed($user->ID, $user->user_email); // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
 
@@ -140,10 +143,13 @@ class WooCommerceTest extends \MailPoetTest {
     $subscriber = $this->findWCSubscriberByWpUserId($user->ID);
     $this->assertInstanceOf(SubscriberEntity::class, $subscriber);
     verify($subscriber->getIsWoocommerceUser())->true();
-    verify($subscriber->getSource())->equals(Source::FORM);
+    verify($subscriber->getSource())->equals($expectedSource);
   }
 
-  public function testItKeepsSourceOfSubscriberWithUnconfirmedLinkWhenSynchronizingAllCustomers(): void {
+  /**
+   * @dataProvider providerSourcesOfSubscriberWithUnconfirmedLink
+   */
+  public function testItKeepsSourceOfSubscriberWithUnconfirmedLinkWhenSynchronizingAllCustomers(string $source, string $expectedSource): void {
     $user = $this->insertRegisteredCustomer();
     $subscriber = $this->createSubscriber(
       'Earlier',
@@ -151,7 +157,7 @@ class WooCommerceTest extends \MailPoetTest {
       $user->user_email, // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
       SubscriberEntity::STATUS_SUBSCRIBED,
       $user->ID,
-      Source::FORM
+      $source
     );
     $this->diContainer->get(WPUserSubscriberLink::class)->markUnconfirmed($user->ID, $user->user_email); // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
 
@@ -161,7 +167,14 @@ class WooCommerceTest extends \MailPoetTest {
     $synchronized = $this->subscribersRepository->findOneById($subscriber->getId());
     $this->assertInstanceOf(SubscriberEntity::class, $synchronized);
     verify($synchronized->getIsWoocommerceUser())->true();
-    verify($synchronized->getSource())->equals(Source::FORM);
+    verify($synchronized->getSource())->equals($expectedSource);
+  }
+
+  public static function providerSourcesOfSubscriberWithUnconfirmedLink(): array {
+    return [
+      'subscriber of its own' => [Source::FORM, Source::FORM],
+      'subscriber the WP user sync created' => [Source::WORDPRESS_USER, Source::WOOCOMMERCE_USER],
+    ];
   }
 
   public function testItKeepsWooCommerceListOfGuestCustomerAfterTheUnconfirmedLinkIsDeleted(): void {

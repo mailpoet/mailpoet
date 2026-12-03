@@ -159,7 +159,8 @@ class WooCommerce {
         ];
         // Until the account confirms the address, keep the subscriber's own source and name.
         $isLinkUnconfirmed = $this->wpUserSubscriberLink->isUnconfirmed($wpUserId);
-        if (!empty($newCustomer) && !$isLinkUnconfirmed) {
+        // A subscriber the WP user sync created for the account has no source of its own to keep
+        if (!empty($newCustomer) && (!$isLinkUnconfirmed || $subscriber->getSource() === Source::WORDPRESS_USER)) {
           $data['source'] = Source::WOOCOMMERCE_USER;
         }
         $data['id'] = $subscriber->getId();
@@ -311,18 +312,20 @@ class WooCommerce {
     // Mark WP users having a customer role as WooCommerce subscribers
     global $wpdb;
     $subscribersTable = $this->entityManager->getClassMetadata(SubscriberEntity::class)->getTableName();
-    // Users who haven't confirmed the address of their linked subscriber keep its source
+    // Users who haven't confirmed the address of their linked subscriber keep its source,
+    // unless the WP user sync created that subscriber for them
     $this->connection->executeQuery("
       UPDATE LOW_PRIORITY {$subscribersTable} mps
         JOIN {$wpdb->users} wu ON mps.wp_user_id = wu.id
         JOIN {$wpdb->usermeta} wpum ON wu.id = wpum.user_id AND wpum.meta_key = :capabilities
         LEFT JOIN {$wpdb->usermeta} linkMark ON wu.id = linkMark.user_id AND linkMark.meta_key = :unconfirmedLinkMetaKey
-      SET is_woocommerce_user = 1, source = IF(linkMark.umeta_id IS NULL, :source, mps.source)
+      SET is_woocommerce_user = 1, source = IF(linkMark.umeta_id IS NULL OR mps.source = :wpUserSource, :source, mps.source)
         WHERE wpum.meta_value LIKE '%\"customer\"%'
     ", [
       'capabilities' => $wpdb->prefix . 'capabilities',
       'unconfirmedLinkMetaKey' => $this->wpUserSubscriberLink->getUnconfirmedMetaKey(),
       'source' => Source::WOOCOMMERCE_USER,
+      'wpUserSource' => Source::WORDPRESS_USER,
     ]);
   }
 
