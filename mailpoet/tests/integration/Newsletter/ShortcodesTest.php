@@ -542,7 +542,7 @@ class ShortcodesTest extends \MailPoetTest {
     $customField = new CustomFieldEntity();
     $customField->setName('terms_agreement');
     $customField->setType(CustomFieldEntity::TYPE_CHECKBOX);
-    $customField->setParams(['values' => [['value' => 'I agree to the terms &amp; conditions']]]);
+    $customField->setParams(['values' => [['value' => 'I agree to the <a href="https://example.com">terms &amp; conditions</a>']]]);
     $this->entityManager->persist($customField);
     $this->entityManager->flush();
 
