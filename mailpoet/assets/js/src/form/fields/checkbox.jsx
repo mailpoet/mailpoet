@@ -1,7 +1,10 @@
 import { Component } from 'react';
 import PropTypes from 'prop-types';
-import { decodeEntities } from '@wordpress/html-entities';
 import { Checkbox } from 'common/form/checkbox/checkbox';
+
+// A custom field label is stored as HTML and can contain a link.
+const getPlainText = (html) =>
+  new DOMParser().parseFromString(html, 'text/html').body.textContent;
 
 class FormFieldCheckbox extends Component {
   constructor(props) {
@@ -30,7 +33,7 @@ class FormFieldCheckbox extends Component {
           name={this.props.field.name}
           onCheck={this.onValueChange}
         >
-          {decodeEntities(this.props.field.values[value])}
+          {getPlainText(this.props.field.values[value])}
         </Checkbox>
       </p>
     ));
