@@ -122,7 +122,11 @@ class CaptchaFormRenderer {
     }
 
     $formModel = $this->formsRepository->findOneById($formId);
-    if (!$formModel instanceof FormEntity) {
+    if (
+      !$formModel instanceof FormEntity
+      || $formModel->getDeletedAt()
+      || $formModel->getStatus() !== FormEntity::STATUS_ENABLED
+    ) {
       return false;
     } elseif ($showSuccessMessage) {
       // Display a success message in a no-JS flow
