@@ -5,6 +5,7 @@ namespace MailPoet\Statistics\Track;
 use MailPoet\Entities\SubscriberEntity;
 use MailPoet\Settings\TrackingConfig;
 use MailPoet\Subscribers\SubscribersRepository;
+use MailPoet\Subscribers\TrackingConsentController;
 use MailPoet\WooCommerce\Helper as WooCommerceHelper;
 use MailPoet\WP\Functions as WPFunctions;
 use MailPoetVendor\Doctrine\DBAL\Exception\InvalidFieldNameException;
@@ -35,13 +36,17 @@ class SubscriberActivityTracker {
   /** @var WooCommerceHelper */
   private $wooCommerceHelper;
 
+  /** @var TrackingConsentController */
+  private $trackingConsentController;
+
   public function __construct(
     PageViewCookie $pageViewCookie,
     SubscriberCookie $subscriberCookie,
     SubscribersRepository $subscribersRepository,
     WPFunctions $wp,
     WooCommerceHelper $wooCommerceHelper,
-    TrackingConfig $trackingConfig
+    TrackingConfig $trackingConfig,
+    TrackingConsentController $trackingConsentController
   ) {
     $this->pageViewCookie = $pageViewCookie;
     $this->subscriberCookie = $subscriberCookie;
@@ -49,6 +54,7 @@ class SubscriberActivityTracker {
     $this->wp = $wp;
     $this->wooCommerceHelper = $wooCommerceHelper;
     $this->trackingConfig = $trackingConfig;
+    $this->trackingConsentController = $trackingConsentController;
   }
 
   public function trackActivity(): bool {
@@ -77,7 +83,7 @@ class SubscriberActivityTracker {
       $subscriber = $this->getSubscriber();
     }
 
-    if (!$subscriber) {
+    if (!$subscriber || !$this->trackingConsentController->hasTrackingConsent($subscriber)) {
       return false;
     }
 

@@ -6,6 +6,7 @@ use MailPoet\Entities\SubscriberEntity;
 use MailPoet\Settings\SettingsController;
 use MailPoet\Settings\TrackingConfig;
 use MailPoet\Subscribers\SubscribersRepository;
+use MailPoet\Subscribers\TrackingConsentController;
 use MailPoet\Test\DataFactories\Subscriber;
 use MailPoet\Test\DataFactories\User;
 use MailPoet\WooCommerce\Helper as WooCommerceHelper;
@@ -40,7 +41,8 @@ class SubscriberActivityTrackerTest extends \MailPoetTest {
       $this->diContainer->get(SubscribersRepository::class),
       $this->wp,
       $this->diContainer->get(WooCommerceHelper::class),
-      $this->diContainer->get(TrackingConfig::class)
+      $this->diContainer->get(TrackingConfig::class),
+      $this->diContainer->get(TrackingConsentController::class)
     );
     $this->cleanUp();
     $this->backupUserId = $this->wp->getCurrentUserId();
@@ -110,6 +112,32 @@ class SubscriberActivityTrackerTest extends \MailPoetTest {
     verify($subscriber->getLastPageViewAt())->lessThan(Carbon::now()->addMinute());
   }
 
+  public function testItDoesntTrackSubscriberWhoDeniedTracking() {
+    $callbackCalled = false;
+    $this->tracker->registerCallback('mailpoet_test', function () use (&$callbackCalled) {
+      $callbackCalled = true;
+    });
+    $this->diContainer->get(SettingsController::class)->set('tracking.level', TrackingConfig::LEVEL_FULL);
+    $wpUserEmail = 'pageview_track_user@test.com';
+    $this->tester->deleteWordPressUser($wpUserEmail);
+    $user = (new User())->createUser('tracking_denied', 'editor', $wpUserEmail);
+    wp_set_current_user($user->ID);
+    $subscriber = $this->entityManager->getRepository(SubscriberEntity::class)->findOneBy(['wpUserId' => $user->ID]);
+    $this->assertInstanceOf(SubscriberEntity::class, $subscriber);
+    $subscriber->setTrackingConsent(SubscriberEntity::TRACKING_CONSENT_DENIED);
+    $this->entityManager->flush();
+    $this->setPageViewCookieTimestamp($this->wp->currentTime('timestamp', true) - 180); // 3 minutes ago
+    $this->setSubscriberCookieSubscriber(null);
+    $this->pageViewCookie
+      ->expects($this->never())
+      ->method('setPageViewTimestamp');
+    $result = $this->tracker->trackActivity();
+    verify($result)->false();
+    verify($callbackCalled)->false();
+    $this->entityManager->refresh($subscriber);
+    verify($subscriber->getLastPageViewAt())->null();
+  }
+
   /**
    * @group woo
    */
@@ -134,7 +162,8 @@ class SubscriberActivityTrackerTest extends \MailPoetTest {
       $this->diContainer->get(SubscribersRepository::class),
       $this->wp,
       $wooHelperMock,
-      $this->diContainer->get(TrackingConfig::class)
+      $this->diContainer->get(TrackingConfig::class),
+      $this->diContainer->get(TrackingConsentController::class)
     );
 
     $this->diContainer->get(SettingsController::class)->set('tracking.level', TrackingConfig::LEVEL_FULL);
