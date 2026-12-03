@@ -1,7 +1,9 @@
+import { useState } from 'react';
 import { __, sprintf } from '@wordpress/i18n';
 import { dateI18n } from '@wordpress/date';
 import { Button, Notice, Stack } from '@wordpress/ui';
 import { useAction, useSelector, useSetting } from 'settings/store/hooks';
+import type { SaveFailed } from 'settings/store/types';
 import { KeyInput } from 'common/premium-key/key-input';
 import { useKeyVerification } from 'common/premium-key/key-activation-button';
 import { FromAddressModal } from '../../pages/key-activation/key-activation';
@@ -108,11 +110,13 @@ const KEY_SETTINGS = [
 export function LicenseKeyControl() {
   const isPaused = useIsSendingPausedByKey();
   // The page shows the new key state without reloading.
-  const { verifyKey, isDisabled, isVerifying, messages } = useKeyVerification({
+  const { verifyKey, isDisabled, messages } = useKeyVerification({
     inPlace: true,
   });
   const { addAuthorizedEmail, refresh } = useSenderContext();
   const loadSettingPaths = useAction('loadSettingPaths');
+  // Busy until the page shows the result, so checks can't overlap.
+  const [isUpdating, setIsUpdating] = useState(false);
   return (
     <div className="mailpoet-settings-license-key">
       {isPaused && <SendingPausedNotice />}
@@ -132,18 +136,17 @@ export function LicenseKeyControl() {
         <KeyInput />
         <Button
           className="mailpoet-verify-key-button"
-          disabled={isDisabled || isVerifying}
-          loading={isVerifying}
+          disabled={isDisabled || isUpdating}
+          loading={isUpdating}
           onClick={async () => {
-            await verifyKey();
-            // The server stored the checked key even when it isn't valid,
-            // and a later Save would write the old one back.
-            const result = (await loadSettingPaths(
-              KEY_SETTINGS,
-            )) as unknown as {
-              type: string;
-            };
+            setIsUpdating(true);
             try {
+              await verifyKey();
+              // The server stored the checked key even when it isn't valid,
+              // and a later Save would write the old one back.
+              const result = (await loadSettingPaths(
+                KEY_SETTINGS,
+              )) as unknown as SaveFailed | { type: 'PARTIAL_SAVE_DONE' };
               if (result.type === 'SAVE_FAILED') {
                 throw new Error('The key settings could not be loaded.');
               }
@@ -151,6 +154,8 @@ export function LicenseKeyControl() {
             } catch {
               // The page is out of date; the page load reads it again.
               window.location.reload();
+            } finally {
+              setIsUpdating(false);
             }
           }}
         >

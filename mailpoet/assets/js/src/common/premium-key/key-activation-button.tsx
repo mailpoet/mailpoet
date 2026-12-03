@@ -20,13 +20,11 @@ type KeyActivationButtonPropType = {
   hideMessages?: boolean;
 };
 
-// Returns whether the page reloads.
-const reloadPageAfterKeyActivation = (): boolean => {
-  if (!window.location.href.includes('page=mailpoet-settings')) return false; // only reload on settings page
+const reloadPageAfterKeyActivation = () => {
+  if (!window.location.href.includes('page=mailpoet-settings')) return; // only reload on settings page
   // Reopen the key activation on reload so the result stays visible.
   window.history.replaceState(null, '', '#/premium');
   setTimeout(() => window.location.reload(), 100); // using setTimeout to add a little delay
-  return true;
 };
 
 // Verifies the entered key, then reloads the Settings page. A page that
@@ -43,7 +41,6 @@ export function useKeyVerification({
   const verifyPremiumKey = useAction('verifyPremiumKey');
   const sendCongratulatoryMssEmail = useAction('sendCongratulatoryMssEmail');
   const [apiKeyState] = useSetting('mta', 'mailpoet_api_key_state', 'data');
-  const [isVerifying, setIsVerifying] = useState(false);
 
   const saveStateFromAddressModalCanBeShown = (status: boolean) => {
     sessionStorage.setItem(
@@ -83,7 +80,6 @@ export function useKeyVerification({
       premiumStatus: null,
       premiumInstallationStatus: null,
     });
-    setIsVerifying(true);
     if (!inPlace) {
       MailPoet.Modal.loading(true);
     }
@@ -103,9 +99,8 @@ export function useKeyVerification({
     saveStateFromAddressModalCanBeShown(true);
     // pending approval refresh link should only show on refresh of the page and should get hidden after the refresh button is clicked
     setShowRefreshMessage(false);
-    // The page reloads on Settings, so it stays busy until then.
-    if (inPlace || !reloadPageAfterKeyActivation()) {
-      setIsVerifying(false);
+    if (!inPlace) {
+      reloadPageAfterKeyActivation();
     }
   };
 
@@ -120,7 +115,7 @@ export function useKeyVerification({
         )
       : null;
 
-  return { verifyKey, isDisabled, isVerifying, messages };
+  return { verifyKey, isDisabled, messages };
 }
 
 export function KeyActivationButton({
