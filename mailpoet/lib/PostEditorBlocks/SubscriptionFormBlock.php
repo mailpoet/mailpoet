@@ -7,7 +7,6 @@ use MailPoet\Form\FormsRepository;
 use MailPoet\Form\Widget;
 use MailPoet\WP\Functions as WPFunctions;
 
-// phpcs:disable Generic.Files.InlineHTML
 class SubscriptionFormBlock {
   /** @var WPFunctions */
   private $wp;
@@ -40,31 +39,24 @@ class SubscriptionFormBlock {
       'style' => 'mailpoetblock-form-block-css',
       'editor_script' => 'mailpoet/subscription-form-block',
     ]);
+  }
 
-    $this->wp->addAction('admin_head', function() {
-      $forms = $this->formsRepository->findAllNotDeleted();
-      $form_json = wp_json_encode(
-        array_map(
-          function(FormEntity $form) {
-            return $form->toArray();
-          },
-          $forms
-        ),
-        JSON_HEX_TAG | JSON_UNESCAPED_SLASHES
-      );
-      ?>
-      <script type="text/javascript">
-        window.mailpoet_forms = <?php echo $form_json; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>;
-        window.mailpoet_form_edit_url = '<?php echo esc_js($this->wp->adminUrl('admin.php?page=mailpoet-form-editor-template-selection')); ?>';
-        window.locale = {
-          selectForm: '<?php echo esc_js(__('Select a MailPoet form', 'mailpoet')) ?>',
-          createForm: '<?php echo esc_js(__('Create a new form', 'mailpoet')) ?>',
-          subscriptionForm: '<?php echo esc_js(__('MailPoet Subscription Form', 'mailpoet')) ?>',
-          inactive: '<?php echo esc_js(__('inactive', 'mailpoet')) ?>',
-        };
-      </script>
-      <?php
-    });
+  public function addEditorData(string $scriptHandle): void {
+    $data = [
+      'mailpoet_forms' => $this->getFormsForCurrentUser(),
+      'mailpoet_form_edit_url' => $this->wp->adminUrl('admin.php?page=mailpoet-form-editor-template-selection'),
+      'locale' => [
+        'selectForm' => __('Select a MailPoet form', 'mailpoet'),
+        'createForm' => __('Create a new form', 'mailpoet'),
+        'subscriptionForm' => __('MailPoet Subscription Form', 'mailpoet'),
+        'inactive' => __('inactive', 'mailpoet'),
+      ],
+    ];
+    $script = '';
+    foreach ($data as $name => $value) {
+      $script .= sprintf("window.%s = %s;\n", $name, $this->wp->wpJsonEncode($value, JSON_HEX_TAG | JSON_UNESCAPED_SLASHES));
+    }
+    $this->wp->wpAddInlineScript($scriptHandle, $script, 'before');
   }
 
   public function initFrontend() {
@@ -82,5 +74,26 @@ class SubscriptionFormBlock {
       'form' => (int)$attributes['formId'],
       'form_type' => 'html',
     ]);
+  }
+
+  private function getFormsForCurrentUser(): array {
+    // The email editor fires enqueue_block_editor_assets on any wp-admin URL with
+    // ?post=<email ID>&action=edit, whatever the user's role.
+    $canOpenBlockEditor = $this->wp->currentUserCan('edit_posts')
+      || $this->wp->currentUserCan('edit_pages')
+      || $this->wp->currentUserCan('edit_theme_options'); // Site editor
+    if (!$canOpenBlockEditor) {
+      return [];
+    }
+    return array_map(
+      function(FormEntity $form): array {
+        return [
+          'id' => $form->getId(),
+          'name' => $form->getName(),
+          'status' => $form->getStatus(),
+        ];
+      },
+      $this->formsRepository->findAllNotDeleted()
+    );
   }
 }

@@ -73,6 +73,7 @@ class PostEditorBlock {
       Env::$version,
       true
     );
+    $this->subscriptionFormBlock->addEditorData('mailpoet-block-form-block-js');
 
     $this->wp->wpEnqueueStyle(
       'mailpoetblock-form-block-css',
