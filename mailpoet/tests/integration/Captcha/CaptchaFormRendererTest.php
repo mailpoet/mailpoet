@@ -11,6 +11,7 @@ use MailPoet\Config\Populator;
 use MailPoet\Entities\FormEntity;
 use MailPoet\Form\FormsRepository;
 use MailPoet\Settings\SettingsController;
+use MailPoet\Test\DataFactories\Form as FormFactory;
 use MailPoet\WP\Functions as WPFunctions;
 
 class CaptchaFormRendererTest extends \MailPoetTest {
@@ -894,6 +895,35 @@ class CaptchaFormRendererTest extends \MailPoetTest {
     }
     $this->assertFalse($result);
     $this->assertFalse(get_transient('MAILPOET_' . self::SESSION_ID . '_hash'));
+  }
+
+  /**
+   * @dataProvider dataForUnavailableForms
+   */
+  public function testItDoesNotRenderAnUnavailableForm(string $status, bool $isDeleted): void {
+    $factory = (new FormFactory())->withStatus($status);
+    $form = $isDeleted ? $factory->withDeleted()->create() : $factory->create();
+    $renderer = $this->diContainer->get(CaptchaFormRenderer::class);
+    $data = ['captcha_session_id' => self::SESSION_ID, 'referrer_form' => CaptchaUrlFactory::REFERER_MP_FORM];
+
+    $_GET['mailpoet_success'] = (string)$form->getId();
+    try {
+      $successPage = $renderer->render($data);
+    } finally {
+      unset($_GET['mailpoet_success']);
+    }
+    $this->diContainer->get(CaptchaSession::class)->setFormData(self::SESSION_ID, ['form_id' => $form->getId()]);
+    $captchaPage = $renderer->render($data);
+
+    $this->assertFalse($successPage);
+    $this->assertFalse($captchaPage);
+  }
+
+  public static function dataForUnavailableForms(): array {
+    return [
+      'disabled' => [FormEntity::STATUS_DISABLED, false],
+      'trashed' => [FormEntity::STATUS_ENABLED, true],
+    ];
   }
 
   public function testItDoesNotRenderForMalformedSessionId(): void {
