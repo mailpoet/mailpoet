@@ -284,9 +284,10 @@ class Links {
 
   /**
    * @param (callable(string): string)|null $urlMapper Applied to every restored URL before it is put back
+   * @param array<string, string>|null $urlsByHash The queue's stored link URLs by hash, if already loaded
    */
-  public function convertHashedLinksToShortcodesAndUrls($content, $queueId, $convertAll = false, ?callable $urlMapper = null) {
-    $urlsByHash = $this->getUrlsByHash($queueId);
+  public function convertHashedLinksToShortcodesAndUrls($content, $queueId, $convertAll = false, ?callable $urlMapper = null, ?array $urlsByHash = null) {
+    $urlsByHash = $urlsByHash ?? $this->getUrlsByHash($queueId);
     preg_match_all($this->getLinkRegex(), $content, $links);
     $links = array_unique(Helpers::flattenArray($links));
     foreach ($links as $link) {
