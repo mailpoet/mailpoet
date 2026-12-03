@@ -2,4 +2,4 @@
 
 # Description
 
-Display and saving of checkbox field labels in forms
+Display and saving of checkbox field labels
