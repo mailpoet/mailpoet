@@ -5,6 +5,7 @@ namespace MailPoet\Statistics\Track;
 use MailPoet\Entities\SubscriberEntity;
 use MailPoet\Settings\TrackingConfig;
 use MailPoet\Subscribers\SubscribersRepository;
+use MailPoet\Subscribers\TrackingConsentController;
 use MailPoet\WP\Functions as WPFunctions;
 
 class SubscriberHandler {
@@ -20,16 +21,21 @@ class SubscriberHandler {
   /** @var WPFunctions */
   private $wp;
 
+  /** @var TrackingConsentController */
+  private $trackingConsentController;
+
   public function __construct(
     SubscriberCookie $subscriberCookie,
     SubscribersRepository $subscribersRepository,
     TrackingConfig $trackingConfig,
-    WPFunctions $wp
+    WPFunctions $wp,
+    TrackingConsentController $trackingConsentController
   ) {
     $this->subscriberCookie = $subscriberCookie;
     $this->subscribersRepository = $subscribersRepository;
     $this->trackingConfig = $trackingConfig;
     $this->wp = $wp;
+    $this->trackingConsentController = $trackingConsentController;
   }
 
   public function identifyByLogin(?string $login): void {
@@ -53,7 +59,11 @@ class SubscriberHandler {
     }
 
     $subscriber = $this->subscribersRepository->findOneBy(['email' => $email]);
-    if ($subscriber) {
+    if (
+      $subscriber
+      && $subscriber->getStatus() === SubscriberEntity::STATUS_SUBSCRIBED
+      && $this->trackingConsentController->isTrackingAllowed($subscriber)
+    ) {
       $this->setCookieBySubscriber($subscriber);
     }
   }
