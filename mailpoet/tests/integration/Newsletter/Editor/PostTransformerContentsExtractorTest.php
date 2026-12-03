@@ -3,6 +3,7 @@
 namespace MailPoet\Test\Newsletter\Editor;
 
 use MailPoet\Newsletter\Editor\PostTransformerContentsExtractor;
+use MailPoet\Newsletter\Shortcodes\Shortcodes;
 use MailPoet\WP\Functions as WPFunctions;
 
 class PostTransformerContentsExtractorTest extends \MailPoetTest {
@@ -52,6 +53,35 @@ class PostTransformerContentsExtractorTest extends \MailPoetTest {
 
     verify($html)->stringContainsString('&lt;b&gt;By&lt;/b&gt;');
     verify($html)->stringNotContainsString('<b>By</b>');
+  }
+
+  public function testItDisablesShortcodesInPostContentAndTitle(): void {
+    $this->wp->wpUpdatePost([
+      'ID' => $this->postId,
+      'post_title' => '<a href="https://example.com/?e=[subscriber:email]">Title</a>',
+      'post_content' => '<p>Hello [su[x]bscriber:email]</p>'
+        . '<img src="https://example.com/p?e=[su[x]bscriber:email]&amp;m=&#91;link:subscription_manage_url&#93;">',
+    ]);
+    $extractor = new PostTransformerContentsExtractor([
+      'displayType' => 'full',
+      'imageFullWidth' => false,
+      'readMoreType' => 'none',
+      'titleFormat' => 'h1',
+      'titleAlignment' => 'left',
+      'titleIsLink' => false,
+    ]);
+
+    $post = $this->getPost();
+    $blocks = $extractor->getContent($post, false, 'full');
+    $blocks[] = $extractor->getTitle($post);
+    $images = array_values(array_filter($blocks, fn(array $block): bool => $block['type'] === 'image'));
+    verify($images)->arrayCount(1);
+    verify($images[0]['src'])->stringStartsWith('https://example.com/p?e=');
+
+    $shortcodes = $this->diContainer->get(Shortcodes::class);
+    foreach ($blocks as $block) {
+      verify($shortcodes->extract($block['text'] ?? $block['src']))->false();
+    }
   }
 
   public function _after() {
