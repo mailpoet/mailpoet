@@ -118,11 +118,94 @@ class WPTest extends \MailPoetTest {
     verify($this->wpUserSubscriberLink->isUnconfirmed($id))->false();
   }
 
-  public function testSynchronizeUserDoesNotMarkLinkWhenItCreatesTheSubscriber(): void {
-    $id = $this->insertUser(rand());
+  /**
+   * @dataProvider providerAccountCreators
+   */
+  public function testSynchronizeUserMarksLinkWhenItCreatesTheSubscriberForAnAccountTheUserSetUp(string $createdBy, bool $expectUnconfirmed): void {
+    $randomNumber = rand();
+    $id = $this->insertUser($randomNumber);
+    $this->setCurrentUser($createdBy, $id);
 
     $this->wpSegment->synchronizeUser($id);
 
+    verify($this->wpUserSubscriberLink->isUnconfirmed($id))->equals($expectUnconfirmed);
+    $subscriber = $this->subscribersRepository->findOneBy(['wpUserId' => $id]);
+    $this->assertInstanceOf(SubscriberEntity::class, $subscriber);
+    verify($subscriber->getEmail())->equals('user-sync-test' . $randomNumber . '@example.com');
+  }
+
+  public static function providerAccountCreators(): array {
+    return [
+      'guest' => ['guest', true],
+      'the user' => ['self', true],
+      'an admin' => ['admin', false],
+    ];
+  }
+
+  public function testSynchronizeUserKeepsEmailWhenUserChangesOwnEmailUntilTheyConfirmIt(): void {
+    $randomNumber = rand();
+    $email = 'user-sync-test' . $randomNumber . '@example.com';
+    $id = $this->insertUser($randomNumber);
+    $this->setCurrentUser('admin', $id);
+    $this->wpSegment->synchronizeUser($id);
+    $this->setCurrentUser('self', $id);
+
+    wp_update_user(['ID' => $id, 'user_email' => 'changed-' . $email]);
+
+    $this->entityManager->clear();
+    $subscriber = $this->subscribersRepository->findOneBy(['wpUserId' => $id]);
+    $this->assertInstanceOf(SubscriberEntity::class, $subscriber);
+    verify($subscriber->getEmail())->equals($email);
+    verify($this->wpUserSubscriberLink->isUnconfirmed($id))->true();
+
+    $wpUser = get_userdata($id);
+    $this->assertInstanceOf(\WP_User::class, $wpUser);
+    do_action('password_reset', $wpUser, 'new-password');
+    wp_update_user(['ID' => $id, 'first_name' => 'Changed']);
+
+    $this->entityManager->clear();
+    $subscriber = $this->subscribersRepository->findOneBy(['wpUserId' => $id]);
+    $this->assertInstanceOf(SubscriberEntity::class, $subscriber);
+    verify($subscriber->getEmail())->equals('changed-' . $email);
+    verify($this->wpUserSubscriberLink->isUnconfirmed($id))->false();
+  }
+
+  public function testSynchronizeUserCopiesEmailChangedByAdmin(): void {
+    $randomNumber = rand();
+    $email = 'user-sync-test' . $randomNumber . '@example.com';
+    $id = $this->insertUser($randomNumber);
+    $this->setCurrentUser('admin', $id);
+    $this->wpSegment->synchronizeUser($id);
+
+    wp_update_user(['ID' => $id, 'user_email' => 'changed-' . $email]);
+
+    $this->entityManager->clear();
+    $subscriber = $this->subscribersRepository->findOneBy(['wpUserId' => $id]);
+    $this->assertInstanceOf(SubscriberEntity::class, $subscriber);
+    verify($subscriber->getEmail())->equals('changed-' . $email);
+    verify($this->wpUserSubscriberLink->isUnconfirmed($id))->false();
+  }
+
+  public function testSynchronizeUserCopiesEmailConfirmedThroughWordPressProfile(): void {
+    $randomNumber = rand();
+    $email = 'user-sync-test' . $randomNumber . '@example.com';
+    $id = $this->insertUser($randomNumber);
+    $this->setCurrentUser('admin', $id);
+    $this->wpSegment->synchronizeUser($id);
+    $this->setCurrentUser('self', $id);
+    update_user_meta($id, '_new_email', ['hash' => 'confirmation-hash', 'newemail' => 'changed-' . $email]);
+    $_GET['newuseremail'] = 'confirmation-hash';
+
+    try {
+      wp_update_user(['ID' => $id, 'user_email' => 'changed-' . $email]);
+    } finally {
+      unset($_GET['newuseremail']);
+    }
+
+    $this->entityManager->clear();
+    $subscriber = $this->subscribersRepository->findOneBy(['wpUserId' => $id]);
+    $this->assertInstanceOf(SubscriberEntity::class, $subscriber);
+    verify($subscriber->getEmail())->equals('changed-' . $email);
     verify($this->wpUserSubscriberLink->isUnconfirmed($id))->false();
   }
 
@@ -221,10 +304,11 @@ class WPTest extends \MailPoetTest {
     verify($this->wpUserSubscriberLink->isUnconfirmed($id))->true();
   }
 
-  public function testSynchronizeUserClearsMarkWhenItCreatesOwnSubscriber(): void {
+  public function testSynchronizeUserClearsMarkWhenAdminCreatesOwnSubscriber(): void {
     $randomNumber = rand();
     $id = $this->insertUser($randomNumber);
     $this->wpUserSubscriberLink->markUnconfirmed($id, 'user-sync-test' . $randomNumber . '@example.com');
+    $this->setCurrentUser('admin', $id);
 
     $this->wpSegment->synchronizeUser($id);
 
@@ -363,7 +447,9 @@ class WPTest extends \MailPoetTest {
     $randomNumber = rand();
     $emailA = 'user-sync-test' . $randomNumber . '@example.com';
     $firstUserId = $this->insertUser($randomNumber);
+    $this->setCurrentUser('admin', $firstUserId);
     $this->wpSegment->synchronizeUser($firstUserId);
+    $this->setCurrentUser('guest', $firstUserId);
     $firstUserSubscriber = $this->subscribersRepository->findOneBy(['wpUserId' => $firstUserId]);
     $this->assertInstanceOf(SubscriberEntity::class, $firstUserSubscriber);
     // The first user's subscriber keeps email A when the user moves to an email that is in use
@@ -649,6 +735,7 @@ class WPTest extends \MailPoetTest {
     $emailA = 'user-sync-test' . $randomNumber . '@example.com';
 
     // Synchronize to create subscriber A linked to the WP user
+    $this->setCurrentUser('admin', $id);
     $this->wpSegment->synchronizeUser($id);
     $subscriberA = $this->subscribersRepository->findOneBy(['wpUserId' => $id]);
     $this->assertInstanceOf(SubscriberEntity::class, $subscriberA);
@@ -703,6 +790,7 @@ class WPTest extends \MailPoetTest {
     $emailA = 'user-sync-test' . $randomNumber . '@example.com';
 
     // Synchronize to create subscriber A linked to the WP user
+    $this->setCurrentUser('admin', $id);
     $this->wpSegment->synchronizeUser($id);
     $subscriberA = $this->subscribersRepository->findOneBy(['wpUserId' => $id]);
     $this->assertInstanceOf(SubscriberEntity::class, $subscriberA);
@@ -842,14 +930,14 @@ class WPTest extends \MailPoetTest {
     verify($this->wpUserSubscriberLink->isUnconfirmed($id))->false();
   }
 
-  public function testSynchronizeUsersClearsMarkWhenItCreatesOwnSubscriber(): void {
+  public function testSynchronizeUsersKeepsMarkWhenItCreatesOwnSubscriber(): void {
     $randomNumber = rand();
     $id = $this->insertUser($randomNumber);
     $this->wpUserSubscriberLink->markUnconfirmed($id, 'stale-user-sync-test' . $randomNumber . '@example.com');
 
     $this->wpSegment->synchronizeUsers();
 
-    verify($this->wpUserSubscriberLink->isUnconfirmed($id))->false();
+    verify(get_user_option('mailpoet_subscriber_link_unconfirmed', $id))->equals('user-sync-test' . $randomNumber . '@example.com');
   }
 
   public function testItSynchronizeEmails(): void {
@@ -1644,6 +1732,18 @@ class WPTest extends \MailPoetTest {
 
     $this->userIds[] = (int)$id;
     return (int)$id;
+  }
+
+  private function setCurrentUser(string $who, int $userId): void {
+    if ($who === 'admin') {
+      $admin = get_user_by('login', 'admin');
+      $this->assertInstanceOf(\WP_User::class, $admin);
+      wp_set_current_user($admin->ID);
+    } elseif ($who === 'self') {
+      wp_set_current_user($userId);
+    } else {
+      wp_set_current_user(0);
+    }
   }
 
   private function getUser(int $id): array {
