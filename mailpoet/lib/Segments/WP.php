@@ -309,6 +309,11 @@ class WP {
     // Add or update
     $wpSegment = $this->segmentsRepository->getWPUsersSegment();
 
+    $wpUserId = (int)$wpUser->ID; // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
+    $currentUserId = (int)$this->wp->getCurrentUserId();
+    // Accounts set up or edited by their own user (e.g. sign-up forms, profile pages) haven't confirmed the address
+    $isChangedByUser = $currentUserId === 0 || $currentUserId === $wpUserId;
+
     // find subscriber by email when is null
     if (is_null($subscriber)) {
       $subscriber = $this->subscribersRepository->findOneBy(['email' => $wpUser->user_email]); // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
@@ -318,16 +323,16 @@ class WP {
           'Cannot link subscriber: it is linked to another WordPress user. The subscriber was not linked to this user.',
           ['subscriber_id' => $subscriber->getId()]
         );
-        $this->wpUserSubscriberLink->clear((int)$wpUser->ID); // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
+        $this->wpUserSubscriberLink->clear($wpUserId);
         return;
       }
-      $currentUserId = (int)$this->wp->getCurrentUserId();
-      if (!$subscriber instanceof SubscriberEntity) {
-        $this->wpUserSubscriberLink->clear((int)$wpUser->ID); // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
-      } elseif ($currentUserId === 0 || $currentUserId === (int)$wpUser->ID) { // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
-        // Accounts set up by their own user (e.g. sign-up forms) haven't confirmed this address yet.
-        $this->wpUserSubscriberLink->markUnconfirmed((int)$wpUser->ID, $wpUser->user_email); // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
+      if ($isChangedByUser) {
+        $this->wpUserSubscriberLink->markUnconfirmed($wpUserId, $wpUser->user_email); // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
+      } elseif (!$subscriber instanceof SubscriberEntity) {
+        $this->wpUserSubscriberLink->clear($wpUserId);
       }
+    } elseif ($isChangedByUser && $this->isUnconfirmedEmailChange($wpUser, $subscriber, $oldWpUserData)) {
+      $this->wpUserSubscriberLink->markUnconfirmed($wpUserId, $wpUser->user_email); // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
     }
 
     // get first name & last name
@@ -346,7 +351,6 @@ class WP {
     }
 
     // subscriber data
-    $wpUserId = (int)$wpUser->ID; // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
     $data = [
       'wp_user_id' => $wpUserId,
       'email' => $wpUser->user_email, // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
@@ -375,7 +379,7 @@ class WP {
     }
 
     // Until the account confirms the address, keep the subscriber's own details.
-    $isLinkUnconfirmed = $this->wpUserSubscriberLink->isUnconfirmed($wpUserId);
+    $isLinkUnconfirmed = $subscriber instanceof SubscriberEntity && $this->wpUserSubscriberLink->isUnconfirmed($wpUserId);
     if ($subscriber instanceof SubscriberEntity && $isLinkUnconfirmed) {
       $data['email'] = $subscriber->getEmail();
       unset($data['first_name'], $data['last_name']);
@@ -481,6 +485,41 @@ class WP {
         (array)$oldWpUserData
       );
     }
+  }
+
+  /**
+   * The user changed their account email to an address they haven't confirmed.
+   * A link that is unconfirmed for the subscriber's own address stays that way,
+   * so a new address the user can read never confirms someone else's subscriber.
+   *
+   * @param array|false|\WP_User $oldWpUserData
+   */
+  private function isUnconfirmedEmailChange(\WP_User $wpUser, SubscriberEntity $subscriber, $oldWpUserData): bool {
+    $email = strtolower($wpUser->user_email); // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
+    if (!$oldWpUserData instanceof \WP_User || strtolower($oldWpUserData->user_email) === $email) { // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
+      return false;
+    }
+    if ($this->wpUserSubscriberLink->getUnconfirmedEmail((int)$wpUser->ID) === strtolower((string)$subscriber->getEmail())) { // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
+      return false;
+    }
+    return !$this->isEmailConfirmedOnProfilePage($wpUser);
+  }
+
+  /**
+   * WordPress confirms an email change made on the profile page with a link sent
+   * to the new address, and saves the address when that link is opened.
+   */
+  private function isEmailConfirmedOnProfilePage(\WP_User $wpUser): bool {
+    // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized, WordPress.Security.NonceVerification.Recommended -- only compared with hash_equals()
+    $hash = isset($_GET['newuseremail']) ? $this->wp->wpUnslash($_GET['newuseremail']) : '';
+    $newEmail = $this->wp->getUserMeta((int)$wpUser->ID, '_new_email', true); // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
+    return is_string($hash)
+      && $hash !== ''
+      && is_array($newEmail)
+      && is_string($newEmail['hash'] ?? null)
+      && is_string($newEmail['newemail'] ?? null)
+      && hash_equals($newEmail['hash'], $hash)
+      && strtolower(trim($newEmail['newemail'])) === strtolower($wpUser->user_email); // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
   }
 
   /**
@@ -698,18 +737,18 @@ class WP {
     $stmt->bindValue('unconfirmedLinkMetaKey', $this->wpUserSubscriberLink->getUnconfirmedMetaKey());
     $stmt->executeStatement();
 
-    // Users who got a subscriber of their own have nothing left to confirm, as in the per-user sync.
+    // Users who carried the mark and got a subscriber of their own haven't confirmed its address either.
     // Only a few users carry the mark, so look those up instead of touching every inserted user.
     $markedUserIds = $this->toUserIds($this->databaseConnection->fetchFirstColumn(
       "SELECT user_id FROM {$wpdb->usermeta} WHERE meta_key = :unconfirmedLinkMetaKey",
       $this->getUnconfirmedLinkParams()
     ));
-    $ownSubscriberUserIds = array_diff(
-      $this->toUserIds(array_column($insertedUserIds, 'id')),
-      $this->toUserIds(array_column($linkingUsers, 'id'))
-    );
-    foreach (array_intersect($markedUserIds, $ownSubscriberUserIds) as $userId) {
-      $this->wpUserSubscriberLink->clear($userId);
+    $linkingUserIds = $this->toUserIds(array_column($linkingUsers, 'id'));
+    foreach ($insertedUserIds as $insertedUser) {
+      $userId = is_numeric($insertedUser['id']) ? (int)$insertedUser['id'] : 0;
+      if (in_array($userId, $markedUserIds, true) && !in_array($userId, $linkingUserIds, true) && is_string($insertedUser['email'])) {
+        $this->wpUserSubscriberLink->markUnconfirmed($userId, $insertedUser['email']);
+      }
     }
 
     return $insertedUserIds;
