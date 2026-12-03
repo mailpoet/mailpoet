@@ -7,6 +7,7 @@ type ActionsModule = {
   recalculateSubscribersScore: () => StepGenerator;
   saveSettings: () => StepGenerator;
   saveSettingPaths: (paths: string[][]) => StepGenerator;
+  loadSettingPaths: (paths: string[][]) => StepGenerator;
 };
 type SettingsState = {
   data: Record<string, unknown>;
@@ -151,6 +152,40 @@ describe('Saving only some settings', () => {
           { path: ['reply_to'], value: { name: '', address: '' } },
         ],
       });
+    });
+  });
+
+  describe('loadSettingPaths', () => {
+    // A key check stores the key on the server without saving the page
+    it('copies back only the given settings, as saved', () => {
+      const generator = settingsActions.loadSettingPaths([
+        ['premium', 'premium_key'],
+      ]);
+      const response = {
+        success: true,
+        res: {
+          data: {
+            premium: { premium_key: 'new' },
+            sender: { name: 'Server', address: 'server@example.com' },
+          },
+        },
+      };
+
+      expect(generator.next().value).to.include({
+        endpoint: 'settings',
+        action: 'get',
+      });
+      expect(generator.next(response).value).to.deep.equal({
+        type: 'PARTIAL_SAVE_DONE',
+        values: [{ path: ['premium', 'premium_key'], value: 'new' }],
+      });
+    });
+
+    it('reports a failed request', () => {
+      const generator = settingsActions.loadSettingPaths([['premium']]);
+      expect(
+        runToEnd(generator, { success: false, error: ['Server error'] }),
+      ).to.deep.equal({ type: 'SAVE_FAILED', error: ['Server error'] });
     });
   });
 
