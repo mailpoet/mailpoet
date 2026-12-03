@@ -44,6 +44,14 @@ class SMTPMapperTest extends \MailPoetUnitTest {
     verify($error->getLevel())->equals(MailerError::LEVEL_HARD);
   }
 
+  public function testItCreatesHardErrorForRefusalAboutSenderAddress() {
+    foreach (['5.1.7', '5.1.8'] as $extendedCode) {
+      $smtpError = ['smtp_code' => '550', 'smtp_code_ex' => $extendedCode];
+      $error = $this->mapper->getErrorFromException(new Exception('SMTP Error: The following recipients failed: john@rambo.com', PHPMailer::STOP_CONTINUE), 'john@rambo.com', $smtpError);
+      verify($error->getLevel())->equals(MailerError::LEVEL_HARD);
+    }
+  }
+
   public function testItCreatesHardErrorForTemporaryRefusal() {
     $smtpError = ['smtp_code' => '452', 'smtp_code_ex' => '4.5.3'];
     $error = $this->mapper->getErrorFromException(new Exception('SMTP Error: The following recipients failed: john@rambo.com: 452 Too many recipients', PHPMailer::STOP_CONTINUE), 'john@rambo.com', $smtpError);

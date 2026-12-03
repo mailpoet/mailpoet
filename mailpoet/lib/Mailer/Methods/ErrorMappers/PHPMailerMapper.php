@@ -12,7 +12,7 @@ abstract class PHPMailerMapper {
   private const MAILBOX_REFUSAL_CODES = ['550', '551', '553'];
 
   /**
-   * @param array{smtp_code?: string, smtp_code_ex?: string} $smtpError Last error of the SMTP connection
+   * @param array{smtp_code?: string, smtp_code_ex?: string} $smtpError Server reply to the refused recipient
    */
   public function getErrorFromException(\Exception $e, $subscriber, array $smtpError = []) {
     $level = MailerError::LEVEL_HARD;
@@ -30,8 +30,10 @@ abstract class PHPMailerMapper {
     }
     $code = (string)($smtpError['smtp_code'] ?? '');
     $extendedCode = (string)($smtpError['smtp_code_ex'] ?? '');
-    // 5.7.x codes are policy refusals, not a problem with the mailbox
-    return in_array($code, self::MAILBOX_REFUSAL_CODES, true) && strpos($extendedCode, '5.7.') !== 0;
+    // 5.7.x codes are policy refusals and 5.1.7/5.1.8 are about the sender address, not the mailbox
+    return in_array($code, self::MAILBOX_REFUSAL_CODES, true)
+      && strpos($extendedCode, '5.7.') !== 0
+      && !in_array($extendedCode, ['5.1.7', '5.1.8'], true);
   }
 
   public function getErrorForSubscriber($subscriber) {
