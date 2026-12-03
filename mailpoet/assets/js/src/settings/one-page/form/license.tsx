@@ -1,12 +1,10 @@
 import { __, sprintf } from '@wordpress/i18n';
 import { dateI18n } from '@wordpress/date';
-import { Notice, Stack } from '@wordpress/ui';
+import { Button, Notice, Stack } from '@wordpress/ui';
 import { useSelector, useSetting } from 'settings/store/hooks';
 import { KeyInput } from 'common/premium-key/key-input';
-import { KeyActivationButton } from 'common/premium-key/key-activation-button';
-import { FromAddressModal } from '../../pages/key-activation/key-activation';
+import { useKeyVerification } from 'common/premium-key/key-activation-button';
 import { hasKeyProblem, isKeyValidForMss } from '../key-status';
-import { useSenderContext } from './sender-context';
 import { getLicenseStatus, LicenseStatus } from './license-status';
 import { ExternalLink, StatusBadge } from './parts';
 
@@ -100,7 +98,10 @@ export function useIsSendingPausedByKey(): boolean {
 
 export function LicenseKeyControl() {
   const isPaused = useIsSendingPausedByKey();
-  const { addAuthorizedEmail } = useSenderContext();
+  // The button shows that it's busy, so no full-page overlay.
+  const { verifyKey, isDisabled, isVerifying, messages } = useKeyVerification({
+    showLoadingOverlay: false,
+  });
   return (
     <div className="mailpoet-settings-license-key">
       {isPaused && <SendingPausedNotice />}
@@ -118,18 +119,24 @@ export function LicenseKeyControl() {
         className="mailpoet-settings-license-key-row"
       >
         <KeyInput />
-        <KeyActivationButton
-          label={__('Verify', 'mailpoet')}
-          hideMessages={isPaused}
-        />
+        <Button
+          className="mailpoet-verify-key-button"
+          disabled={isDisabled || isVerifying}
+          loading={isVerifying}
+          onClick={() => {
+            void verifyKey();
+          }}
+        >
+          {__('Verify', 'mailpoet')}
+        </Button>
       </Stack>
+      {!isPaused && messages}
       <p className="mailpoet-settings-field-help">
         {__('It’s in your MailPoet account.', 'mailpoet')}{' '}
         <ExternalLink href="https://account.mailpoet.com/account?utm_source=plugin&utm_medium=settings&utm_campaign=activate-existing-plan&ref=settings-key-activation">
           {__('Get your activation key', 'mailpoet')}
         </ExternalLink>
       </p>
-      <FromAddressModal onAuthorized={addAuthorizedEmail} />
     </div>
   );
 }
