@@ -289,19 +289,43 @@ class WPTest extends \MailPoetTest {
     verify($dbSubscriber->getLastName())->equals('');
   }
 
-  public function testPasswordResetKeepsLinkUnconfirmedAfterAccountEmailChange(): void {
+  /**
+   * @dataProvider providerSubscriberExistedBeforeTheAccount
+   */
+  public function testUserChangingOwnEmailBeforeConfirmingLetsGoOfTheSubscriber(bool $subscriberExisted): void {
     $randomNumber = rand();
     $email = 'user-sync-test' . $randomNumber . '@example.com';
-    $this->subscriberFactory->withEmail($email)->create();
+    $list = $this->segmentFactory->withName('List ' . $randomNumber)->create();
+    if ($subscriberExisted) {
+      $this->subscriberFactory->withEmail($email)->withSegments([$list])->create();
+    }
     $id = $this->insertUser($randomNumber);
     $this->wpSegment->synchronizeUser($id);
+    $oldSubscriber = $this->subscribersRepository->findOneBy(['email' => $email]);
+    $this->assertInstanceOf(SubscriberEntity::class, $oldSubscriber);
+    $oldSubscriberId = $oldSubscriber->getId();
+
     wp_update_user(['ID' => $id, 'user_email' => 'changed-' . $email]);
     $wpUser = get_userdata($id);
     $this->assertInstanceOf(\WP_User::class, $wpUser);
-
     do_action('password_reset', $wpUser, 'new-password');
 
-    verify($this->wpUserSubscriberLink->isUnconfirmed($id))->true();
+    $this->entityManager->clear();
+    $oldSubscriber = $this->subscribersRepository->findOneById($oldSubscriberId);
+    $this->assertInstanceOf(SubscriberEntity::class, $oldSubscriber);
+    verify($oldSubscriber->getEmail())->equals($email);
+    verify($oldSubscriber->getWpUserId())->null();
+    $linkedSubscriber = $this->subscribersRepository->findOneBy(['wpUserId' => $id]);
+    $this->assertInstanceOf(SubscriberEntity::class, $linkedSubscriber);
+    verify($linkedSubscriber->getEmail())->equals('changed-' . $email);
+    verify($this->wpUserSubscriberLink->isUnconfirmed($id))->false();
+  }
+
+  public static function providerSubscriberExistedBeforeTheAccount(): array {
+    return [
+      'subscriber created for the account' => [false],
+      'subscriber that existed before the account' => [true],
+    ];
   }
 
   public function testSynchronizeUserClearsMarkWhenAdminCreatesOwnSubscriber(): void {
