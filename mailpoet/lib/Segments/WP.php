@@ -311,8 +311,23 @@ class WP {
 
     $wpUserId = (int)$wpUser->ID; // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
     $currentUserId = (int)$this->wp->getCurrentUserId();
-    // Accounts set up or edited by their own user (e.g. sign-up forms, profile pages) haven't confirmed the address
-    $isChangedByUser = $currentUserId === 0 || $currentUserId === $wpUserId;
+    // Accounts set up or edited by their own user (e.g. sign-up forms, profile pages) haven't confirmed the address.
+    // Admins, including WP-CLI, don't need to.
+    $isChangedByUser = ($currentUserId === 0 && !(defined('WP_CLI') && WP_CLI)) || $currentUserId === $wpUserId;
+    $isAddressUnconfirmed = $isChangedByUser && !$this->isEmailConfirmedOnProfilePage($wpUser);
+    $isEmailChange = $oldWpUserData instanceof \WP_User
+      && strtolower($oldWpUserData->user_email) !== strtolower($wpUser->user_email); // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
+
+    // An account that never confirmed its subscriber's address doesn't take that subscriber to a new address
+    if (
+      $subscriber instanceof SubscriberEntity
+      && $isChangedByUser
+      && $isEmailChange
+      && $this->wpUserSubscriberLink->getUnconfirmedEmail($wpUserId) === strtolower((string)$subscriber->getEmail())
+    ) {
+      $this->releaseSubscriber($subscriber);
+      $subscriber = null;
+    }
 
     // find subscriber by email when is null
     if (is_null($subscriber)) {
@@ -326,12 +341,13 @@ class WP {
         $this->wpUserSubscriberLink->clear($wpUserId);
         return;
       }
-      if ($isChangedByUser) {
+      if ($isAddressUnconfirmed) {
         $this->wpUserSubscriberLink->markUnconfirmed($wpUserId, $wpUser->user_email); // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
-      } elseif (!$subscriber instanceof SubscriberEntity) {
+      } elseif (!$subscriber instanceof SubscriberEntity || $isChangedByUser) {
         $this->wpUserSubscriberLink->clear($wpUserId);
       }
-    } elseif ($isChangedByUser && $this->isUnconfirmedEmailChange($wpUser, $subscriber, $oldWpUserData)) {
+    } elseif ($isAddressUnconfirmed && $isEmailChange) {
+      // The subscriber keeps its address until the user confirms the new one
       $this->wpUserSubscriberLink->markUnconfirmed($wpUserId, $wpUser->user_email); // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
     }
 
@@ -380,7 +396,7 @@ class WP {
 
     // Until the account confirms the address, keep the subscriber's own details.
     $isLinkUnconfirmed = $subscriber instanceof SubscriberEntity && $this->wpUserSubscriberLink->isUnconfirmed($wpUserId);
-    if ($subscriber instanceof SubscriberEntity && $isLinkUnconfirmed) {
+    if ($isLinkUnconfirmed) {
       $data['email'] = $subscriber->getEmail();
       unset($data['first_name'], $data['last_name']);
     }
@@ -488,33 +504,14 @@ class WP {
   }
 
   /**
-   * The user changed their account email to an address they haven't confirmed.
-   * A link that is unconfirmed for the subscriber's own address stays that way,
-   * so a new address the user can read never confirms someone else's subscriber.
-   *
-   * @param array|false|\WP_User $oldWpUserData
-   */
-  private function isUnconfirmedEmailChange(\WP_User $wpUser, SubscriberEntity $subscriber, $oldWpUserData): bool {
-    $email = strtolower($wpUser->user_email); // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
-    if (!$oldWpUserData instanceof \WP_User || strtolower($oldWpUserData->user_email) === $email) { // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
-      return false;
-    }
-    if ($this->wpUserSubscriberLink->getUnconfirmedEmail((int)$wpUser->ID) === strtolower((string)$subscriber->getEmail())) { // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
-      return false;
-    }
-    return !$this->isEmailConfirmedOnProfilePage($wpUser);
-  }
-
-  /**
    * WordPress confirms an email change made on the profile page with a link sent
    * to the new address, and saves the address when that link is opened.
    */
   private function isEmailConfirmedOnProfilePage(\WP_User $wpUser): bool {
-    // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized, WordPress.Security.NonceVerification.Recommended -- only compared with hash_equals()
-    $hash = isset($_GET['newuseremail']) ? $this->wp->wpUnslash($_GET['newuseremail']) : '';
+    // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- the hash in WordPress's confirmation link stands in for a nonce
+    $hash = isset($_GET['newuseremail']) && is_string($_GET['newuseremail']) ? sanitize_text_field(wp_unslash($_GET['newuseremail'])) : '';
     $newEmail = $this->wp->getUserMeta((int)$wpUser->ID, '_new_email', true); // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
-    return is_string($hash)
-      && $hash !== ''
+    return $hash !== ''
       && is_array($newEmail)
       && is_string($newEmail['hash'] ?? null)
       && is_string($newEmail['newemail'] ?? null)
