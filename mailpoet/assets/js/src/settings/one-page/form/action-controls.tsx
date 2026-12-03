@@ -1,5 +1,6 @@
 import { useContext, useState } from 'react';
 import { __ } from '@wordpress/i18n';
+import { select } from '@wordpress/data';
 // @wordpress/ui has no destructive button style yet.
 import { Button as ComponentsButton } from '@wordpress/components';
 import type { DataFormControlProps } from '@wordpress/dataviews';
@@ -7,6 +8,7 @@ import { AlertDialog, Button, CheckboxControl } from '@wordpress/ui';
 import { MailPoet } from 'mailpoet';
 import { GlobalContext } from 'context';
 import { useAction, useSelector } from 'settings/store/hooks';
+import { STORE_NAME } from 'settings/store/store-name';
 import type {
   Action,
   SaveFailed,
@@ -124,7 +126,7 @@ export function ConfirmationEmailControl({ data }: ControlProps) {
   );
 }
 
-export function WooCommerceEmailControl({ data }: ControlProps) {
+export function WooCommerceEmailControl() {
   const saveSettings = useAction('saveSettings');
   const openWoocommerceCustomizer = useAction('openWoocommerceCustomizer');
   // The same rule as the Save button: don't save settings with errors.
@@ -148,9 +150,19 @@ export function WooCommerceEmailControl({ data }: ControlProps) {
           );
           return;
         }
-        await openWoocommerceCustomizer(
-          data.woocommerce.transactional_email_id,
-        );
+        // The save may have created the email, so use the saved ID.
+        const opened = (await openWoocommerceCustomizer(
+          select(STORE_NAME).getSettings().woocommerce.transactional_email_id,
+        )) as unknown as SaveFailed;
+        if (opened?.type === 'SAVE_FAILED') {
+          notices.error(
+            <p>
+              {opened.error?.join(' ') ||
+                __('Couldn’t open the email editor. Try again.', 'mailpoet')}
+            </p>,
+            { scroll: true },
+          );
+        }
       }}
     />
   );
