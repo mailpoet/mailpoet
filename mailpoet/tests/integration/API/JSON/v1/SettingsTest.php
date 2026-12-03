@@ -28,6 +28,7 @@ use MailPoet\Services\AuthorizedEmailsController;
 use MailPoet\Services\AuthorizedSenderDomainController;
 use MailPoet\Services\Bridge;
 use MailPoet\Services\Bridge\API;
+use MailPoet\Services\SenderAuthorization;
 use MailPoet\Services\SubscribersCountReporter;
 use MailPoet\Settings\SettingsChangeHandler;
 use MailPoet\Settings\SettingsController;
@@ -82,7 +83,8 @@ class SettingsTest extends \MailPoetTest {
       $this->diContainer->get(TrackingConfig::class),
       $this->diContainer->get(ConfirmationEmailCustomizer::class),
       $this->diContainer->get(SendingEnvironment::class),
-      $this->diContainer->get(SuperSendingController::class)
+      $this->diContainer->get(SuperSendingController::class),
+      $this->diContainer->get(SenderAuthorization::class)
     );
   }
 
@@ -198,7 +200,8 @@ class SettingsTest extends \MailPoetTest {
       $this->diContainer->get(TrackingConfig::class),
       $this->diContainer->get(ConfirmationEmailCustomizer::class),
       $this->diContainer->get(SendingEnvironment::class),
-      $this->diContainer->get(SuperSendingController::class)
+      $this->diContainer->get(SuperSendingController::class),
+      $this->diContainer->get(SenderAuthorization::class)
     );
 
     $this->endpoint->set([
@@ -240,7 +243,8 @@ class SettingsTest extends \MailPoetTest {
       $this->diContainer->get(TrackingConfig::class),
       $this->diContainer->get(ConfirmationEmailCustomizer::class),
       $this->diContainer->get(SendingEnvironment::class),
-      $this->diContainer->get(SuperSendingController::class)
+      $this->diContainer->get(SuperSendingController::class),
+      $this->diContainer->get(SenderAuthorization::class)
     );
 
     $response = $this->endpoint->set(/* missing data */);
@@ -279,7 +283,8 @@ class SettingsTest extends \MailPoetTest {
       $this->diContainer->get(TrackingConfig::class),
       $this->diContainer->get(ConfirmationEmailCustomizer::class),
       $this->diContainer->get(SendingEnvironment::class),
-      $this->diContainer->get(SuperSendingController::class)
+      $this->diContainer->get(SuperSendingController::class),
+      $this->diContainer->get(SenderAuthorization::class)
     );
 
     MailerLog::pauseSending(MailerLog::getMailerLog());
@@ -323,7 +328,8 @@ class SettingsTest extends \MailPoetTest {
       $this->diContainer->get(TrackingConfig::class),
       $this->diContainer->get(ConfirmationEmailCustomizer::class),
       $this->diContainer->get(SendingEnvironment::class),
-      $this->diContainer->get(SuperSendingController::class)
+      $this->diContainer->get(SuperSendingController::class),
+      $this->diContainer->get(SenderAuthorization::class)
     );
 
     $response = $this->endpoint->set([
@@ -376,7 +382,8 @@ class SettingsTest extends \MailPoetTest {
       $this->diContainer->get(TrackingConfig::class),
       $this->diContainer->get(ConfirmationEmailCustomizer::class),
       $this->diContainer->get(SendingEnvironment::class),
-      $this->diContainer->get(SuperSendingController::class)
+      $this->diContainer->get(SuperSendingController::class),
+      $this->diContainer->get(SenderAuthorization::class)
     );
 
     $response = $this->endpoint->set([
@@ -411,7 +418,8 @@ class SettingsTest extends \MailPoetTest {
       $this->diContainer->get(TrackingConfig::class),
       $this->diContainer->get(ConfirmationEmailCustomizer::class),
       $this->diContainer->get(SendingEnvironment::class),
-      $this->diContainer->get(SuperSendingController::class)
+      $this->diContainer->get(SuperSendingController::class),
+      $this->diContainer->get(SenderAuthorization::class)
     );
 
     $response = $this->endpoint->set([
@@ -445,7 +453,8 @@ class SettingsTest extends \MailPoetTest {
       $this->diContainer->get(TrackingConfig::class),
       $this->diContainer->get(ConfirmationEmailCustomizer::class),
       $this->diContainer->get(SendingEnvironment::class),
-      $this->diContainer->get(SuperSendingController::class)
+      $this->diContainer->get(SuperSendingController::class),
+      $this->diContainer->get(SenderAuthorization::class)
     );
 
     $this->settings->set('sender.address', '');
@@ -642,7 +651,8 @@ class SettingsTest extends \MailPoetTest {
       $this->diContainer->get(TrackingConfig::class),
       $this->diContainer->get(ConfirmationEmailCustomizer::class),
       $this->diContainer->get(SendingEnvironment::class),
-      $this->diContainer->get(SuperSendingController::class)
+      $this->diContainer->get(SuperSendingController::class),
+      $this->diContainer->get(SenderAuthorization::class)
     );
 
     verify($this->endpoint->setKeyAndSetupMss($newKey))->instanceOf(SuccessResponse::class);
@@ -698,7 +708,8 @@ class SettingsTest extends \MailPoetTest {
       $this->diContainer->get(TrackingConfig::class),
       $this->diContainer->get(ConfirmationEmailCustomizer::class),
       $this->diContainer->get(SendingEnvironment::class),
-      $this->diContainer->get(SuperSendingController::class)
+      $this->diContainer->get(SuperSendingController::class),
+      $this->diContainer->get(SenderAuthorization::class)
     );
   }
 

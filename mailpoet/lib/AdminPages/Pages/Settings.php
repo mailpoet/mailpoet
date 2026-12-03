@@ -9,9 +9,7 @@ use MailPoet\Config\Installer;
 use MailPoet\Config\ServicesChecker;
 use MailPoet\Mailer\SendingEnvironment;
 use MailPoet\Segments\SegmentsSimpleListRepository;
-use MailPoet\Services\AuthorizedEmailsController;
-use MailPoet\Services\AuthorizedSenderDomainController;
-use MailPoet\Services\Bridge;
+use MailPoet\Services\SenderAuthorization;
 use MailPoet\Settings\Hosts;
 use MailPoet\Settings\Pages;
 use MailPoet\Settings\SettingsController;
@@ -37,14 +35,8 @@ class Settings {
   /** @var SegmentsSimpleListRepository */
   private $segmentsListRepository;
 
-  /** @var Bridge */
-  private $bridge;
-
-  /** @var AuthorizedSenderDomainController */
-  private $senderDomainController;
-
-  /** @var AuthorizedEmailsController */
-  private $authorizedEmailsController;
+  /** @var SenderAuthorization */
+  private $senderAuthorization;
 
   /** @var AssetsController */
   private $assetsController;
@@ -60,9 +52,7 @@ class Settings {
     ServicesChecker $servicesChecker,
     CaptchaRenderer $captchaRenderer,
     SegmentsSimpleListRepository $segmentsListRepository,
-    Bridge $bridge,
-    AuthorizedSenderDomainController $senderDomainController,
-    AuthorizedEmailsController $authorizedEmailsController,
+    SenderAuthorization $senderAuthorization,
     SendingEnvironment $sendingEnvironment
   ) {
     $this->sendingEnvironment = $sendingEnvironment;
@@ -73,9 +63,7 @@ class Settings {
     $this->servicesChecker = $servicesChecker;
     $this->captchaRenderer = $captchaRenderer;
     $this->segmentsListRepository = $segmentsListRepository;
-    $this->bridge = $bridge;
-    $this->senderDomainController = $senderDomainController;
-    $this->authorizedEmailsController = $authorizedEmailsController;
+    $this->senderAuthorization = $senderAuthorization;
   }
 
   public function render() {
@@ -109,22 +97,7 @@ class Settings {
       'environment_type' => $this->sendingEnvironment->getEnvironmentType(),
     ];
 
-    $data['authorized_emails'] = [];
-    $data['verified_sender_domains'] = [];
-    $data['partially_verified_sender_domains'] = [];
-    $data['all_sender_domains'] = [];
-    $data['sender_restrictions'] = [];
-
-    if ($this->bridge->isMailpoetSendingServiceEnabled()) {
-      $data['authorized_emails'] = $this->authorizedEmailsController->getAuthorizedEmailAddresses();
-      $data['verified_sender_domains'] = $this->senderDomainController->getFullyVerifiedSenderDomains(true);
-      $data['partially_verified_sender_domains'] = $this->senderDomainController->getPartiallyVerifiedSenderDomains(true);
-      $data['all_sender_domains'] = $this->senderDomainController->getAllSenderDomains();
-      $data['sender_restrictions'] = [
-        'lowerLimit' => AuthorizedSenderDomainController::LOWER_LIMIT,
-        'skipAuthorization' => $this->senderDomainController->shouldSkipAuthorization(),
-      ];
-    }
+    $data = array_merge($data, $this->senderAuthorization->getData());
 
     $data = array_merge($data, Installer::getPremiumStatus());
 
