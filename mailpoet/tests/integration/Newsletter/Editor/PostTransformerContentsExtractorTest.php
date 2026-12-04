@@ -13,6 +13,8 @@ class PostTransformerContentsExtractorTest extends \MailPoetTest {
   /** @var int */
   private $postId;
 
+  private int $attachmentId = 0;
+
   public function _before() {
     parent::_before();
     $this->wp = new WPFunctions();
@@ -84,7 +86,30 @@ class PostTransformerContentsExtractorTest extends \MailPoetTest {
     }
   }
 
+  public function testItDisablesShortcodesInTheFeaturedImageAltText(): void {
+    $this->wp->wpUpdatePost(['ID' => $this->postId, 'post_title' => 'Title [subscriber:email]']);
+    $upload = wp_upload_bits('600x400.jpg', null, (string)file_get_contents(dirname(__DIR__, 3) . '/_data/600x400.jpg'));
+    $this->attachmentId = (int)wp_insert_attachment([
+      'post_title' => 'Image',
+      'post_content' => '',
+      'post_mime_type' => 'image/jpeg',
+    ], $upload['file']);
+    set_post_thumbnail($this->postId, $this->attachmentId);
+    $extractor = new PostTransformerContentsExtractor(['imageFullWidth' => false]);
+
+    $image = $extractor->getFeaturedImage($this->getPost());
+
+    $this->assertIsArray($image);
+    $alt = $image['alt'];
+    $this->assertIsString($alt);
+    verify($this->diContainer->get(Shortcodes::class)->extract($alt))->false();
+    verify(str_replace("\u{2060}", '', $alt))->same('Title [subscriber:email]');
+  }
+
   public function _after() {
+    if ($this->attachmentId) {
+      $this->wp->wpDeletePost($this->attachmentId, true);
+    }
     $this->wp->wpDeletePost($this->postId, true);
     parent::_after();
   }

@@ -49,6 +49,27 @@ class ShortcodesDisablerTest extends \MailPoetTest {
     verify($this->disabler->disable($html))->same($html);
   }
 
+  public function testItKeepsTheEncodingOfTheRestOfTheValue(): void {
+    $html = $this->disabler->disable(
+      '<a href="https://example.com/?next=a%26b%3Dc&amp;e=[mailpoet/subscriber-email]">Link</a>'
+      . '<p>Hello%20there %FF [subscriber:email]</p>'
+    );
+    $this->assertNoTags($html);
+    verify($html)->stringContainsString('?next=a%26b%3Dc&#038;e=');
+    verify($html)->stringContainsString('Hello%20there %FF [');
+  }
+
+  public function testItDisablesDoubleEncodedTags(): void {
+    $html = $this->disabler->disable('<a href="https://example.com/?e=%255Bsubscriber:email%255D">Link</a>');
+    $this->assertNoTags($html);
+  }
+
+  public function testItDisablesTagsInPlainText(): void {
+    $text = $this->disabler->disableInText('Alt [subscriber:email] & <b>');
+    $this->assertNoTags($text);
+    verify(str_replace("\u{2060}", '', $text))->same('Alt [subscriber:email] & <b>');
+  }
+
   public function testItChangesNothingTheSecondTime(): void {
     $html = $this->disabler->disable('<p>[subscriber:email]</p><a href="https://example.com/?e=[subscriber:email]">Link</a>');
     verify($this->disabler->disable($html))->same($html);
