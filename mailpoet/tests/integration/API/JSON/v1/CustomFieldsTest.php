@@ -251,6 +251,35 @@ class CustomFieldsTest extends \MailPoetTest {
     ]);
   }
 
+  public function testItSanitizesCheckboxValueAsTheStoredTypeWhenTypeIsMissing(): void {
+    $customField = (new CustomFieldFactory())->withName('Consent')->withType('checkbox')->create();
+
+    $response = $this->endpoint->save([
+      'id' => $customField->getId(),
+      'name' => 'Consent',
+      'params' => ['values' => [['value' => '<strong>Agree</strong><img src=x onerror="alert(1)">']]],
+    ]);
+
+    verify($response->status)->same(APIResponse::STATUS_OK);
+    verify($response->data['type'])->same('checkbox');
+    verify($response->data['params']['values'][0]['value'])->same('<strong>Agree</strong><img src="x">');
+  }
+
+  public function testItChangesTheTypeOfAnUnusedFieldAndKeepsValuesAsSent(): void {
+    $customField = (new CustomFieldFactory())->withName('Choice')->withType('checkbox')->create();
+
+    $response = $this->endpoint->save([
+      'id' => $customField->getId(),
+      'name' => 'Choice',
+      'type' => 'radio',
+      'params' => ['values' => [['value' => 'A & B'], ['value' => 'C']]],
+    ]);
+
+    verify($response->status)->same(APIResponse::STATUS_OK);
+    verify($response->data['type'])->same('radio');
+    verify($response->data['params']['values'][0]['value'])->same('A & B');
+  }
+
   public function testItStoresTheTypeInLowercaseAndFormatsCheckboxValues() {
     $response = $this->endpoint->save([
       'name' => 'Uppercase checkbox',

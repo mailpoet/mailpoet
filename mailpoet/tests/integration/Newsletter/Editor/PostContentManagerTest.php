@@ -71,7 +71,7 @@ class PostContentManagerTest extends \MailPoetTest {
 
   public function testFilterContentRetainsTextStyling() {
     $textTags = [
-      '<em>emphasized></em>',
+      '<em>emphasized</em>',
       '<b>bold</b>',
       '<strong>strong</strong>',
       '<i>italic</i>',
@@ -85,9 +85,9 @@ class PostContentManagerTest extends \MailPoetTest {
   }
 
   public function testFilterContentRetainsImagesAndLinks() {
-    $html = '<img src="#" alt="some alt" />';
+    $html = '<img alt="some alt" src="#" />';
     verify($this->postContent->filterContent($html, 'full'))->equals(
-      '<p class="' . PostContentManager::WP_POST_CLASS . '"><img src="#" alt="some alt" /></p>'
+      '<p class="' . PostContentManager::WP_POST_CLASS . '"><img alt="some alt" src="#" /></p>'
     );
 
     $html = '<a href="#" title="link title">some link</a>';
@@ -177,6 +177,36 @@ class PostContentManagerTest extends \MailPoetTest {
       'post_content' => '[shortcode]some text in content[/shortcode]',
     ];
     verify($this->postContent->getContent($post, ''))->equals('some text in content');
+  }
+
+  public function testItFiltersLinksChangedByShortcodeRemoval(): void {
+    $post = (object)[
+      'post_excerpt' => '<a href="java[x]script:void(0)">Read</a>',
+    ];
+    $content = $this->postContent->getContent($post, 'excerpt');
+    verify($this->postContent->filterContent($content, 'excerpt'))->same(
+      '<p class="' . PostContentManager::WP_POST_CLASS . '"><a href="void(0)">Read</a></p>'
+    );
+  }
+
+  public function testItKeepsNumericColorsAndMessagingAppLinks(): void {
+    $html = '<p><a href="whatsapp://send?text=hi">Share</a>'
+      . ' <span style="color: rgb(1, 2, 3)">rgb</span>'
+      . ' <span style="color: hsl(10, 20%, 30%)">hsl</span>'
+      . ' <span style="color: hsl(expression(1))">Other</span></p>';
+    verify($this->postContent->filterContent($html, 'full'))->same(
+      '<p class="' . PostContentManager::WP_POST_CLASS . '"><a href="whatsapp://send?text=hi">Share</a>'
+      . ' <span style="color: rgb(1, 2, 3)">rgb</span>'
+      . ' <span style="color: hsl(10, 20%, 30%)">hsl</span>'
+      . ' <span>Other</span></p>'
+    );
+  }
+
+  public function testItReplacesEmbeddedMediaWithLinks(): void {
+    $html = '<iframe src="https://example.com/embed/video"></iframe>';
+    verify($this->postContent->filterContent($html, 'full'))->same(
+      '<p class="' . PostContentManager::WP_POST_CLASS . '"><a href="https://example.com/embed/video">Click here to view media.</a></p>'
+    );
   }
 
   public function testItRemovesImageCaptionsFromClassicEditorPosts() {

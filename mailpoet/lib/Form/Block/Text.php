@@ -4,6 +4,7 @@ namespace MailPoet\Form\Block;
 
 use MailPoet\Form\BlockStylesRenderer;
 use MailPoet\Form\BlockWrapperRenderer;
+use MailPoet\Util\Helpers;
 use MailPoet\WP\Functions as WPFunctions;
 
 class Text {
@@ -70,7 +71,7 @@ class Text {
 
     $html .= 'title="' . $this->wp->escAttr($this->rendererHelper->getFieldLabel($block)) . '" ';
 
-    $html .= 'value="' . $this->rendererHelper->getFieldValue($block) . '" ';
+    $html .= 'value="' . Helpers::encodeSquareBrackets($this->rendererHelper->getFieldValue($block)) . '" ';
 
     if ($styles) {
       $html .= 'style="' . $this->wp->escAttr($styles) . '" ';

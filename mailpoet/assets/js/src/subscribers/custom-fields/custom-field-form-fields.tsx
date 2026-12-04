@@ -106,6 +106,12 @@ function getOptionValue(value: unknown, index: number): CustomFieldFormOption {
   };
 }
 
+// Don't decode all entities here: the server strips tags on save, so "&lt;name&gt;" would be lost.
+// The regex skips an "&amp;" that starts another encoded entity, such as "&amp;lt;".
+function decodeAmpersands(html: string): string {
+  return html.replace(/&amp;(?!#?\w+;)/g, '&');
+}
+
 export function getInitialCustomFieldFormData(
   dateSettings: CustomFieldDateSettings,
 ): CustomFieldFormData {
@@ -145,7 +151,8 @@ export function getCustomFieldFormDataFromCustomField(
     label: getStringParam(params, 'label', customField.label),
     required: isTruthyParam(params.required),
     validate: getStringParam(params, 'validate'),
-    checkboxValue: values[0]?.value ?? '',
+    // The checkbox value is stored as HTML, the other values as plain text.
+    checkboxValue: decodeAmpersands(values[0]?.value ?? ''),
     checkboxChecked: values[0]?.isChecked ?? false,
     options: values.length > 0 ? values : initialData.options,
     dateType,

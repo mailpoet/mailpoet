@@ -100,6 +100,28 @@ class CustomFieldsTest extends \MailPoetTest {
     verify($response['params'])->isArray();
   }
 
+  public function testItSanitizesCheckboxValueButKeepsAllowedHtml(): void {
+    $response = $this->api->addSubscriberField([
+      'name' => 'Consent',
+      'type' => 'checkbox',
+      'params' => [
+        'values' => [['value' => 'I agree to the <a href="https://example.com/terms">terms</a><img src=x onerror="alert(1)">']],
+      ],
+    ]);
+
+    verify($response['params']['values'][0]['value'])->same('I agree to the <a href="https://example.com/terms">terms</a><img src="x">');
+  }
+
+  public function testItKeepsTextFieldLabelAsSent(): void {
+    $response = $this->api->addSubscriberField([
+      'name' => 'Company',
+      'type' => 'text',
+      'params' => ['label' => 'A & B'],
+    ]);
+
+    verify($response['params']['label'])->same('A & B');
+  }
+
   public function testItFailsToCreateNewCustomField() {
     $this->expectException(APIException::class);
     $this->api->addSubscriberField([

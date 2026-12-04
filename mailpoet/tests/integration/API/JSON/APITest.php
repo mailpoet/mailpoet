@@ -12,6 +12,7 @@ use MailPoet\API\JSON\Response as APIResponse;
 use MailPoet\API\JSON\SuccessResponse;
 use MailPoet\API\JSON\v1\APITestNamespacedEndpointStubV1;
 use MailPoet\API\JSON\v2\APITestNamespacedEndpointStubV2;
+use MailPoet\Captcha\CaptchaConstants;
 use MailPoet\Config\AccessControl;
 use MailPoet\DI\ContainerConfigurator;
 use MailPoet\DI\ContainerFactory;
@@ -590,6 +591,50 @@ class APITest extends \MailPoetTest {
     verify($response->status)->equals(Response::STATUS_BAD_REQUEST);
     verify($response->errors)->arrayContains(['error' => 'bad_request', 'message' => 'An unknown error occurred.']);
     verify(json_encode($response->errors))->stringNotContainsString('Some Error');
+  }
+
+  /**
+   * @dataProvider subscribeTokenProvider
+   */
+  public function testSubscribeKeepsTheLoggedInUserOnlyWithAValidToken(?string $token, bool $keepsUser) {
+    $adminId = $this->tester->createWordPressUser('api-subscribe-admin@example.com', 'administrator');
+    wp_set_current_user($adminId);
+    $this->settings->set('captcha.type', CaptchaConstants::TYPE_BUILTIN);
+    $_POST = [
+      'api_version' => 'v1',
+      'endpoint' => 'subscribers',
+      'method' => 'subscribe',
+    ];
+    if ($token !== null) {
+      $_POST['token'] = $token === 'valid' ? wp_create_nonce('mailpoet_token') : $token;
+    }
+
+    $userIdInRoute = null;
+    $api = $this->getMockBuilder(JSONAPI::class)
+      ->setConstructorArgs([$this->container, $this->container->get(AccessControl::class), $this->errorHandler, $this->settings, $this->loggerFactory, new WPFunctions])
+      ->onlyMethods(['processRoute'])
+      ->getMock();
+    $api->method('processRoute')->willReturnCallback(function () use (&$userIdInRoute) {
+      $userIdInRoute = get_current_user_id();
+      return Stub::makeEmpty(SuccessResponse::class);
+    });
+
+    try {
+      $api->setupAjax();
+    } finally {
+      $_POST = [];
+      wp_set_current_user(0);
+    }
+
+    $this->assertSame($keepsUser ? $adminId : 0, $userIdInRoute);
+  }
+
+  public static function subscribeTokenProvider(): array {
+    return [
+      'valid token keeps the user' => ['valid', true],
+      'invalid token runs as a logged-out visitor' => ['invalid', false],
+      'no token runs as a logged-out visitor' => [null, false],
+    ];
   }
 
   public function _after() {

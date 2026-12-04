@@ -49,6 +49,10 @@ class SendingThrottlingHandler {
     $this->useTemplatedSending = $useTemplatedSending;
   }
 
+  public function isUsingTemplatedSending(): bool {
+    return $this->useTemplatedSending;
+  }
+
   public function getBatchSize(): int {
     $throttlingSettings = $this->loadSettings();
     $batchSize = $throttlingSettings['batch_size'] ?? $this->getInitialBatchSize();

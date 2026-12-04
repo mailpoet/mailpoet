@@ -9,6 +9,7 @@ use MailPoet\Entities\NewsletterLinkEntity;
 use MailPoet\Entities\SendingQueueEntity;
 use MailPoet\InvalidStateException;
 use MailPoet\Newsletter\NewslettersRepository;
+use MailPoet\Newsletter\Renderer\EscapeHelper;
 use MailPoet\Newsletter\Renderer\PostProcess\OpenTracking;
 use MailPoet\Newsletter\Sending\Placeholders\PlaceholderCollector;
 use MailPoet\Newsletter\Sending\SendingQueuesRepository;
@@ -283,9 +284,10 @@ class Links {
 
   /**
    * @param (callable(string): string)|null $urlMapper Applied to every restored URL before it is put back
+   * @param array<string, string>|null $urlsByHash The queue's stored link URLs by hash, if already loaded
    */
-  public function convertHashedLinksToShortcodesAndUrls($content, $queueId, $convertAll = false, ?callable $urlMapper = null) {
-    $urlsByHash = $this->getUrlsByHash($queueId);
+  public function convertHashedLinksToShortcodesAndUrls($content, $queueId, $convertAll = false, ?callable $urlMapper = null, ?array $urlsByHash = null) {
+    $urlsByHash = $urlsByHash ?? $this->getUrlsByHash($queueId);
     preg_match_all($this->getLinkRegex(), $content, $links);
     $links = array_unique(Helpers::flattenArray($links));
     foreach ($links as $link) {
@@ -299,6 +301,9 @@ class Links {
       // option is specified
       if (preg_match('/\[link:/', $storedUrl) || $convertAll) {
         $url = $urlMapper ? $urlMapper($storedUrl) : $storedUrl;
+        if (EscapeHelper::hasDisallowedScheme($url)) {
+          $url = '';
+        }
         $content = str_replace($link, $url, $content);
       }
     }

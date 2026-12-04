@@ -125,10 +125,14 @@ class API {
         $this->requestEndpoint === 'captcha'
       );
 
-    if (!$ignoreToken && $this->wp->wpVerifyNonce($this->requestToken, 'mailpoet_token') === false) {
-      $errorMessage = __("Sorry, but we couldn't connect to the MailPoet server. Please refresh the web page and try again.", 'mailpoet');
-      $errorResponse = $this->createErrorResponse(Error::UNAUTHORIZED, $errorMessage, Response::STATUS_UNAUTHORIZED);
-      return $errorResponse->send();
+    if ($this->wp->wpVerifyNonce($this->requestToken, 'mailpoet_token') === false) {
+      if (!$ignoreToken) {
+        $errorMessage = __("Sorry, but we couldn't connect to the MailPoet server. Please refresh the web page and try again.", 'mailpoet');
+        $errorResponse = $this->createErrorResponse(Error::UNAUTHORIZED, $errorMessage, Response::STATUS_UNAUTHORIZED);
+        return $errorResponse->send();
+      }
+      // Requests without a valid token run as a logged-out visitor.
+      $this->wp->wpSetCurrentUser(0);
     }
 
     $response = $this->processRoute();

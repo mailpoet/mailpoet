@@ -112,14 +112,14 @@ class CaptchaHooksTest extends \MailPoetTest {
     verify($errors->get_error_codes())->equals(['captcha_failed']);
   }
 
-  public function testItSkipsTheCheckForExemptUsers(): void {
+  public function testItAsksAdministratorsForTheCaptchaToo(): void {
     $adminId = $this->tester->createWordPressUser('captcha-hooks-admin@example.com', 'administrator');
     wp_set_current_user($adminId);
     unset($_POST['data']);
 
     $errors = $this->testee->validate(new \WP_Error());
 
-    verify($errors->get_error_codes())->equals([]);
+    verify($errors->get_error_codes())->equals(['captcha_failed']);
   }
 
   private function countHashTransients(): int {

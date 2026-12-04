@@ -17,6 +17,7 @@ use MailPoet\Subscription\SubscriptionUrlFactory;
 use MailPoet\Test\DataFactories\Newsletter as NewsletterFactory;
 use MailPoet\Test\DataFactories\Segment as SegmentFactory;
 use MailPoet\Test\DataFactories\Subscriber as SubscriberFactory;
+use MailPoet\Util\Helpers;
 use MailPoet\WP\Functions as WPFunctions;
 use MailPoetVendor\Carbon\Carbon;
 
@@ -598,6 +599,25 @@ class ConfirmationEmailMailerTest extends \MailPoetTest {
     $mailBody = $sender->getMailBodyWithCustomizer($this->subscriber, ['List'], $newsletter);
     verify($mailBody['body']['text'])->stringContainsString("About: Tom's <news>");
     verify($mailBody['body']['html'])->stringContainsString('About: Tom&#039;s &lt;news&gt;');
+  }
+
+  public function testItKeepsCustomizerEmailWholeForAnyListName() {
+    $newsletter = (new NewsletterFactory())
+      ->loadBodyFrom('newsletterThreeCols.json')
+      ->withType(NewsletterEntity::TYPE_CONFIRMATION_EMAIL_CUSTOMIZER)
+      ->withSubject('Confirm your subscription')
+      ->create();
+    $body = $newsletter->getBody();
+    $body['content']['blocks'][0]['blocks'][1]['blocks'][] = ['type' => 'text', 'text' => '<p>Your lists: [lists_to_confirm]. Thanks!</p>'];
+    $newsletter->setBody($body);
+    $this->entityManager->flush();
+    $sender = $this->diContainer->get(ConfirmationEmailMailer::class);
+    $mailBody = $sender->getMailBodyWithCustomizer($this->subscriber, ['Daily ' . Helpers::DIVIDER . ' digest'], $newsletter);
+    verify($mailBody['subject'])->equals('Confirm your subscription');
+    verify($mailBody['body']['html'])->stringContainsString('Your lists: Daily ' . Helpers::DIVIDER . ' digest. Thanks!');
+    verify($mailBody['body']['html'])->stringEndsWith("</html>\n");
+    verify($mailBody['body']['text'])->stringContainsString('Your lists: Daily ' . Helpers::DIVIDER . ' digest. Thanks!');
+    verify($mailBody['body']['text'])->stringNotContainsString('<');
   }
 
   public function testGetMailBodyWithCustomizerReplacesActivationShortcode() {

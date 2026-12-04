@@ -52,6 +52,26 @@ class MailPoetMapperTest extends \MailPoetUnitTest {
     verify($error->getOperation())->equals(MailerError::OPERATION_CONNECT);
     verify($error->getLevel())->equals(MailerError::LEVEL_HARD);
     verify($error->getMessage())->equals('connection error');
+    verify($error->getErrorType())->null();
+  }
+
+  public function testGetErrorKeepsErrorType() {
+    $apiResult = [
+      'code' => API::RESPONSE_CODE_TEMPORARY_UNAVAILABLE,
+      'status' => API::SENDING_STATUS_SEND_ERROR,
+      'message' => 'Service Unavailable',
+      'error_type' => MailerError::ERROR_TYPE_HTTP_5XX,
+    ];
+    $error = $this->mapper->getErrorForResult($apiResult, $this->subscribers);
+
+    verify($error->getErrorType())->equals(MailerError::ERROR_TYPE_HTTP_5XX);
+  }
+
+  public function testInvalidApiKeyErrorHasErrorType() {
+    $error = $this->mapper->getInvalidApiKeyError();
+
+    verify($error->getLevel())->equals(MailerError::LEVEL_HARD);
+    verify($error->getErrorType())->equals('invalid_key');
   }
 
   public function testGetErrorNotArray() {

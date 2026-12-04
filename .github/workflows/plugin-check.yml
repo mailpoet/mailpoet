@@ -48,7 +48,11 @@ jobs:
         with:
           php-version: '8.3'
           extensions: mbstring, xml, mysql, gd, zip, intl
-          tools: wp-cli
+          # A fixed release from the GitHub release page, not the `latest` build,
+          # whose download failed now and then. A new WP-CLI release can't change
+          # this job without notice. Bump it together with
+          # create-trunk-snapshot-build.yml and release-zip.yml.
+          tools: wp-cli:3.0.1
         # Fail here when WP-CLI can't be downloaded, not later with `wp: command not found`.
         env:
           fail-fast: true
@@ -76,7 +80,7 @@ jobs:
             --dbprefix=mp_ \
             --path=wordpress
           wp core install \
-            --admin_name=admin \
+            --admin_user=admin \
             --admin_password=admin \
             --admin_email=admin@example.com \
             --url=http://localhost \
@@ -99,6 +103,12 @@ jobs:
           rm -f .wp-env.json .wp-env.override.json
           mkdir plugin-build
           unzip -q mailpoet/mailpoet.zip -d plugin-build
+
+      # WP-CLI 3 runs with PHP's 128M and WordPress's 256M cap, which the check of
+      # MailPoet goes over. wp-env merges this file into the one the action writes.
+      - name: 'Raise the memory limit for Plugin Check'
+        run: |
+          echo '{ "config": { "WP_MEMORY_LIMIT": "1024M", "WP_MAX_MEMORY_LIMIT": "1024M" } }' > .wp-env.override.json
 
       # Errors fail the job. Warnings only show as annotations.
       - name: 'WP.org Plugin Check'

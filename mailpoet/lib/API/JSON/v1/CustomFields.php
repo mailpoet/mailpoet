@@ -88,6 +88,14 @@ class CustomFields extends APIEndpoint {
       ) {
         return $this->conflict(__('The custom field type cannot be changed because subscribers have values stored for this field.', 'mailpoet'));
       }
+      // Without a type in the request the field keeps its type, so clean the params as that type.
+      $requestHasType = isset($data['type']) && is_string($data['type']) && $data['type'] !== '';
+      if (!$requestHasType && isset($data['params']) && is_array($data['params'])) {
+        $data['params'] = $this->dataSanitizer->sanitizeBlock([
+          'type' => $customField->getType(),
+          'params' => $data['params'],
+        ])['params'];
+      }
     }
 
     if (isset($data['name'])) {

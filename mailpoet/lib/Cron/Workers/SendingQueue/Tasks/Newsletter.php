@@ -32,6 +32,7 @@ use MailPoet\Newsletter\Sending\Placeholders\TemplatePersonalizer;
 use MailPoet\Newsletter\Sending\ScheduledTasksRepository;
 use MailPoet\Newsletter\Sending\SendingQueuesRepository;
 use MailPoet\Newsletter\Shortcodes\Categories\Link as LinkShortcodeCategory;
+use MailPoet\Newsletter\Shortcodes\Shortcodes;
 use MailPoet\NewsletterProcessingException;
 use MailPoet\RuntimeException;
 use MailPoet\Segments\SegmentsRepository;
@@ -164,8 +165,8 @@ class Newsletter {
    * recipients get no redirect, they are resolved here with the same call the redirect would
    * have made. A restored URL may also carry a non-link shortcode of its own, such as
    * `http://example.com/?email=[subscriber:email]`, or a personalization tag embedded the same way.
-   * The click redirect resolves both; for these recipients the shortcodes are resolved here
-   * (STOMAIL-8340) and the embedded tags later, by the Personalizer. Links of block emails whose
+   * The click redirect resolves both; for these recipients both are resolved here (STOMAIL-8340),
+   * by resolveUntrackedUrl(), the same way as on the templated path. Links of block emails whose
    * URL is a personalization tag token are resolved with the resolver the redirect uses. A token
    * link or shortcode that cannot be resolved becomes empty rather than shipping as literal text;
    * an embedded tag that cannot be resolved stays literal.
@@ -177,24 +178,31 @@ class Newsletter {
     NewsletterEntity $newsletter,
     SubscriberEntity $subscriber,
     SendingQueueEntity $queue,
-    ?array $personalizationContext
+    ?array $personalizationContext,
+    string $divider
   ): string {
-    // true = convert every hashed link, not only the shortcode ones.
-    $content = $this->newsletterLinks->convertHashedLinksToShortcodesAndUrls(
-      $content,
-      $queue->getId(),
-      true,
-      function (string $url) use ($newsletter, $personalizationContext): string {
-        return $this->resolveTokenUrl($url, $newsletter, $personalizationContext);
-      }
-    );
-    $content = $this->resolveLinkShortcodes($content, $newsletter, $subscriber, $queue);
-    // Only the restored URLs can still carry shortcodes: the pass in prepareNewsletterForSending()
-    // ran while every link was a hashed tag.
-    [$subject, $html, $text] = Helpers::splitObject($content);
-    $html = (string)ShortcodesTask::process($html, $content, $newsletter, $subscriber, $queue);
-    $text = (string)ShortcodesTask::process($text, $content, $newsletter, $subscriber, $queue, $isPlainText = true);
-    return Helpers::joinObject([$subject, $html, $text]);
+    [$subject, $html, $text] = Helpers::splitObject($content, $divider);
+    $parts = [
+      PlaceholderCollector::PART_SUBJECT => $subject,
+      PlaceholderCollector::PART_HTML => $html,
+      PlaceholderCollector::PART_TEXT => $text,
+    ];
+    $urlsByHash = $this->getStoredLinkUrlsByHash($queue);
+    foreach ($parts as $part => $partContent) {
+      // Only the restored URLs are resolved: the rest of the part went through the shortcode pass
+      // while every link was still a hashed tag. true = convert every hashed link, not only the
+      // shortcode ones.
+      $parts[$part] = $this->newsletterLinks->convertHashedLinksToShortcodesAndUrls(
+        $partContent,
+        $queue->getId(),
+        true,
+        function (string $url) use ($part, $content, $newsletter, $subscriber, $queue, $personalizationContext): string {
+          return $this->resolveUntrackedUrl($url, $part, $content, $newsletter, $subscriber, $queue, $personalizationContext);
+        },
+        $urlsByHash
+      );
+    }
+    return Helpers::joinObject(array_values($parts), $divider);
   }
 
   /**
@@ -226,14 +234,16 @@ class Newsletter {
     if (EscapeHelper::hasDisallowedScheme($url)) {
       return '';
     }
-    if ($personalizationContext === null) {
-      return $url;
+    if ($personalizationContext !== null) {
+      $resolvedUrl = $this->personalizationTagLinkResolver->resolveEmbeddedTokens($url, $personalizationContext);
+      if ($resolvedUrl !== $url && $part === PlaceholderCollector::PART_HTML) {
+        return $this->wp->escUrl($resolvedUrl);
+      }
+      $url = $resolvedUrl;
     }
-    $resolvedUrl = $this->personalizationTagLinkResolver->resolveEmbeddedTokens($url, $personalizationContext);
-    if ($resolvedUrl === $url || $part !== PlaceholderCollector::PART_HTML) {
-      return $resolvedUrl;
-    }
-    return $this->wp->escUrl($resolvedUrl);
+    // The URL goes into an href, but the shortcode values in it are escaped only for text, as
+    // the URL is processed on its own rather than inside its tag.
+    return $part === PlaceholderCollector::PART_HTML ? Shortcodes::encodeForAttribute($url) : $url;
   }
 
   /**
@@ -255,12 +265,13 @@ class Newsletter {
   /**
    * Resolves link shortcodes with the call the click redirect makes. The whole shortcode is
    * passed, arguments included ([link:action | name:value]), because processShortcodeAction()
-   * parses the brackets itself. The (?!\/\/) guard and the /i flag mirror the extractor in
-   * Shortcodes::extract(), so [link://example.com] stays a URL and [LINK:...] is still resolved.
+   * parses the brackets itself. The (?!\/\/) guard, the /i flag and stopping at a line break
+   * mirror the extractor in Shortcodes::extract(), so [link://example.com] stays a URL and
+   * [LINK:...] is still resolved.
    */
   private function resolveLinkShortcodes(string $content, NewsletterEntity $newsletter, SubscriberEntity $subscriber, SendingQueueEntity $queue): string {
     return (string)preg_replace_callback(
-      '/\[link:(?!\/\/)(?<action>[^\]]+)\]/i',
+      '/\[link:(?!\/\/)(?<action>[^\]\n]+)\]/i',
       function (array $matches) use ($newsletter, $subscriber, $queue): string {
         return $this->linkShortcodeCategory->processShortcodeAction($matches[0], $newsletter, $subscriber, $queue) ?? '';
       },
@@ -527,7 +538,8 @@ class Newsletter {
       $queue,
       $isPlainText = true
     );
-    $preparedNewsletter = Helpers::joinObject([$subject, $html, $text]);
+    $divider = Helpers::createDivider();
+    $preparedNewsletter = Helpers::joinObject([$subject, $html, $text], $divider);
     $context = $newsletter->getWpPostId() !== null
       ? $this->personalizationContextBuilder->build($newsletter, $subscriber, $queue)
       : null;
@@ -542,10 +554,10 @@ class Newsletter {
       // merely the recording of it. A tracked link still tells our server the
       // recipient clicked, so these recipients get the plain destination
       // instead of a redirect through us.
-      $preparedNewsletter = $this->untrackLinks($preparedNewsletter, $newsletter, $subscriber, $queue, $context);
+      $preparedNewsletter = $this->untrackLinks($preparedNewsletter, $newsletter, $subscriber, $queue, $context, $divider);
       $preparedNewsletter = OpenTracking::removeTrackingImage($preparedNewsletter);
     }
-    [$subject, $html, $text] = Helpers::splitObject($preparedNewsletter);
+    [$subject, $html, $text] = Helpers::splitObject($preparedNewsletter, $divider);
     if ($context !== null) {
       $this->guardOrderReviewUrlPersonalization($newsletter, $queue, [$subject, $html, $text], $context);
 

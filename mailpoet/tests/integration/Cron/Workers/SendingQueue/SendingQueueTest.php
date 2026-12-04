@@ -27,15 +27,15 @@ use MailPoet\Entities\SendingQueueEntity;
 use MailPoet\Entities\StatisticsNewsletterEntity;
 use MailPoet\Entities\SubscriberEntity;
 use MailPoet\Entities\SubscriberSegmentEntity;
-use MailPoet\Features\FeatureFlagsController;
-use MailPoet\Features\FeaturesController;
 use MailPoet\InvalidStateException;
 use MailPoet\Logging\LoggerFactory;
 use MailPoet\Mailer\Mailer;
 use MailPoet\Mailer\MailerError;
 use MailPoet\Mailer\MailerFactory;
 use MailPoet\Mailer\MailerLog;
+use MailPoet\Mailer\MssSendingIssueTracker;
 use MailPoet\Mailer\SubscriberError;
+use MailPoet\Mailer\SuperSendingController;
 use MailPoet\Newsletter\Links\Links;
 use MailPoet\Newsletter\NewslettersRepository;
 use MailPoet\Newsletter\Sending\NewsletterReplayMetadata;
@@ -129,11 +129,8 @@ class SendingQueueTest extends \MailPoetTest {
   /** @var AuthorizedEmailsController */
   private $authorizedEmailsController;
 
-  /** @var FeatureFlagsController */
-  private $featureFlagsController;
-
-  /** @var FeaturesController */
-  private $featuresController;
+  /** @var SuperSendingController */
+  private $superSendingController;
 
   public function _before() {
     parent::_before();
@@ -186,8 +183,7 @@ class SendingQueueTest extends \MailPoetTest {
     $this->subscribersRepository = $this->diContainer->get(SubscribersRepository::class);
     $this->sendingQueuesRepository = $this->diContainer->get(SendingQueuesRepository::class);
     $this->statisticsNewslettersRepository = $this->diContainer->get(StatisticsNewslettersRepository::class);
-    $this->featureFlagsController = $this->diContainer->get(FeatureFlagsController::class);
-    $this->featuresController = $this->diContainer->get(FeaturesController::class);
+    $this->superSendingController = $this->diContainer->get(SuperSendingController::class);
     $this->sendingQueueWorker = $this->getSendingQueueWorker();
   }
 
@@ -254,7 +250,8 @@ class SendingQueueTest extends \MailPoetTest {
       $this->entityManager,
       $this->statisticsNewslettersRepository,
       $this->authorizedEmailsController,
-      $this->featuresController
+      $this->superSendingController,
+      $this->diContainer->get(MssSendingIssueTracker::class)
     );
     try {
       $sendingQueueWorker->process();
@@ -294,7 +291,8 @@ class SendingQueueTest extends \MailPoetTest {
       $this->entityManager,
       $this->statisticsNewslettersRepository,
       $this->authorizedEmailsController,
-      $this->featuresController
+      $this->superSendingController,
+      $this->diContainer->get(MssSendingIssueTracker::class)
     );
     $sendingQueueWorker->sendNewsletters(
       $this->scheduledTask,
@@ -346,7 +344,8 @@ class SendingQueueTest extends \MailPoetTest {
       $this->entityManager,
       $this->statisticsNewslettersRepository,
       $this->authorizedEmailsController,
-      $this->featuresController
+      $this->superSendingController,
+      $this->diContainer->get(MssSendingIssueTracker::class)
     );
     $sendingQueueWorker->sendNewsletters(
       $this->scheduledTask,
@@ -391,7 +390,8 @@ class SendingQueueTest extends \MailPoetTest {
       $this->entityManager,
       $this->statisticsNewslettersRepository,
       $this->authorizedEmailsController,
-      $this->featuresController
+      $this->superSendingController,
+      $this->diContainer->get(MssSendingIssueTracker::class)
     );
     $sendingQueueWorker->process();
   }
@@ -671,6 +671,11 @@ class SendingQueueTest extends \MailPoetTest {
       $this->subscriber->getId(),
       $subscriber2->getId(),
     ]);
+    // Once for the switch to standard sending, not again for the standard run.
+    $sendingIssueTracker = $this->createMock(MssSendingIssueTracker::class);
+    $sendingIssueTracker->expects($this->once())
+      ->method('trackFallback')
+      ->with(MssSendingIssueTracker::ERROR_TYPE_TEMPLATE_MISMATCH, 2);
 
     $sendingQueueWorker = $this->getSendingQueueWorker(
       $this->construct(
@@ -688,7 +693,9 @@ class SendingQueueTest extends \MailPoetTest {
             return $subscriber->getEmail();
           },
         ]
-      )
+      ),
+      null,
+      $sendingIssueTracker
     );
     $renderedNewsletter = ['id' => $this->newsletter->getId(), 'subject' => 'Subject', 'body' => ['html' => '', 'text' => '']];
     // Each subscriber produces a different template, which must abort the templated batch.
@@ -1045,7 +1052,8 @@ class SendingQueueTest extends \MailPoetTest {
       $this->entityManager,
       $this->statisticsNewslettersRepository,
       $this->authorizedEmailsController,
-      $this->featuresController
+      $this->superSendingController,
+      $this->diContainer->get(MssSendingIssueTracker::class)
     );
 
     $sendingQueueWorker->sendNewsletters(
@@ -1762,7 +1770,8 @@ class SendingQueueTest extends \MailPoetTest {
       $this->entityManager,
       $this->statisticsNewslettersRepository,
       $this->authorizedEmailsController,
-      $this->featuresController
+      $this->superSendingController,
+      $this->diContainer->get(MssSendingIssueTracker::class)
     );
     try {
       $sendingQueueWorker->sendNewsletters(
@@ -2736,7 +2745,7 @@ class SendingQueueTest extends \MailPoetTest {
     return $queue;
   }
 
-  private function getSendingQueueWorker($mailerMock = null, $authorizedEmailControllerMock = null): SendingQueueWorker {
+  private function getSendingQueueWorker($mailerMock = null, $authorizedEmailControllerMock = null, ?MssSendingIssueTracker $sendingIssueTracker = null): SendingQueueWorker {
     return new SendingQueueWorker(
       $this->sendingErrorHandler,
       $this->sendingThrottlingHandler,
@@ -2755,7 +2764,8 @@ class SendingQueueTest extends \MailPoetTest {
       $this->entityManager,
       $this->statisticsNewslettersRepository,
       $authorizedEmailControllerMock ?? $this->authorizedEmailsController,
-      $this->featuresController,
+      $this->superSendingController,
+      $sendingIssueTracker ?? $this->diContainer->get(MssSendingIssueTracker::class),
       $this->diContainer->get(TimeZoneCampaignScheduler::class),
       false,
       null,
@@ -2764,13 +2774,11 @@ class SendingQueueTest extends \MailPoetTest {
   }
 
   private function enableMssTemplatedSending(): void {
-    $this->featureFlagsController->set(FeaturesController::FEATURE_MSS_TEMPLATED_SENDING, true);
-    $this->featuresController->resetCache();
+    $this->settings->set(SuperSendingController::SETTING_NAME . '.enabled', '1');
   }
 
   private function disableMssTemplatedSending(): void {
-    $this->featureFlagsController->set(FeaturesController::FEATURE_MSS_TEMPLATED_SENDING, false);
-    $this->featuresController->resetCache();
+    $this->settings->set(SuperSendingController::SETTING_NAME . '.enabled', '');
   }
 
   private function createListWithSubscriber(): array {

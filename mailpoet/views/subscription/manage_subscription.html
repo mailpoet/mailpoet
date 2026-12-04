@@ -2,8 +2,8 @@
 <form class="mailpoet-manage-subscription<% if isModernStyle %> mailpoet-manage-subscription--modern<% endif %><% if isModernStyle and isGloballyUnsubscribed %> mailpoet-manage-subscription--global-unsubscribed<% endif %>" method="post" action="<%= actionUrl|escape %>" novalidate>
   <input type="hidden" name="action" value="mailpoet_subscription_update" />
   <input type="hidden" name="data[segments]" value="" />
-  <input type="hidden" name="mailpoet_redirect" value="<%= redirectUrl|escape %>"/>
-  <input type="hidden" name="data[email]" value="<%= email|escape %>" />
+  <input type="hidden" name="mailpoet_redirect" value="<%= redirectUrl|escape|encodeSquareBrackets %>"/>
+  <input type="hidden" name="data[email]" value="<%= email|escape|encodeSquareBrackets %>" />
   <input type="hidden" name="token" value="<%= token %>" />
   <% if isModernStyle %>
   <% if formState == 'success' %>
@@ -22,7 +22,7 @@
     </p>
     <p class="mailpoet_paragraph mailpoet-manage-subscription-email">
       <span class="mailpoet_text_label"><%= __('Email address', 'mailpoet') %></span>
-      <strong><%= email|escape %></strong>
+      <strong><%= email|escape|encodeSquareBrackets %></strong>
       <span class="mailpoet-change-email-info">
         <% set allowedHtml = {'a': {'href': [], 'target': [], 'rel': []}} %>
         <%= editEmailInfo|wpKses(allowedHtml) %>
@@ -42,7 +42,7 @@
   </div>
   <% else %>
   <p class="mailpoet_paragraph">
-    <label> <%= __('Email', 'mailpoet') %><br /><strong><%= email|escape %></strong></label>
+    <label> <%= __('Email', 'mailpoet') %><br /><strong><%= email|escape|encodeSquareBrackets %></strong></label>
     <br />
     <span class="mailpoet-change-email-info">
       <% set allowedHtml = {'a': {'href': [], 'target': [], 'rel': []}} %>

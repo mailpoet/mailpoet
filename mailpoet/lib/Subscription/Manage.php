@@ -103,7 +103,7 @@ class Manage {
     }
 
     $result = ['error' => true];
-    if (!empty($subscriberData['email'])) {
+    if (!empty($subscriberData['email']) && is_string($subscriberData['email'])) {
       $subscriber = $this->subscribersRepository->findOneBy(['email' => $subscriberData['email']]);
 
       if ($subscriber && $this->linkTokens->verifyToken($subscriber, $token)) {
@@ -297,7 +297,10 @@ class Manage {
    */
   private function hasInvalidName(array $data): bool {
     foreach (['first_name', 'last_name'] as $field) {
-      if (isset($data[$field]) && is_string($data[$field]) && strpbrk($data[$field], '<>') !== false) {
+      if (!isset($data[$field])) {
+        continue;
+      }
+      if (!is_string($data[$field]) || strpbrk($data[$field], '<>') !== false) {
         return true;
       }
     }

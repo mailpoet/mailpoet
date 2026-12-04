@@ -813,6 +813,31 @@ class RendererTest extends \MailPoetTest {
     $this->assertStringContainsString('https://example.com?e=1&f=2', $template['html']);
   }
 
+  public function testItRemovesLinkTargetsWithDisallowedSchemes(): void {
+    $body = [
+      'content' => [
+        'type' => 'container',
+        'blocks' => [[
+          'type' => 'container',
+          'styles' => ['block' => []],
+          'blocks' => [[
+            'type' => 'container',
+            'styles' => ['block' => []],
+            'blocks' => [[
+              'type' => 'text',
+              'text' => '<p><a href="javascript&amp;#58;void(0)">Link</a></p>',
+            ]],
+          ]],
+        ]],
+      ],
+    ];
+    $this->newsletter->setBody($body);
+
+    $template = $this->renderer->render($this->newsletter);
+
+    $this->assertStringContainsString('<a>Link</a>', $template['html']);
+  }
+
   public function testItRendersAnchorsAndImagesWithoutUrlsWithoutDeprecations() {
     $body = [
       'content' => [

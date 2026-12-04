@@ -558,6 +558,17 @@ class PagesTest extends \MailPoetTest {
     verify($content)->stringContainsString('jane.doe@example.com');
   }
 
+  public function testItPrintsTheEmailAsPlainTextOnConfirmUnsubscribePage(): void {
+    $this->subscriber->setEmail('jane[doe]@example.com');
+    $this->subscribersRepository->flush();
+    $this->testData['email'] = $this->subscriber->getEmail();
+    $pages = $this->getPages()->init(Pages::ACTION_CONFIRM_UNSUBSCRIBE, $this->testData);
+
+    $content = $pages->setPageContent('[mailpoet_page]');
+
+    verify($content)->stringContainsString('<strong>jane&#91;doe&#93;@example.com</strong>');
+  }
+
   public function testItRendersUnsubscribeReasonSurveyWhenEnabled() {
     SettingsController::getInstance()->set('subscription.unsubscribe_survey.enabled', '1');
     $pages = $this->getPages()->init('unsubscribe', $this->testData);
@@ -777,6 +788,20 @@ class PagesTest extends \MailPoetTest {
       ->init(Pages::ACTION_MANAGE, ['email' => $this->subscriber->getEmail(), 'token' => 'bogus']);
 
     verify($pages->setPageContent('Custom page body'))->stringContainsString("doesn't appear in our lists anymore");
+  }
+
+  public function testItFindsNoSubscriberWhenTheEmailIsNotOneString() {
+    (new Subscriber())->withEmail('aaa-known@example.com')->create();
+
+    foreach (['aaa-known@example.com', 'aaa-unknown@example.com'] as $otherEmail) {
+      $pages = $this->getPages(null, null, $this->getWpForQueriedPost(false))
+        ->init(Pages::ACTION_MANAGE, [
+          'email' => [$otherEmail, $this->subscriber->getEmail()],
+          'token' => $this->testData['token'],
+        ]);
+
+      verify($pages->setPageContent('[mailpoet_page]'))->stringContainsString("doesn't appear in our lists anymore");
+    }
   }
 
   public function testItLeavesUnrelatedPostContentUntouchedForValidSubscriber() {

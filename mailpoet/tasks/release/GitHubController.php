@@ -18,8 +18,8 @@ class GitHubController {
   // failed, including the integration and acceptance tests.
   const REQUIRED_CHECK_RUNS = ['All checks'];
 
-  private const API_BASE_URI = 'https://api.github.com/repos/mailpoet';
-  private const API_SEARCH_URI = 'https://api.github.com/search/issues';
+  private const GITHUB_OWNER = 'mailpoet';
+  private const API_BASE_URI = 'https://api.github.com/repos/' . self::GITHUB_OWNER;
 
   /** @var string */
   private $zipFilename;
@@ -80,7 +80,7 @@ class GitHubController {
     $response = $this->httpClient->get('pulls', [
       'query' => [
         'state' => 'all',
-        'head' => self::RELEASE_SOURCE_BRANCH,
+        'head' => self::GITHUB_OWNER . ':' . self::RELEASE_SOURCE_BRANCH,
         'base' => 'trunk',
         'direction' => 'desc',
       ],
@@ -89,8 +89,10 @@ class GitHubController {
     if (sizeof($response) === 0) {
       throw new \Exception('Failed to load release pull requests');
     }
-    $response = array_filter($response, function ($pullRequest) use ($version) {
-      return strpos($pullRequest['title'], 'Release ' . $version) !== false;
+    $githubProject = $this->getGithubPathByProject($this->project);
+    $response = array_filter($response, function ($pullRequest) use ($version, $githubProject) {
+      return $this->isFromProjectRepository($pullRequest, $githubProject)
+        && strpos($pullRequest['title'], 'Release ' . $version) !== false;
     });
     if (sizeof($response) === 0) {
       throw new \Exception('Release pull request not found');
@@ -171,19 +173,22 @@ class GitHubController {
     return true;
   }
 
-  public function mergePullRequest(string $project, string $branch): void {
+  public function mergePullRequest(string $project, string $branch, ?string $expectedSha = null): void {
     $githubProject = $this->getGithubPathByProject($project);
     $pullRequest = $this->findPullRequest($githubProject, $branch);
 
-    if (!$pullRequest) {
-      throw new \Exception('Pull Request not found');
+    // Merge only the commit that was checked. Without one, merge the commit found just now.
+    $sha = $expectedSha ?? $pullRequest['head']['sha'];
+    if ($sha !== $pullRequest['head']['sha']) {
+      throw new \Exception("Pull Request for branch '{$branch}' has new commits since it was checked");
     }
 
+    // The sha makes GitHub refuse the merge when the branch changes after this point.
     $response = $this->httpClient->put(
-      "pulls/{$pullRequest['number']}/merge",
+      self::API_BASE_URI . "/{$githubProject}/pulls/{$pullRequest['number']}/merge",
       [
         'http_errors' => false,
-        'json' => ['merge_method' => 'rebase'],
+        'json' => ['merge_method' => 'rebase', 'sha' => $sha],
       ]
     );
 
@@ -194,21 +199,39 @@ class GitHubController {
   }
 
   /**
-   * Returns a record from API. See doc for more: https://docs.github.com/en/rest/search?apiVersion=2022-11-28#search-issues-and-pull-requests
+   * Returns the only open pull request to trunk from the given branch of the project's own repository.
+   * See doc for more: https://docs.github.com/en/rest/pulls/pulls#list-pull-requests
    * @param string $githubProject
    * @param string $branch
-   * @return array|null
+   * @return array
    */
-  private function findPullRequest(string $githubProject, string $branch): ?array {
-    $query = urlencode("repo:mailpoet/{$githubProject} type:pr head:{$branch} state:open");
+  private function findPullRequest(string $githubProject, string $branch): array {
     $response = $this->httpClient->get(
-      self::API_SEARCH_URI . "?q={$query}"
+      self::API_BASE_URI . "/{$githubProject}/pulls",
+      [
+        'query' => [
+          'state' => 'open',
+          'head' => self::GITHUB_OWNER . ':' . $branch,
+          'base' => 'trunk',
+        ],
+      ]
     );
-    $data = json_decode($response->getBody()->getContents(), true);
-    $pullRequests = $data['items'] ?? [];
-    $pullRequest = reset($pullRequests);
+    $pullRequests = json_decode($response->getBody()->getContents(), true);
+    $pullRequests = array_values(array_filter($pullRequests ?: [], function ($pullRequest) use ($githubProject) {
+      return $this->isFromProjectRepository($pullRequest, $githubProject);
+    }));
 
-    return $pullRequest ?: null;
+    if (count($pullRequests) === 0) {
+      throw new \Exception('Pull Request not found');
+    }
+    if (count($pullRequests) > 1) {
+      throw new \Exception("More than one open Pull Request found for branch: '{$branch}'");
+    }
+    return $pullRequests[0];
+  }
+
+  private function isFromProjectRepository(array $pullRequest, string $githubProject): bool {
+    return ($pullRequest['head']['repo']['full_name'] ?? null) === self::GITHUB_OWNER . "/{$githubProject}";
   }
 
   private function ensureNoDraftReleaseExists() {

@@ -17,7 +17,6 @@ use MailPoet\Settings\TrackingConfig;
 use MailPoet\Subscribers\LinkTokens;
 use MailPoet\Subscribers\SubscribersRepository;
 use MailPoet\Subscription\SubscriptionUrlFactory;
-use MailPoet\Util\Helpers;
 use MailPoet\Util\Security;
 use MailPoet\WP\Functions as WPFunctions;
 use WP_Post;
@@ -307,13 +306,6 @@ class ShortcodesTest extends \MailPoetTest {
     verify($out)->equals("Sale <ends soon, don't miss Rock 'n' Roll");
   }
 
-  public function testItEncodesPostTitleInTheHtmlPartWhenTheSubjectPartHasAnUnclosedTag() {
-    $postId = $this->createPostWithTitle('Spring sale" data-extra="yes');
-    $html = '<img title="Read > more" alt="[newsletter:post_title]" />';
-    $out = $this->replaceWithPostTitle($postId, 'Price <b title="x' . Helpers::DIVIDER . $html);
-    verify($out)->equals('Price <b title="x' . Helpers::DIVIDER . '<img title="Read > more" alt="Spring sale&quot; data-extra=&quot;yes" />');
-  }
-
   public function testItEncodesPostTitleInsideAnAttributeAfterAnUnquotedValueWithAnApostrophe() {
     $postId = $this->createPostWithTitle('Spring sale" data-extra="yes');
     $out = $this->replaceWithPostTitle($postId, "<img data-note=it's alt=\"[newsletter:post_title]\" />");
@@ -542,7 +534,7 @@ class ShortcodesTest extends \MailPoetTest {
     $customField = new CustomFieldEntity();
     $customField->setName('terms_agreement');
     $customField->setType(CustomFieldEntity::TYPE_CHECKBOX);
-    $customField->setParams(['values' => [['value' => 'I agree to the terms']]]);
+    $customField->setParams(['values' => [['value' => 'I agree to the <a href="https://example.com">terms &amp; conditions</a>']]]);
     $this->entityManager->persist($customField);
     $this->entityManager->flush();
 
@@ -559,7 +551,7 @@ class ShortcodesTest extends \MailPoetTest {
     $result = $shortcodesObject->process(
       ['[subscriber:cf_' . $customField->getId() . ']']
     );
-    verify($result[0])->equals('I agree to the terms');
+    verify($result[0])->equals('I agree to the terms &amp; conditions');
 
     // Unchecked (value = '') — should return empty string
     $subscriberCustomField->setValue('');

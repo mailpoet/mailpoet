@@ -13,11 +13,12 @@ use MailPoet\Entities\NewsletterEntity;
 use MailPoet\Entities\ScheduledTaskEntity;
 use MailPoet\Entities\SendingQueueEntity;
 use MailPoet\Entities\SubscriberEntity;
-use MailPoet\Features\FeaturesController;
 use MailPoet\InvalidStateException;
 use MailPoet\Logging\LoggerFactory;
 use MailPoet\Mailer\MailerLog;
 use MailPoet\Mailer\MetaInfo;
+use MailPoet\Mailer\MssSendingIssueTracker;
+use MailPoet\Mailer\SuperSendingController;
 use MailPoet\Newsletter\Sending\NewsletterReplayMetadata;
 use MailPoet\Newsletter\Sending\OverdueCampaignHold;
 use MailPoet\Newsletter\Sending\Placeholders\PlaceholderCollector;
@@ -103,8 +104,11 @@ class SendingQueue {
   /** @var AuthorizedEmailsController */
   private $authorizedEmailsController;
 
-  /** @var FeaturesController */
-  private $featuresController;
+  /** @var SuperSendingController */
+  private $superSendingController;
+
+  /** @var MssSendingIssueTracker */
+  private $sendingIssueTracker;
 
   /** @var TimeZoneCampaignScheduler|null */
   private $timeZoneCampaignScheduler;
@@ -133,7 +137,8 @@ class SendingQueue {
     EntityManager $entityManager,
     StatisticsNewslettersRepository $statisticsNewslettersRepository,
     AuthorizedEmailsController $authorizedEmailsController,
-    FeaturesController $featuresController,
+    SuperSendingController $superSendingController,
+    MssSendingIssueTracker $sendingIssueTracker,
     ?TimeZoneCampaignScheduler $timeZoneCampaignScheduler = null,
     $newsletterTask = false,
     ?NewsletterUrl $newsletterUrl = null,
@@ -158,7 +163,8 @@ class SendingQueue {
     $this->entityManager = $entityManager;
     $this->statisticsNewslettersRepository = $statisticsNewslettersRepository;
     $this->authorizedEmailsController = $authorizedEmailsController;
-    $this->featuresController = $featuresController;
+    $this->superSendingController = $superSendingController;
+    $this->sendingIssueTracker = $sendingIssueTracker;
     $this->timeZoneCampaignScheduler = $timeZoneCampaignScheduler;
     $this->newsletterUrl = $newsletterUrl ?? ContainerWrapper::getInstance()->get(NewsletterUrl::class);
     $this->overdueCampaignHold = $overdueCampaignHold ?? ContainerWrapper::getInstance()->get(OverdueCampaignHold::class);
@@ -457,7 +463,7 @@ class SendingQueue {
 
   private function shouldUseTemplatedSending(NewsletterEntity $newsletter, SendingQueueEntity $queue, ?string $processingMethod): bool {
     return $processingMethod === 'bulk'
-      && $this->featuresController->isSupported(FeaturesController::FEATURE_MSS_TEMPLATED_SENDING)
+      && $this->superSendingController->isEnabled()
       && empty(($queue->getMeta() ?? [])[SendingQueueEntity::META_TEMPLATED_SENDING_DISABLED])
       && !(
         $newsletter->getWpPostId() !== null
@@ -512,6 +518,7 @@ class SendingQueue {
           $differingParts = $this->getDifferingTemplateParts($templateBatch->getTemplate(), $templatedNewsletter['newsletter']);
           $this->sendingQueuesRepository->disableTemplatedSending($sendingQueueEntity);
           $this->throttlingHandler->setUseTemplatedSending(false);
+          $this->sendingIssueTracker->trackFallback(MssSendingIssueTracker::ERROR_TYPE_TEMPLATE_MISMATCH, count($subscribers));
           $this->loggerFactory->getLogger(LoggerFactory::TOPIC_SENDING)->warning('Templated sending disabled for this email: a subscriber produced a different email template than the first subscriber of the batch; the email continues in the standard way on the next run', [
             'task_id' => $task->getId(),
             'newsletter_id' => $newsletter->getId(),

@@ -48,6 +48,7 @@ class EscapeHelperTest extends \MailPoetUnitTest {
     verify(EHelper::escapeHtmlLinkAttr('javascript&#58void(0)'))->equals('');
     verify(EHelper::escapeHtmlLinkAttr('java&Tab;script:void(0)'))->equals('');
     verify(EHelper::escapeHtmlLinkAttr('&#32;javascript:void(0)'))->equals('');
+    verify(EHelper::escapeHtmlLinkAttr('javascript&amp;amp;#58;void(0)'))->equals('');
   }
 
   public function testItRecognizesDisallowedScheme() {

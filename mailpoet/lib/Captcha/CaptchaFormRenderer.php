@@ -7,6 +7,7 @@ use MailPoet\Entities\FormEntity;
 use MailPoet\Form\FormsRepository;
 use MailPoet\Form\Renderer as FormRenderer;
 use MailPoet\Form\Util\Styles;
+use MailPoet\Util\Helpers;
 use MailPoet\Util\Url as UrlHelper;
 use MailPoet\WP\Functions as WPFunctions;
 
@@ -181,13 +182,13 @@ class CaptchaFormRenderer {
     $hiddenFields = '<input type="hidden" name="data[captcha_session_id]" value="' . $this->wp->escAttr($sessionId) . '" />';
 
     $submitLabel = isset($stash[$submitLabelKey]) && is_scalar($stash[$submitLabelKey])
-      ? (string)$stash[$submitLabelKey]
+      ? Helpers::encodeSquareBrackets((string)$stash[$submitLabelKey])
       : __('Register', 'mailpoet');
 
     $excluded = ['captcha_session_id', 'referrer_form', 'referrer_form_url', 'rendered', 'action_url'];
     foreach ($stash as $key => $value) {
       if (!is_scalar($value) || in_array($key, $excluded, true)) continue;
-      $hiddenFields .= '<input type="hidden" name="' . $this->wp->escAttr($key) . '" value="' . $this->wp->escAttr($value) . '" />';
+      $hiddenFields .= '<input type="hidden" name="' . $this->wp->escAttr($key) . '" value="' . $this->wp->escAttr(Helpers::encodeSquareBrackets((string)$value)) . '" />';
     }
 
     $html = $this->renderForm($sessionId, $hiddenFields, $actionUrl, $submitLabel);

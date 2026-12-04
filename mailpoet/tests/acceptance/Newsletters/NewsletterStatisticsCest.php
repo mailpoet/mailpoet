@@ -9,17 +9,22 @@ use MailPoet\Test\DataFactories\StatisticsClicks;
 use MailPoet\Test\DataFactories\StatisticsWooCommercePurchases;
 use MailPoet\Test\DataFactories\Subscriber;
 use MailPoet\Test\DataFactories\WooCommerceOrder;
+use MailPoet\Test\DataFactories\WooCommerceProduct;
 
 class NewsletterStatisticsCest {
 
   /** @var Settings */
   private $settings;
 
+  /** @var array */
+  private $product;
+
   public function _before(\AcceptanceTester $i) {
     $this->settings = new Settings();
     $i->activateWooCommerce();
     $this->settings->withWooCommerceListImportPageDisplayed(true);
     $this->settings->withCookieRevenueTrackingDisabled();
+    $this->product = (new WooCommerceProduct($i))->create();
   }
 
   public function showWooCommercePurchaseStatistics(\AcceptanceTester $i) {
@@ -90,8 +95,8 @@ class NewsletterStatisticsCest {
       ->withCurrency($currency)
       ->withProducts([
         [
-          'id' => 1,
-          'name' => 'Product 1',
+          'id' => $this->product['id'],
+          'name' => $this->product['name'],
           'total' => $productPrice,
         ],
       ])

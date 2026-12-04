@@ -71,7 +71,11 @@ jobs:
         with:
           php-version: '8.3'
           extensions: mbstring, xml, mysql, gd, zip, intl
-          tools: wp-cli
+          # A fixed release from the GitHub release page, not the `latest` build,
+          # whose download failed now and then. A new WP-CLI release can't change
+          # this job without notice. Bump it together with
+          # plugin-check.yml and release-zip.yml.
+          tools: wp-cli:3.0.1
         # Fail here when WP-CLI can't be downloaded, not later with `wp: command not found`.
         env:
           fail-fast: true
@@ -99,7 +103,7 @@ jobs:
             --dbprefix=mp_ \
             --path=wordpress
           wp core install \
-            --admin_name=admin \
+            --admin_user=admin \
             --admin_password=admin \
             --admin_email=admin@example.com \
             --url=http://localhost \

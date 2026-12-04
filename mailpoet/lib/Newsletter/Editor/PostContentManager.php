@@ -2,12 +2,15 @@
 
 namespace MailPoet\Newsletter\Editor;
 
+use MailPoet\Newsletter\NewsletterHtmlSanitizer;
 use MailPoet\Util\pQuery\pQuery;
 use MailPoet\WooCommerce\Helper as WooCommerceHelper;
 use MailPoet\WP\Functions as WPFunctions;
 
 class PostContentManager {
   const WP_POST_CLASS = 'mailpoet_wp_post';
+
+  private const MESSAGING_APP_PROTOCOLS = ['whatsapp', 'viber', 'tg'];
 
   public $maxExcerptLength = 60;
 
@@ -17,6 +20,9 @@ class PostContentManager {
   /** @var WPFunctions */
   private $wp;
 
+  /** @var NewsletterHtmlSanitizer */
+  private $htmlSanitizer;
+
   public function __construct(
     ?WooCommerceHelper $woocommerceHelper = null,
     ?WPFunctions $wp = null
@@ -24,6 +30,7 @@ class PostContentManager {
     $this->wp = $wp ?: new WPFunctions;
     $this->maxExcerptLength = $this->wp->applyFilters('mailpoet_newsletter_post_excerpt_length', $this->maxExcerptLength);
     $this->woocommerceHelper = $woocommerceHelper ?: new WooCommerceHelper($this->wp);
+    $this->htmlSanitizer = new NewsletterHtmlSanitizer($this->wp);
   }
 
   public function getContent($post, $displayType) {
@@ -102,6 +109,9 @@ class PostContentManager {
     }
 
     $content = strip_tags($content, implode('', $tagsNotBeingStripped));
+    // Removing shortcodes in getContent() and the rewrites above can change attribute values
+    // after WordPress filtered the post. Keep this after the last change to the HTML.
+    $content = $this->filterHtml($content);
     if ($withPostClass) {
       $dOMParser = new pQuery();
       $DOM = $dOMParser->parseStr(WPFunctions::get()->wpautop($content));
@@ -152,6 +162,25 @@ class PostContentManager {
       // Separator not present, try to shorten long posts
       return WPFunctions::get()->wpTrimWords($content, $this->maxExcerptLength, ' &hellip;');
     }
+  }
+
+  /**
+   * Works like wp_kses_post(), but also keeps numeric colors such as rgb(1, 2, 3) and messaging app links.
+   */
+  private function filterHtml(string $content): string {
+    $allowColors = function ($allowed, $css): bool {
+      // allowRgbInCss() accepts only numeric rgb(), so this applies the same check to the other color functions
+      $css = str_replace(['rgba(', 'hsla(', 'hsl('], 'rgb(', (string)$css);
+      return $this->htmlSanitizer->allowRgbInCss($allowed, $css);
+    };
+    $this->wp->addFilter('safecss_filter_attr_allow_css', $allowColors, 10, 2);
+    $content = $this->wp->wpKses(
+      $content,
+      'post',
+      array_merge($this->wp->wpAllowedProtocols(), self::MESSAGING_APP_PROTOCOLS)
+    );
+    $this->wp->removeFilter('safecss_filter_attr_allow_css', $allowColors, 10);
+    return $content;
   }
 
   private function stripShortCodes($content) {

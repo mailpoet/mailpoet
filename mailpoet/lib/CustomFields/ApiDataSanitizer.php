@@ -110,7 +110,13 @@ class ApiDataSanitizer {
       throw new InvalidArgumentException(__('You need to pass exactly one value for checkbox', 'mailpoet'), self::ERROR_CHECKBOX_WRONG_VALUES_COUNT);
     }
     $value = reset($params['values']);
-    return ['values' => [$this->sanitizeValue($value)]];
+    if (isset($value['value']) && !is_scalar($value['value'])) {
+      // translators: %s is the name of the malformed argument.
+      throw new InvalidArgumentException(sprintf(__('Mandatory argument "%s" has to be string', 'mailpoet'), 'value'), self::ERROR_MANDATORY_ARGUMENT_WRONG_TYPE);
+    }
+    $value = $this->sanitizeValue($value);
+    $value['value'] = (string)$value['value'];
+    return ['values' => [$value]];
   }
 
   private function getExtraParamsForDate($params) {

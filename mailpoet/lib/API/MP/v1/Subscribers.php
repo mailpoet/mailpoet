@@ -249,7 +249,7 @@ class Subscribers {
     $defaultFields['source'] = Source::API;
     // Keep a previously stored slug when no plugin can be resolved
     $sourcePlugin = $this->apiSourcePluginResolver->resolve();
-    if ($sourcePlugin) {
+    if ($sourcePlugin !== ApiSourcePluginResolver::UNKNOWN || !$subscriber->getSourcePlugin()) {
       $defaultFields['source_plugin'] = $sourcePlugin;
     }
 

@@ -48,12 +48,13 @@ class Links {
 
   public function hashAndReplaceLinks($renderedNewsletter, $newsletterId, $queueId) {
     // join HTML and TEXT rendered body into a text string
-    $content = Helpers::joinObject($renderedNewsletter);
+    $divider = Helpers::createDivider();
+    $content = Helpers::joinObject($renderedNewsletter, $divider);
     [$content, $links] = $this->newsletterLinks->process($content, $newsletterId, $queueId);
     $links = $this->newsletterLinks->ensureInstantUnsubscribeLink($links);
     // split the processed body with hashed links back to HTML and TEXT
     list($renderedNewsletter['html'], $renderedNewsletter['text'])
-      = Helpers::splitObject($content);
+      = Helpers::splitObject($content, $divider);
     return [
       $renderedNewsletter,
       $links,

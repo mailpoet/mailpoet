@@ -70,13 +70,14 @@ class GATracking {
 
   private function addGAParamsToLinks($renderedNewsletter, $gaCampaign, $internalHost = null) {
     // join HTML and TEXT rendered body into a text string
-    $content = Helpers::joinObject($renderedNewsletter);
+    $divider = Helpers::createDivider();
+    $content = Helpers::joinObject($renderedNewsletter, $divider);
     $extractedLinks = $this->newsletterLinks->extract($content);
     $processedLinks = $this->addParams($extractedLinks, $gaCampaign, $internalHost);
     list($content, $links) = $this->newsletterLinks->replace($content, $processedLinks);
     // split the processed body with hashed links back to HTML and TEXT
     list($renderedNewsletter['html'], $renderedNewsletter['text'])
-      = Helpers::splitObject($content);
+      = Helpers::splitObject($content, $divider);
     return $renderedNewsletter;
   }
 

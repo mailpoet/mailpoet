@@ -6,7 +6,6 @@ use MailPoetVendor\Doctrine\DBAL\Exception\TableNotFoundException;
 
 class FeaturesController {
   const FEATURE_BRAND_TEMPLATES = 'brand_templates';
-  const FEATURE_MSS_TEMPLATED_SENDING = 'mss_templated_sending';
   const FEATURE_MCP_WRITE_ABILITIES = 'mcp_write_abilities';
   const FEATURE_EMAIL_PRESETS = 'email_presets';
 
@@ -14,7 +13,6 @@ class FeaturesController {
   //   self::FEATURE_NAME_OF_FEATURE => true,
   private $defaults = [
     self::FEATURE_BRAND_TEMPLATES => false,
-    self::FEATURE_MSS_TEMPLATED_SENDING => false,
     self::FEATURE_MCP_WRITE_ABILITIES => false,
     self::FEATURE_EMAIL_PRESETS => false,
   ];

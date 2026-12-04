@@ -717,6 +717,11 @@ class Functions {
     return wp_get_current_user();
   }
 
+  public function wpSetCurrentUser(int $userId) {
+    // phpcs:ignore Generic.PHP.ForbiddenFunctions.Discouraged -- The JSON API uses it to drop to a logged-out visitor, as DynamicProducts does.
+    return wp_set_current_user($userId);
+  }
+
   public function wpGetImageMime($file) {
     return wp_get_image_mime($file);
   }
@@ -1052,6 +1057,10 @@ class Functions {
 
   public function wpKsesAllowedHtml($context = '') {
     return wp_kses_allowed_html($context);
+  }
+
+  public function wpAllowedProtocols(): array {
+    return wp_allowed_protocols();
   }
 
   public function wpKsesPost(string $string): string {

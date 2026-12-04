@@ -96,6 +96,8 @@ class Subscriber implements CategoryInterface {
           ) {
             $params = $customFieldDefinition->getParams();
             $label = (is_array($params) && isset($params['values'][0]['value'])) ? (string)$params['values'][0]['value'] : '';
+            // The label is stored as HTML, so it is turned into plain text before it is escaped.
+            $label = html_entity_decode($this->wp->wpStripAllTags($label), ENT_QUOTES | ENT_HTML5, 'UTF-8');
             return $label !== '' ? htmlspecialchars($label, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML401) : $defaultValue;
           }
           return htmlspecialchars($customField->getValue(), ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML401);

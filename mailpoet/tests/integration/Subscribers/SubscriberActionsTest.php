@@ -17,6 +17,7 @@ use MailPoet\Test\DataFactories\CustomField;
 use MailPoet\Test\DataFactories\NewsletterOption;
 use MailPoet\Test\DataFactories\Segment as SegmentFactory;
 use MailPoet\Test\DataFactories\Subscriber as SubscriberFactory;
+use MailPoet\UnexpectedValueException;
 use MailPoetVendor\Carbon\Carbon;
 
 class SubscriberActionsTest extends \MailPoetTest {
@@ -523,6 +524,26 @@ class SubscriberActionsTest extends \MailPoetTest {
 
     verify($deletedIds)->empty();
     verify($subscribersRepository->findOneById($subscriber->getId()))->notNull();
+  }
+
+  public function testItDoesNotSubscribeWhenTheEmailIsNotOneString(): void {
+    $this->settings->set('signup_confirmation.enabled', true);
+    $subscriber = (new SubscriberFactory())
+      ->withEmail('trashed-subscriber@example.com')
+      ->withStatus(SubscriberEntity::STATUS_UNSUBSCRIBED)
+      ->withDeletedAt(Carbon::now()->subDay())
+      ->create();
+
+    try {
+      $this->subscriberActions->subscribe(['email' => ['nobody@example.com', 'trashed-subscriber@example.com']]);
+      $this->fail('Expected UnexpectedValueException was not thrown.');
+    } catch (UnexpectedValueException $e) {
+      verify($e->getMessage())->equals('Your email address is invalid!');
+    }
+
+    $this->entityManager->refresh($subscriber);
+    verify($subscriber->getDeletedAt())->notNull();
+    verify($subscriber->getStatus())->equals(SubscriberEntity::STATUS_UNSUBSCRIBED);
   }
 
   private function createNewsletter(): NewsletterEntity {

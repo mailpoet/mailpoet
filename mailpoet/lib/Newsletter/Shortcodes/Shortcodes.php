@@ -13,7 +13,6 @@ use MailPoet\Newsletter\Shortcodes\Categories\Link;
 use MailPoet\Newsletter\Shortcodes\Categories\Newsletter;
 use MailPoet\Newsletter\Shortcodes\Categories\Site;
 use MailPoet\Newsletter\Shortcodes\Categories\Subscriber;
-use MailPoet\Util\Helpers;
 use MailPoet\WP\Functions as WPFunctions;
 
 class Shortcodes {
@@ -353,29 +352,20 @@ class Shortcodes {
   /**
    * Lists start tags beginning before $until as [offset of "<", offset of ">"] pairs,
    * scanning from the start the way a browser does. A start tag is "<" followed by a
-   * letter, so text such as "<3" or "< $50" is not one. Sending joins the subject,
-   * HTML and plain-text body with Helpers::DIVIDER, so each part is scanned on its
-   * own and a stray "<" in the subject cannot shift where tags are found in the HTML.
+   * letter, so text such as "<3" or "< $50" is not one.
    *
    * @return array<int, array{int, int}>
    */
   private function findTags(string $content, int $until): array {
     $tags = [];
-    $offset = 0;
-    foreach (explode(Helpers::DIVIDER, $content) as $part) {
-      $lastGreaterThan = strrpos($part, '>');
-      $start = strpos($part, '<');
-      while ($start !== false && $start < $lastGreaterThan && $offset + $start < $until) {
-        $end = ctype_alpha(substr($part, $start + 1, 1)) ? $this->findTagEnd($part, $start + 1) : null;
-        if ($end !== null) {
-          $tags[] = [$offset + $start, $offset + $end];
-        }
-        $start = strpos($part, '<', $end ?? $start + 1);
+    $lastGreaterThan = strrpos($content, '>');
+    $start = strpos($content, '<');
+    while ($start !== false && $start < $lastGreaterThan && $start < $until) {
+      $end = ctype_alpha(substr($content, $start + 1, 1)) ? $this->findTagEnd($content, $start + 1) : null;
+      if ($end !== null) {
+        $tags[] = [$start, $end];
       }
-      $offset += strlen($part) + strlen(Helpers::DIVIDER);
-      if ($offset > $until) {
-        break;
-      }
+      $start = strpos($content, '<', $end ?? $start + 1);
     }
     return $tags;
   }

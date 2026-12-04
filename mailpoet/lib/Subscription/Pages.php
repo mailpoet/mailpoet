@@ -226,7 +226,7 @@ class Pages {
     $token = (isset($this->data['token'])) ? $this->data['token'] : null;
     $email = (isset($this->data['email'])) ? $this->data['email'] : null;
 
-    if (!$email) {
+    if (!$email || !is_string($email)) {
       return null;
     }
 

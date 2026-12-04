@@ -6,6 +6,7 @@ use MailPoet\Logging\LoggerFactory;
 use MailPoet\Mailer\Mailer;
 use MailPoet\Mailer\Methods\Common\BlacklistCheck;
 use MailPoet\Mailer\Methods\Common\ExtraRecipients;
+use MailPoet\Mailer\Methods\Common\RecipientRefusalSMTP;
 use MailPoet\Mailer\WordPress\PHPMailerLoader;
 use MailPoet\Util\Url;
 use PHPMailer\PHPMailer\PHPMailer;
@@ -76,7 +77,7 @@ abstract class PHPMailerMethod implements MailerMethod {
       if ($acceptedCount > 0) {
         return $this->formatPartialDeliveryResult($acceptedCount, $rejectedCount);
       }
-      return Mailer::formatMailerErrorResult($this->errorMapper->getErrorFromException($e, $subscriber));
+      return Mailer::formatMailerErrorResult($this->errorMapper->getErrorFromException($e, $subscriber, $this->getRecipientRefusal($subscriber)));
     } finally {
       $this->mailer->action_function = $originalCallback; // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
     }
@@ -100,6 +101,14 @@ abstract class PHPMailerMethod implements MailerMethod {
       ['accepted' => $acceptedCount, 'rejected' => $rejectedCount]
     );
     return Mailer::formatMailerSendSuccessResult();
+  }
+
+  private function getRecipientRefusal($subscriber): array {
+    $smtp = $this->mailer->getSMTPInstance();
+    if (!$smtp instanceof RecipientRefusalSMTP) {
+      return [];
+    }
+    return $smtp->getRefusal($this->processSubscriber($subscriber)['email']);
   }
 
   abstract public function buildMailer(): PHPMailer;

@@ -601,7 +601,7 @@ class CaptchaValidatorTest extends \MailPoetUnitTest {
     verify($testee->validateExistingChallenge(['captcha' => 'ABC', 'captcha_session_id' => self::SESSION_ID]))->true();
   }
 
-  public function testExistingChallengeIsSkippedForExemptUsers() {
+  public function testExistingChallengeIsRequiredFromAdministratorsToo() {
     $wp = Stub::make(WPFunctions::class, [
       'isUserLoggedIn' => true,
       'applyFilters' => function ($filter, $value) {
@@ -609,11 +609,12 @@ class CaptchaValidatorTest extends \MailPoetUnitTest {
       },
       'wpGetCurrentUser' => (object)['roles' => ['administrator']],
     ], $this);
-    $captchaPhrase = Stub::make(CaptchaPhrase::class, ['getPhrase' => Stub\Expected::never()], $this);
-    $session = $this->makeSession(['reset' => Stub\Expected::never()]);
-    $testee = $this->makeValidator($captchaPhrase, $session, $wp);
+    $testee = $this->makeValidator(Stub::makeEmpty(CaptchaPhrase::class), null, $wp);
 
-    verify($testee->validateExistingChallenge([]))->true();
+    $error = $this->getError(function () use ($testee) {
+      $testee->validateExistingChallenge([]);
+    });
+    verify($error->getMessage())->equals('CAPTCHA verification failed. Please try again.');
   }
 
   public function testAcceptedAnswerIsConsumedOnce() {

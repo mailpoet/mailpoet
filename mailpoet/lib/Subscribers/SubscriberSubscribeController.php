@@ -12,6 +12,7 @@ use MailPoet\Captcha\Validator\ValidationError;
 use MailPoet\Entities\FormEntity;
 use MailPoet\Entities\SubscriberEntity;
 use MailPoet\Entities\SubscriberTagEntity;
+use MailPoet\Form\Block\Date as DateBlock;
 use MailPoet\Form\FormsRepository;
 use MailPoet\Form\Util\FieldNameObfuscator;
 use MailPoet\NotFoundException;
@@ -123,6 +124,10 @@ class SubscriberSubscribeController {
     $data = $this->initCaptcha($captchaSettings, $form, $data);
     $data = $this->deobfuscateFormPayload($data);
 
+    if (isset($data['email']) && !is_string($data['email'])) {
+      throw new UnexpectedValueException(__('Your email address is invalid!', 'mailpoet'));
+    }
+
     if ($this->hasInvalidName($data)) {
       throw new UnexpectedValueException(__('Please specify a valid name.', 'mailpoet'));
     }
@@ -161,6 +166,20 @@ class SubscriberSubscribeController {
       return is_numeric($formField['id']) ? "cf_{$formField['id']}" : $formField['id'];
     }, $form->getBlocksByTypes(FormEntity::FORM_FIELD_TYPES)));
     $data = array_intersect_key($data, array_flip($formFieldIds));
+    $datePartsByFieldId = $this->getDatePartsByFieldId($form);
+    if ($this->hasUnexpectedFieldValues($data, $datePartsByFieldId)) {
+      throw new UnexpectedValueException(__('An unknown error occurred.', 'mailpoet'));
+    }
+    $completeData = $this->withoutIncompleteDates($data, $datePartsByFieldId);
+    if (count($completeData) < count($data)) {
+      // A required date that was dropped above still has to stop the sign-up.
+      try {
+        $this->requiredCustomFieldValidator->validate($completeData, $form);
+      } catch (\Exception $e) {
+        throw new UnexpectedValueException($e->getMessage());
+      }
+    }
+    $data = $completeData;
     if ($submittedTimeZone !== null) {
       $data[SubscriberEntity::TIME_ZONE_FIELD_NAME] = $submittedTimeZone;
     }
@@ -393,6 +412,74 @@ class SubscriberSubscribeController {
       }
     }
     return false;
+  }
+
+  /**
+   * The parts each date field of the form shows (day, month, year), by field ID.
+   *
+   * @return array<string, string[]>
+   */
+  private function getDatePartsByFieldId(FormEntity $form): array {
+    $datePartsByFieldId = [];
+    foreach ($form->getBlocksByTypes([FormEntity::DATE_BLOCK_TYPE]) as $dateBlock) {
+      if (isset($dateBlock['id']) && is_numeric($dateBlock['id'])) {
+        $params = is_array($dateBlock['params'] ?? null) ? $dateBlock['params'] : [];
+        $datePartsByFieldId["cf_{$dateBlock['id']}"] = DateBlock::getPostedDateParts($params);
+      }
+    }
+    return $datePartsByFieldId;
+  }
+
+  /**
+   * Date fields post their day, month and year as separate values. Every other field posts one value.
+   *
+   * @param array<string, string[]> $datePartsByFieldId
+   */
+  private function hasUnexpectedFieldValues(array $data, array $datePartsByFieldId): bool {
+    foreach ($data as $fieldId => $value) {
+      if (!is_array($value)) {
+        continue;
+      }
+      if (!isset($datePartsByFieldId[$fieldId]) || !$this->isDateValue($value)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * @param array<mixed> $value
+   */
+  private function isDateValue(array $value): bool {
+    $parts = array_map('strval', array_keys($value));
+    if (array_diff($parts, ['day', 'month', 'year']) !== []) {
+      return false;
+    }
+    foreach ($value as $part) {
+      if (!is_scalar($part) && $part !== null) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  /**
+   * A page cached before a date field's format changed can post fewer or more parts than the field
+   * now shows. Extra parts are ignored when the date is saved; a date missing a part is not saved.
+   *
+   * @param array<string, string[]> $datePartsByFieldId
+   */
+  private function withoutIncompleteDates(array $data, array $datePartsByFieldId): array {
+    foreach ($datePartsByFieldId as $fieldId => $expectedParts) {
+      if (!isset($data[$fieldId]) || !is_array($data[$fieldId])) {
+        continue;
+      }
+      $parts = array_map('strval', array_keys($data[$fieldId]));
+      if (array_diff($expectedParts, $parts) !== []) {
+        unset($data[$fieldId]);
+      }
+    }
+    return $data;
   }
 
   private function validateCaptcha($captchaSettings, $data, FormEntity $form): array {

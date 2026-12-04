@@ -1,4 +1,3 @@
-/* eslint-disable react/no-danger */
 import { Panel, PanelBody, ToggleControl } from '@wordpress/components';
 import { InspectorControls } from '@wordpress/block-editor';
 import PropTypes from 'prop-types';
@@ -7,6 +6,7 @@ import { useDispatch, useSelect } from '@wordpress/data';
 
 import { ParagraphEdit } from '../paragraph-edit.jsx';
 import { CustomFieldSettings } from './custom-field-settings.jsx';
+import { CheckboxLabel } from './checkbox-label';
 import { mapCustomFieldFormData } from '../map-custom-field-form-data.jsx';
 import { storeName } from '../../store/constants';
 
@@ -26,7 +26,7 @@ function CustomCheckboxEdit({ attributes, setAttributes, clientId }) {
     if (Array.isArray(attributes.values)) {
       const value = attributes.values[0];
       if (value) {
-        return value.name;
+        return value.name ?? '';
       }
     }
     return '';
@@ -121,7 +121,7 @@ function CustomCheckboxEdit({ attributes, setAttributes, clientId }) {
             checked={isChecked()}
             className="mailpoet_checkbox"
           />
-          <span dangerouslySetInnerHTML={{ __html: checkboxLabel }} />
+          <CheckboxLabel label={checkboxLabel} />
         </label>
       </div>
     </ParagraphEdit>

@@ -73,6 +73,12 @@ export function CampaignStatsPage() {
   const location = useLocation();
   const navigate = useNavigate();
   const params = useParams();
+  const newsletterId = Number(params.id);
+  // Digits only, so values like "0x10" or "1e3" don't turn into another email's ID.
+  const isValidNewsletterId =
+    /^[0-9]+$/.test(params.id ?? '') &&
+    Number.isSafeInteger(newsletterId) &&
+    newsletterId > 0;
 
   const loadItem = useCallback(
     (id) => {
@@ -114,10 +120,10 @@ export function CampaignStatsPage() {
     // Scroll to top in case we're coming
     // from the middle of a long newsletter listing
     window.scrollTo(0, 0);
-    if (state.item?.id !== params.id) {
-      loadItem(params.id);
+    if (isValidNewsletterId && Number(state.item?.id) !== newsletterId) {
+      loadItem(newsletterId);
     }
-  }, [params.id, loadItem, state.item]);
+  }, [isValidNewsletterId, newsletterId, loadItem, state.item]);
 
   const { item, loading } = state;
   const newsletter = item;
@@ -125,7 +131,12 @@ export function CampaignStatsPage() {
   let activeTab = requestedTab;
 
   useEffect(() => {
-    if (loading || !newsletter) {
+    if (
+      !isValidNewsletterId ||
+      loading ||
+      !newsletter ||
+      Number(newsletter.id) !== newsletterId
+    ) {
       return;
     }
 
@@ -136,11 +147,18 @@ export function CampaignStatsPage() {
     ) {
       navigate(getStatsTabUrl(newsletter.id, 'clicked'), { replace: true });
     }
-  }, [loading, navigate, newsletter, requestedTab]);
+  }, [
+    isValidNewsletterId,
+    loading,
+    navigate,
+    newsletter,
+    newsletterId,
+    requestedTab,
+  ]);
 
-  if (loading) return null;
+  if (isValidNewsletterId && loading) return null;
 
-  if (!newsletter) {
+  if (!isValidNewsletterId || !newsletter) {
     return <h3> {__('This email does not exist.', 'mailpoet')} </h3>;
   }
 

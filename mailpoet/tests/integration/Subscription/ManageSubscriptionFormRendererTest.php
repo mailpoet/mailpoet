@@ -182,6 +182,37 @@ class ManageSubscriptionFormRendererTest extends \MailPoetTest {
     $this->assertGreaterThan($noListsPosition, $customFieldPosition);
   }
 
+  public function testItPrintsTheRedirectUrlAsPlainText(): void {
+    $_SERVER['REQUEST_URI'] = '/news[1]/?mailpoet_page=subscriptions';
+
+    $form = $this->formRenderer->renderForm($this->subscriber);
+
+    verify($form)->stringContainsString('/news&#91;1&#93;/?mailpoet_page=subscriptions');
+  }
+
+  public function testItPrintsTheSubscriberNameAsPlainText(): void {
+    $this->subscriber->setFirstName('Jane [Doe]');
+    $this->entityManager->flush();
+
+    $form = $this->formRenderer->renderForm($this->subscriber);
+
+    verify($form)->stringContainsString('value="Jane &#91;Doe&#93;"');
+  }
+
+  public function testItPrintsTheSubscriberEmailAsPlainText(): void {
+    $this->subscriber->setEmail('jane&co[doe]@example.com');
+    $this->entityManager->flush();
+
+    foreach ([SettingsController::MANAGE_SUBSCRIPTION_PAGE_STYLE_MODERN, SettingsController::MANAGE_SUBSCRIPTION_PAGE_STYLE_CLASSIC] as $style) {
+      $this->diContainer->get(SettingsController::class)->set('subscription.manage_subscription_page_style', $style);
+
+      $form = $this->formRenderer->renderForm($this->subscriber);
+
+      verify($form)->stringContainsString('name="data[email]" value="jane&amp;co&#91;doe&#93;@example.com"');
+      verify($form)->stringContainsString('<strong>jane&amp;co&#91;doe&#93;@example.com</strong>');
+    }
+  }
+
   private function getSegment(): SegmentEntity {
     $segment = new SegmentEntity('Test segment', SegmentEntity::TYPE_DEFAULT, 'Description');
     $segment->setPublicDescription('Public description for subscribers');
