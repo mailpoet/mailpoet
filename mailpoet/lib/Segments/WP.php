@@ -345,6 +345,8 @@ class WP {
         // An account that never confirmed its subscriber's address doesn't take that subscriber to a new address
         $this->releaseSubscriber($subscriber);
         $subscriber = null;
+        // Only a subscriber the sync creates for the new address counts as created in this request
+        $this->syncCreatedSubscriber[$wpUserId] = $this->subscribersRepository->findOneBy(['email' => $wpUser->user_email]) === null; // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
       } elseif ($isAddressUnconfirmed && strtolower($wpUser->user_email) !== $subscriberEmail) { // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
         // The subscriber keeps its confirmed address until the user confirms the new one
         $this->wpUserSubscriberLink->markUnconfirmed($wpUserId, $wpUser->user_email); // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
