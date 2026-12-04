@@ -32,6 +32,7 @@ use MailPoet\Newsletter\Sending\Placeholders\TemplatePersonalizer;
 use MailPoet\Newsletter\Sending\ScheduledTasksRepository;
 use MailPoet\Newsletter\Sending\SendingQueuesRepository;
 use MailPoet\Newsletter\Shortcodes\Categories\Link as LinkShortcodeCategory;
+use MailPoet\Newsletter\Shortcodes\Shortcodes;
 use MailPoet\NewsletterProcessingException;
 use MailPoet\RuntimeException;
 use MailPoet\Segments\SegmentsRepository;
@@ -233,14 +234,16 @@ class Newsletter {
     if (EscapeHelper::hasDisallowedScheme($url)) {
       return '';
     }
-    if ($personalizationContext === null) {
-      return $url;
+    if ($personalizationContext !== null) {
+      $resolvedUrl = $this->personalizationTagLinkResolver->resolveEmbeddedTokens($url, $personalizationContext);
+      if ($resolvedUrl !== $url && $part === PlaceholderCollector::PART_HTML) {
+        return $this->wp->escUrl($resolvedUrl);
+      }
+      $url = $resolvedUrl;
     }
-    $resolvedUrl = $this->personalizationTagLinkResolver->resolveEmbeddedTokens($url, $personalizationContext);
-    if ($resolvedUrl === $url || $part !== PlaceholderCollector::PART_HTML) {
-      return $resolvedUrl;
-    }
-    return $this->wp->escUrl($resolvedUrl);
+    // The URL goes into an href, but the shortcode values in it are escaped only for text, as
+    // the URL is processed on its own rather than inside its tag.
+    return $part === PlaceholderCollector::PART_HTML ? Shortcodes::encodeForAttribute($url) : $url;
   }
 
   /**
