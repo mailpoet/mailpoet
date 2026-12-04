@@ -59,6 +59,12 @@ class ShortcodesDisablerTest extends \MailPoetTest {
     verify($html)->stringContainsString('Hello%20there %FF [');
   }
 
+  public function testItKeepsOtherBracketsInAValueWithATag(): void {
+    $html = $this->disabler->disable('<a href="https://example.com/?items[]=a&amp;e=[subscriber:email]">Link</a>');
+    $this->assertNoTags($html);
+    verify(PersonalizationTagLinkResolver::decodeUrl($html))->stringContainsString('?items[]=a&e=');
+  }
+
   public function testItDisablesDoubleEncodedTags(): void {
     $html = $this->disabler->disable('<a href="https://example.com/?e=%255Bsubscriber:email%255D">Link</a>');
     $this->assertNoTags($html);
