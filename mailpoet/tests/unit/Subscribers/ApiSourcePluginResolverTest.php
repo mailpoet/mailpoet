@@ -23,13 +23,13 @@ class ApiSourcePluginResolverTest extends \MailPoetUnitTest {
     verify($resolver->resolveFromFiles(['/var/www/html/wp-content/plugins/hello.php']))->equals('hello');
   }
 
-  public function testItReturnsNullWhenNoThirdPartyPluginIsInTheStack(): void {
+  public function testItReturnsUnknownWhenNoThirdPartyPluginIsInTheStack(): void {
     $resolver = new ApiSourcePluginResolver($this->createMock(WPFunctions::class), '/var/www/html/wp-content/plugins');
     verify($resolver->resolveFromFiles([
       '/var/www/html/wp-content/plugins/mailpoet/lib/Foo.php',
       '/var/www/html/wp-includes/plugin.php',
       '/var/www/html/wp-content/mu-plugins/loader.php',
-    ]))->null();
+    ]))->equals(ApiSourcePluginResolver::UNKNOWN);
   }
 
   public function testItIgnoresFilesOutsidePluginDirectoriesWhenUsingPluginBasename(): void {
@@ -39,7 +39,7 @@ class ApiSourcePluginResolverTest extends \MailPoetUnitTest {
       return trim($file, '/');
     });
     $resolver = new ApiSourcePluginResolver($wp, '/var/www/html/wp-content/plugins');
-    verify($resolver->resolveFromFiles(['/var/www/html/wp-includes/plugin.php']))->null();
+    verify($resolver->resolveFromFiles(['/var/www/html/wp-includes/plugin.php']))->equals(ApiSourcePluginResolver::UNKNOWN);
   }
 
   public function testItResolvesSymlinkedPluginUsingPluginBasename(): void {
@@ -82,7 +82,7 @@ class ApiSourcePluginResolverTest extends \MailPoetUnitTest {
     $wp->method('getStylesheetDirectory')->willReturn('/var/www/html/wp-content/themes/Divi');
     $wp->method('getTemplateDirectory')->willReturn('/var/www/html/wp-content/themes/Divi');
     $resolver = new ApiSourcePluginResolver($wp, '/var/www/html/wp-content/plugins');
-    verify($resolver->resolveFromFiles(['/var/www/html/wp-content/themes/DiviOther/Foo.php']))->null();
+    verify($resolver->resolveFromFiles(['/var/www/html/wp-content/themes/DiviOther/Foo.php']))->equals(ApiSourcePluginResolver::UNKNOWN);
   }
 
   public function testItResolvesSymlinkedThemeUsingItsRealPath(): void {

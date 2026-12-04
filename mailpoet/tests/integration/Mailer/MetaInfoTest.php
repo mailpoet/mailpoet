@@ -57,6 +57,7 @@ class MetaInfoTest extends \MailPoetTest {
       'email_type' => 'transactional',
       'subscriber_status' => 'unknown',
       'subscriber_source' => 'unknown',
+      'subscriber_source_plugin' => 'unknown',
     ]);
 
     $subscriber = $this->make(SubscriberEntity::class, [
@@ -67,7 +68,7 @@ class MetaInfoTest extends \MailPoetTest {
       'email_type' => 'transactional',
       'subscriber_status' => 'subscribed',
       'subscriber_source' => 'form',
-      'subscriber_source_plugin' => 'mailpoet',
+      'subscriber_source_plugin' => 'unknown',
     ]);
   }
 
@@ -81,7 +82,7 @@ class MetaInfoTest extends \MailPoetTest {
     ]);
   }
 
-  public function testItPrefersResolvedSourceForWordPressTransactionalEmails() {
+  public function testItUsesResolvedSourceForWordPressTransactionalEmails() {
     $subscriber = $this->make(SubscriberEntity::class, [
       'getStatus' => 'subscribed',
       'getSource' => 'form',
@@ -94,14 +95,25 @@ class MetaInfoTest extends \MailPoetTest {
       'subscriber_source_plugin' => 'woocommerce',
       'subscriber_source_url' => 'https://example.com/checkout/',
     ]);
-    // Without a resolved source the subscriber's stored one is kept
-    verify($this->meta->getWordPressTransactionalMetaInfo($subscriber))->equals([
+  }
+
+  public function testItNeverUsesSignupSourceForWordPressTransactionalEmails() {
+    $subscriber = $this->make(SubscriberEntity::class, [
+      'getStatus' => 'subscribed',
+      'getSource' => 'api',
+      'getSourcePlugin' => 'some-form-plugin',
+      'getSourceUrl' => 'https://example.com/signup/',
+    ]);
+    $expected = [
       'email_type' => 'transactional',
       'subscriber_status' => 'subscribed',
-      'subscriber_source' => 'form',
-      'subscriber_source_plugin' => 'mailpoet',
-      'subscriber_source_url' => 'https://example.com/signup/',
-    ]);
+      'subscriber_source' => 'api',
+      'subscriber_source_plugin' => 'unknown',
+    ];
+    verify($this->meta->getWordPressTransactionalMetaInfo($subscriber, 'unknown'))->equals($expected);
+    verify($this->meta->getWordPressTransactionalMetaInfo($subscriber))->equals($expected);
+    // The subscriber source "form" would otherwise map to mailpoet
+    verify($this->meta->getWordPressTransactionalMetaInfo($this->subscriber, 'unknown')['subscriber_source_plugin'])->equals('unknown');
   }
 
   public function testItGetsMetaInfoForConfirmationEmails() {
@@ -284,7 +296,7 @@ class MetaInfoTest extends \MailPoetTest {
   public function testItAddsSourceUrlForAllSources() {
     $this->subscriber->setSourceUrl('https://example.com/signup/');
     verify($this->meta->getConfirmationMetaInfo($this->subscriber)['subscriber_source_url'])->equals('https://example.com/signup/');
-    verify($this->meta->getWordPressTransactionalMetaInfo($this->subscriber)['subscriber_source_url'])->equals('https://example.com/signup/');
+    verify($this->meta->getWordPressTransactionalMetaInfo($this->subscriber))->arrayHasNotKey('subscriber_source_url');
 
     $subscriber = (new SubscriberFactory())->withSource('imported')->withEmail('url@metainfo.com')->create();
     $subscriber->setSourceUrl('https://example.com/import/');

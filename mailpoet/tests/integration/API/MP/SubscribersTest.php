@@ -1846,4 +1846,35 @@ class SubscribersTest extends \MailPoetTest {
 
     verify($result['tags'])->arrayCount(0);
   }
+
+  public function testItStoresUnknownSourcePluginWhenNoneIsIdentified(): void {
+    $result = $this->getApiWithResolvedSourcePlugin(ApiSourcePluginResolver::UNKNOWN)
+      ->addSubscriber(['email' => 'unknown-plugin@example.com'], [], ['skip_subscriber_notification' => true]);
+
+    $subscriber = $this->subscribersRepository->findOneById($result['id']);
+    $this->assertInstanceOf(SubscriberEntity::class, $subscriber);
+    verify($subscriber->getSourcePlugin())->equals('unknown');
+  }
+
+  public function testItKeepsKnownSourcePluginWhenUpdateCannotIdentifyOne(): void {
+    $result = $this->getApiWithResolvedSourcePlugin('some-form-plugin')
+      ->addSubscriber(['email' => 'known-plugin@example.com'], [], ['skip_subscriber_notification' => true]);
+
+    $this->getApiWithResolvedSourcePlugin(ApiSourcePluginResolver::UNKNOWN)
+      ->updateSubscriber($result['id'], ['first_name' => 'Jane']);
+
+    $subscriber = $this->subscribersRepository->findOneById($result['id']);
+    $this->assertInstanceOf(SubscriberEntity::class, $subscriber);
+    verify($subscriber->getSourcePlugin())->equals('some-form-plugin');
+  }
+
+  private function getApiWithResolvedSourcePlugin(string $sourcePlugin): API {
+    $subscribers = $this->getServiceWithOverrides(
+      Subscribers::class,
+      [
+        'apiSourcePluginResolver' => Stub::make(ApiSourcePluginResolver::class, ['resolve' => $sourcePlugin]),
+      ]
+    );
+    return $this->getApi($subscribers);
+  }
 }
