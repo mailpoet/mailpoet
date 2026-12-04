@@ -226,19 +226,24 @@ class WooCommerce {
     $this->guestSyncCreatedSubscriber[$email] = $wasNewlyCreated;
     $subscriber = $this->subscribersRepository->findOneBy(['email' => $email]);
 
-    if ($subscriber) {
-      $firstName = $wcOrder->get_billing_first_name(); // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
-      $lastName = $wcOrder->get_billing_last_name(); // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
-      // Use only names that pass the character check the subscription form also runs in the browser
-      if ($firstName && strpbrk($firstName, '<>') === false) {
-        $subscriber->setFirstName($firstName);
-      }
-      if ($lastName && strpbrk($lastName, '<>') === false) {
-        $subscriber->setLastName($lastName);
-      }
-      if ($firstName || $lastName) {
-        $this->subscribersRepository->flush();
-      }
+    // Billing names are used only for a subscriber without any name
+    if (!$subscriber || $subscriber->getFirstName() !== '' || $subscriber->getLastName() !== '') {
+      return;
+    }
+    $firstName = $wcOrder->get_billing_first_name(); // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
+    $lastName = $wcOrder->get_billing_last_name(); // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
+    $isChanged = false;
+    // Use only names that pass the character check the subscription form also runs in the browser
+    if ($firstName && strpbrk($firstName, '<>') === false) {
+      $subscriber->setFirstName($firstName);
+      $isChanged = true;
+    }
+    if ($lastName && strpbrk($lastName, '<>') === false) {
+      $subscriber->setLastName($lastName);
+      $isChanged = true;
+    }
+    if ($isChanged) {
+      $this->subscribersRepository->flush();
     }
   }
 
@@ -492,11 +497,19 @@ class WooCommerce {
 
     $now = (Carbon::now())->format('Y-m-d H:i:s');
     foreach ($subscribersData as $subscriber) {
-      $data = [];
-      $data['woocommerce_synced_at'] = $now;
-      if (!empty($subscriber['_billing_first_name'])) $data['first_name'] = $subscriber['_billing_first_name'];
-      if (!empty($subscriber['_billing_last_name'])) $data['last_name'] = $subscriber['_billing_last_name'];
-      $this->connection->update($subscribersTable, $data, ['email' => $subscriber['email']]);
+      $this->connection->update($subscribersTable, ['woocommerce_synced_at' => $now], ['email' => $subscriber['email']]);
+      $names = [];
+      if (!empty($subscriber['_billing_first_name'])) $names['first_name'] = $subscriber['_billing_first_name'];
+      if (!empty($subscriber['_billing_last_name'])) $names['last_name'] = $subscriber['_billing_last_name'];
+      if (!$names) {
+        continue;
+      }
+      // Billing names are used only for a subscriber without any name
+      $this->connection->update(
+        $subscribersTable,
+        $names,
+        ['email' => $subscriber['email'], 'first_name' => '', 'last_name' => '']
+      );
     }
   }
 

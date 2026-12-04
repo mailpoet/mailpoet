@@ -119,6 +119,25 @@ class OrderSubjectToSubscriberSubjectTransformerTest extends \MailPoetTest {
     $this->assertNull($transformer->transform(new Subject(OrderSubject::KEY, ['order_id' => $order->get_id()])));
   }
 
+  public function testItKeepsNamesOfExistingSubscriber() {
+    $email = md5(uniqid()) . '@example.com';
+    $subscriber = (new Subscriber())->withEmail($email)->withFirstName('Jane')->withLastName('Doe')->create();
+    $order = $this->tester->createWooCommerceOrder(['billing_email' => $email]);
+    $order->set_billing_first_name('Anna');
+    $order->set_billing_last_name('Smith');
+    $order->save();
+
+    /** @var OrderSubjectToSubscriberSubjectTransformer $transformer */
+    $transformer = $this->diContainer->get(OrderSubjectToSubscriberSubjectTransformer::class);
+    $subject = $transformer->transform(new Subject(OrderSubject::KEY, ['order_id' => $order->get_id()]));
+
+    $this->assertInstanceOf(Subject::class, $subject);
+    $this->assertSame(['subscriber_id' => $subscriber->getId()], $subject->getArgs());
+    $this->entityManager->refresh($subscriber);
+    $this->assertSame('Jane', $subscriber->getFirstName());
+    $this->assertSame('Doe', $subscriber->getLastName());
+  }
+
   public function _after() {
     parent::_after();
     $this->expectedSubscriberSubjectEntry = null;
