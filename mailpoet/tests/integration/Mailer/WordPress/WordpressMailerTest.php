@@ -388,7 +388,7 @@ class WordpressMailerTest extends \MailPoetTest {
           'email_type' => 'transactional',
           'subscriber_status' => 'subscribed',
           'subscriber_source' => 'form',
-          'subscriber_source_plugin' => 'mailpoet',
+          'subscriber_source_plugin' => 'unknown',
         ],
       ])
       ->willReturn(['response' => true]);
@@ -402,7 +402,7 @@ class WordpressMailerTest extends \MailPoetTest {
     $this->subscribersRepository->flush();
 
     $pluginResolver = $this->createMock(ApiSourcePluginResolver::class);
-    $pluginResolver->method('resolve')->willReturn(null);
+    $pluginResolver->method('resolve')->willReturn(ApiSourcePluginResolver::UNKNOWN);
     $urlResolver = $this->createMock(SourceUrlResolver::class);
     $urlResolver->method('resolve')->willReturn(null);
 

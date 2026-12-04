@@ -4,6 +4,7 @@ namespace MailPoet\Mailer;
 
 use MailPoet\Entities\NewsletterEntity;
 use MailPoet\Entities\SubscriberEntity;
+use MailPoet\Subscribers\ApiSourcePluginResolver;
 use MailPoet\Subscribers\Source;
 
 class MetaInfo {
@@ -26,20 +27,16 @@ class MetaInfo {
   }
 
   /**
-   * The plugin and URL describe the request that sent the email. When they are unknown,
-   * the ones stored on the subscriber (if any) are used.
+   * The plugin and URL describe the request that sent the email, never the subscriber's signup.
    */
   public function getWordPressTransactionalMetaInfo(?SubscriberEntity $subscriber = null, ?string $sourcePlugin = null, ?string $sourceUrl = null) {
     $metaInfo = $this->makeMetaInfo(
       'transactional',
       $subscriber ? $subscriber->getStatus() : 'unknown',
-      $subscriber ? $subscriber->getSource() : 'unknown',
-      $subscriber ? $subscriber->getSourcePlugin() : null,
-      $subscriber ? $subscriber->getSourceUrl() : null
+      $subscriber ? $subscriber->getSource() : 'unknown'
     );
-    if ($sourcePlugin) {
-      $metaInfo['subscriber_source_plugin'] = $sourcePlugin;
-    }
+    // Replaces the signup plugin that makeMetaInfo() derives from the subscriber source
+    $metaInfo['subscriber_source_plugin'] = $sourcePlugin ?: ApiSourcePluginResolver::UNKNOWN;
     if ($sourceUrl) {
       $metaInfo['subscriber_source_url'] = $sourceUrl;
     }
