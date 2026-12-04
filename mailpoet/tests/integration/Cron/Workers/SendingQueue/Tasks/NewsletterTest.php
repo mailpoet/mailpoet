@@ -791,6 +791,29 @@ class NewsletterTest extends \MailPoetTest {
     $this->assertSame($rendered['body']['text'], strtr($templatedForNonConsenting['newsletter']['body']['text'], $nonConsentingValues['text']));
   }
 
+  public function testItEncodesShortcodeValuesInUntrackedLinksForAnAttribute(): void {
+    $this->newsletterTask->trackingEnabled = true;
+    $this->subscriber->setTrackingConsent(SubscriberEntity::TRACKING_CONSENT_DENIED);
+    $postId = WPFunctions::get()->wpInsertPost(['post_title' => 'Spring "sale"', 'post_status' => 'publish']);
+    $link = new NewsletterLinkEntity($this->newsletter, $this->sendingQueueEntity, 'https://example.com/?s=[newsletter:post_title]', 'abcdef123456');
+    $this->entityManager->persist($link);
+    $hashedLink = Links::DATA_TAG_CLICK . '-' . $link->getHash();
+    $this->sendingQueueEntity->setNewsletterRenderedSubject('Newsletter');
+    $this->sendingQueueEntity->setNewsletterRenderedBody([
+      'html' => '<p data-post-id="' . $postId . '"><a href="' . $hashedLink . '">Read</a></p>',
+      'text' => '[Read](' . $hashedLink . ')',
+    ]);
+    $this->entityManager->flush();
+
+    $rendered = $this->newsletterTask->prepareNewsletterForSending($this->newsletter, $this->subscriber, $this->sendingQueueEntity);
+    verify($rendered['body']['html'])->equals('<p data-post-id="' . $postId . '"><a href="https://example.com/?s=Spring &quot;sale&quot;">Read</a></p>');
+    verify($rendered['body']['text'])->equals('[Read](https://example.com/?s=Spring "sale")');
+
+    $templated = $this->newsletterTask->prepareNewsletterForTemplatedSending($this->newsletter, $this->subscriber, $this->sendingQueueEntity);
+    verify(strtr($templated['newsletter']['body']['html'], $templated['substitutions']['html']))->equals($rendered['body']['html']);
+    verify(strtr($templated['newsletter']['body']['text'], $templated['substitutions']['text']))->equals($rendered['body']['text']);
+  }
+
   public function testItResolvesTagLinksForSubscriberWithoutConsentInTemplatedBatch(): void {
     $this->subscriber->setTrackingConsent(
       SubscriberEntity::TRACKING_CONSENT_DENIED,
