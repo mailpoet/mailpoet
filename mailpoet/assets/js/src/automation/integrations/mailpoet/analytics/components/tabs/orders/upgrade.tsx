@@ -1,62 +1,24 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Button, Notice } from '@wordpress/components';
 import { __ } from '@wordpress/i18n';
+import { PremiumModal } from '../../../../../../../common/premium-modal';
 import {
-  UpgradeInfo,
+  Data,
+  isPremiumDownloadAction,
+  trackUpgradeClick,
+  UtmParams,
   useUpgradeInfo,
 } from '../../../../../../../common/premium-modal/upgrade-info';
 
-// This duplicates some functionality of the PremiumModal component.
-// We could consider extracting it to a more reusable logic.
-type State = undefined | 'busy' | 'success' | 'error';
-
-const getCta = (state: State, upgradeInfo: UpgradeInfo): string => {
-  const { action, cta } = upgradeInfo;
-  if (typeof action === 'string') {
-    return cta;
-  }
-  if (state === 'busy') {
-    return action.busy;
-  }
-  if (state === 'success') {
-    return action.success;
-  }
-  return cta;
+const data: Data = { capabilities: { detailedAnalytics: true } };
+const tracking: UtmParams = {
+  utm_medium: 'upsell_modal',
+  utm_campaign: 'automation-analytics',
 };
 
 export function Upgrade(): JSX.Element {
-  const upgradeInfo = useUpgradeInfo(
-    { capabilities: { detailedAnalytics: true } },
-    {
-      utm_medium: 'upsell_modal',
-      utm_campaign: 'automation-analytics',
-    },
-  );
-
-  const [state, setState] = useState<State>();
-
-  useEffect(() => {
-    setState(undefined);
-  }, [upgradeInfo]);
-
-  const handleClick = useCallback(async () => {
-    if (typeof upgradeInfo.action === 'string') {
-      return;
-    }
-
-    if (state === 'success') {
-      upgradeInfo.action.successHandler();
-      return;
-    }
-
-    setState('busy');
-    try {
-      await upgradeInfo.action.handler();
-      setState('success');
-    } catch (_) {
-      setState('error');
-    }
-  }, [state, upgradeInfo.action]);
+  const upgradeInfo = useUpgradeInfo(data, tracking);
+  const [showModal, setShowModal] = useState(false);
 
   return (
     <Notice
@@ -72,26 +34,31 @@ export function Upgrade(): JSX.Element {
           {upgradeInfo.info}
         </span>
 
-        {typeof upgradeInfo.action === 'string' ? (
-          <Button
-            variant="primary"
-            href={upgradeInfo.action}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
+        {isPremiumDownloadAction(upgradeInfo.action) ? (
+          <Button variant="primary" onClick={() => setShowModal(true)}>
             {upgradeInfo.cta}
           </Button>
         ) : (
           <Button
             variant="primary"
-            onClick={handleClick}
-            isBusy={state === 'busy'}
-            disabled={state === 'busy'}
+            href={upgradeInfo.action}
+            onClick={() => trackUpgradeClick(upgradeInfo)}
+            target="_blank"
+            rel="noopener noreferrer"
           >
-            {getCta(state, upgradeInfo)}
+            {upgradeInfo.cta}
           </Button>
         )}
       </span>
+      {showModal && (
+        <PremiumModal
+          data={data}
+          tracking={tracking}
+          onRequestClose={() => setShowModal(false)}
+        >
+          {__("You're previewing a report with sample data.", 'mailpoet')}
+        </PremiumModal>
+      )}
     </Notice>
   );
 }

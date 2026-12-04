@@ -4,22 +4,16 @@ import {
   FocusEvent,
   KeyboardEvent,
   MouseEvent,
-  useCallback,
-  useEffect,
-  useState,
 } from 'react';
-import {
-  __experimentalText as Text,
-  Button,
-  Modal,
-} from '@wordpress/components';
+import { Button, Modal } from '@wordpress/components';
 import { __ } from '@wordpress/i18n';
 import { MailPoet } from 'mailpoet';
-import { isErrorResponse } from '../../ajax';
+import { PremiumDownloadSteps } from './download-steps';
 import {
   Data,
+  isPremiumDownloadAction,
   premiumFeaturesEnabled,
-  UpgradeInfo,
+  trackUpgradeClick,
   useUpgradeInfo,
   UtmParams,
 } from './upgrade-info';
@@ -39,60 +33,14 @@ type Props = Omit<
   tracking?: UtmParams;
 };
 
-type State = undefined | 'busy' | 'success' | 'error';
-
-const getCta = (state: State, upgradeInfo: UpgradeInfo): string => {
-  const { action, cta } = upgradeInfo;
-  if (typeof action === 'string') {
-    return cta;
-  }
-  if (state === 'busy') {
-    return action.busy;
-  }
-  if (state === 'success') {
-    return action.success;
-  }
-  return cta;
-};
-
 function PremiumModal({
   data = {},
   children,
   tracking,
   ...props
 }: Props): JSX.Element {
-  const [state, setState] = useState<State>();
-  const [forbiddenMessage, setForbiddenMessage] = useState<string>();
   const upgradeInfo = useUpgradeInfo(data, tracking);
-
-  //
-  useEffect(() => {
-    setState(undefined);
-  }, [upgradeInfo]);
-
-  const handleClick = useCallback(async () => {
-    if (typeof upgradeInfo.action === 'string') {
-      return;
-    }
-
-    if (state === 'success') {
-      upgradeInfo.action.successHandler();
-      return;
-    }
-
-    setState('busy');
-    setForbiddenMessage(undefined);
-    try {
-      await upgradeInfo.action.handler();
-      setState('success');
-    } catch (error) {
-      const forbidden = isErrorResponse(error)
-        ? error.errors.find(({ error: code }) => code === 'forbidden')
-        : undefined;
-      setForbiddenMessage(forbidden?.message);
-      setState('error');
-    }
-  }, [state, upgradeInfo.action]);
+  const { action } = upgradeInfo;
 
   return (
     <Modal
@@ -104,40 +52,26 @@ function PremiumModal({
       <div>
         {!premiumValidAndActive && children} {upgradeInfo.info}
       </div>
-      <div className="mailpoet-premium-modal-footer">
-        <Button variant="tertiary" onClick={props.onRequestClose}>
-          {__('Cancel', 'mailpoet')}
-        </Button>
-
-        {typeof upgradeInfo.action === 'string' ? (
+      {isPremiumDownloadAction(action) ? (
+        <PremiumDownloadSteps
+          action={action}
+          onCancel={props.onRequestClose}
+          cancelLabel={__('Cancel', 'mailpoet')}
+        />
+      ) : (
+        <div className="mailpoet-premium-modal-footer">
+          <Button variant="tertiary" onClick={props.onRequestClose}>
+            {__('Cancel', 'mailpoet')}
+          </Button>
           <Button
             variant="primary"
-            href={upgradeInfo.action}
+            href={action}
+            onClick={() => trackUpgradeClick(upgradeInfo)}
             target="_blank"
             rel="noopener noreferrer"
           >
             {upgradeInfo.cta}
           </Button>
-        ) : (
-          <Button
-            variant="primary"
-            isBusy={state === 'busy'}
-            disabled={state === 'busy'}
-            onClick={handleClick}
-          >
-            {getCta(state, upgradeInfo)}
-          </Button>
-        )}
-      </div>
-      {typeof upgradeInfo.action !== 'string' && state === 'error' && (
-        <div className="mailpoet-premium-modal-error">
-          <Text isDestructive>
-            {forbiddenMessage ??
-              `${upgradeInfo.action.error} ${__(
-                'Please try again.',
-                'mailpoet',
-              )}`}
-          </Text>
         </div>
       )}
     </Modal>

@@ -239,11 +239,6 @@
       "count": 2
     }
   },
-  "assets/js/src/common/premium-modal/index.tsx": {
-    "@wordpress/use-recommended-components": {
-      "count": 1
-    }
-  },
   "assets/js/src/common/templates/item-badge.tsx": {
     "@wordpress/use-recommended-components": {
       "count": 1

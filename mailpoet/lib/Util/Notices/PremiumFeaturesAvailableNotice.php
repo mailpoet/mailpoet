@@ -59,11 +59,11 @@ class PremiumFeaturesAvailableNotice {
     $noticeString = __('Your current MailPoet plan includes advanced features, but they require the MailPoet Premium plugin to be installed and activated.', 'mailpoet');
     $extraClasses = 'mailpoet-dismissible-notice is-dismissible';
 
-    // We reuse already existing translations from premium_messages.tsx
+    // The download and activate labels reuse translations from premium_messages.tsx
     if (!$this->isPremiumPluginInstalled) {
       // The download URL requires the premium API key, which must not end up in a browser-visible
       // URL (history, referrers, access logs) -- it's submitted as a POST body field instead.
-      $noticeString .= ' ' . $this->renderDownloadForm();
+      $noticeString .= ' ' . $this->renderDownloadForm() . ' ' . $this->renderUploadStep();
       return Notice::displaySuccess($noticeString, $extraClasses, self::OPTION_NAME, true, $this->downloadFormAllowedTags());
     }
 
@@ -87,6 +87,14 @@ class PremiumFeaturesAvailableNotice {
       esc_url($this->premiumInstaller->buildDownloadUrl()),
       esc_attr($this->premiumInstaller->getPremiumKey()),
       esc_html__('Download MailPoet Premium plugin', 'mailpoet')
+    );
+  }
+
+  private function renderUploadStep(): string {
+    return Helpers::replaceLinkTags(
+      esc_html__('Then upload it under [link]Plugins → Add New → Upload Plugin[/link].', 'mailpoet'),
+      esc_url($this->wp->networkAdminUrl('plugin-install.php?tab=upload')),
+      []
     );
   }
 

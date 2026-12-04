@@ -2,8 +2,6 @@
 
 namespace MailPoet\WP;
 
-use Plugin_Upgrader;
-use WP_Ajax_Upgrader_Skin;
 use WP_Error;
 
 class Functions {
@@ -134,6 +132,10 @@ class Functions {
 
   public function adminUrl($path = '', $scheme = 'admin') {
     return admin_url($path, $scheme);
+  }
+
+  public function networkAdminUrl($path = '', $scheme = 'admin') {
+    return network_admin_url($path, $scheme);
   }
 
   public function getAvatarUrl($idOrEmail, $args = null) {
@@ -992,31 +994,6 @@ class Functions {
    */
   public function isPostTypeArchive($postTypes = ''): bool {
     return is_post_type_archive($postTypes);
-  }
-
-  /**
-   * @param string $package
-   * @param array $args
-   * @return bool|WP_Error
-   */
-  public function installPlugin($package, $args = []) {
-    require_once ABSPATH . 'wp-admin/includes/class-wp-upgrader.php';
-    require_once ABSPATH . 'wp-admin/includes/class-plugin-upgrader.php';
-    require_once ABSPATH . 'wp-admin/includes/class-wp-ajax-upgrader-skin.php';
-    // nosemgrep: audit.php.wp.security.arbitrary-plugin-install
-    $upgrader = new Plugin_Upgrader(new WP_Ajax_Upgrader_Skin());
-    return $upgrader->install($package, $args);
-  }
-
-  /**
-   * @param string $plugin
-   * @param string $redirect
-   * @param bool $networkWide
-   * @param bool $silent
-   * @return WP_Error|null
-   */
-  public function activatePlugin($plugin, $redirect = '', $networkWide = false, $silent = false) {
-    return activate_plugin($plugin, $redirect, $networkWide, $silent);
   }
 
   public function wpGetAttachmentImageSrcset(int $attachmentId, $size = 'medium', $imageMeta = null) {

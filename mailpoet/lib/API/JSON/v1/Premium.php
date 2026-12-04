@@ -41,50 +41,60 @@ class Premium extends APIEndpoint {
     $this->premiumInstaller = $premiumInstaller ?? new Installer(Installer::PREMIUM_PLUGIN_SLUG);
   }
 
+  /**
+   * Data for a form that the browser posts to download the Premium zip to the merchant's computer.
+   * The key goes in the POST body so it never ends up in a URL.
+   */
+  public function getDownloadForm() {
+    if (!$this->wp->currentUserCan('install_plugins')) {
+      return $this->forbidden();
+    }
+
+    if (!$this->servicesChecker->isPremiumKeyValid(false)) {
+      return $this->error(__('Premium key is not valid.', 'mailpoet'));
+    }
+
+    return $this->successResponse([
+      'url' => $this->premiumInstaller->buildDownloadUrl(),
+      'api_key' => $this->premiumInstaller->getPremiumKey(),
+      'upload_url' => $this->wp->networkAdminUrl('plugin-install.php?tab=upload'),
+      'is_dotcom' => $this->dotcomHelperFunctions->isDotcom(),
+    ]);
+  }
+
+  public function getStatus() {
+    return $this->successResponse([
+      'premium_plugin_installed' => Installer::isPluginInstalled(self::PREMIUM_PLUGIN_SLUG),
+      'premium_plugin_active' => $this->servicesChecker->isPremiumPluginActive(),
+      'premium_plugin_activation_url' => $this->premiumInstaller->generatePluginActivationUrl(self::PREMIUM_PLUGIN_PATH),
+    ]);
+  }
+
+  /**
+   * WordPress.com only: links the platform's managed Premium copy into the plugins folder.
+   * Everywhere else the merchant downloads the zip and uploads it.
+   */
   public function installPlugin() {
     if (!$this->wp->currentUserCan('install_plugins')) {
       return $this->forbidden();
     }
 
-    $premiumKeyValid = $this->servicesChecker->isPremiumKeyValid(false);
-    if (!$premiumKeyValid) {
+    if (!$this->dotcomHelperFunctions->isDotcom()) {
+      return $this->error(__('Download MailPoet Premium and upload it on the Plugins screen.', 'mailpoet'));
+    }
+
+    if (!$this->servicesChecker->isPremiumKeyValid(false)) {
       return $this->error(__('Premium key is not valid.', 'mailpoet'));
     }
 
-    // If we are in Dotcom platform, we try to symlink the plugin instead of downloading it
     try {
-      if ($this->dotcomHelperFunctions->isDotcom()) {
-        $result = symlink(self::DOTCOM_SYMLINK_PATH, WP_PLUGIN_DIR . '/' . self::PREMIUM_PLUGIN_SLUG);
-        if ($result === true) {
-          return $this->successResponse();
-        }
+      if (symlink(self::DOTCOM_SYMLINK_PATH, WP_PLUGIN_DIR . '/' . self::PREMIUM_PLUGIN_SLUG) === true) {
+        return $this->successResponse();
       }
-    } catch (\Exception $e) {
-      // Do nothing and continue with a regular installation
+    } catch (\Throwable $e) {
+      // Handled below like any other failed link.
     }
-
-    $result = $this->wp->installPlugin($this->premiumInstaller->buildDownloadUrl());
-    if ($result !== true) {
-      return $this->error(__('Error when installing MailPoet Premium plugin.', 'mailpoet'));
-    }
-    return $this->successResponse();
-  }
-
-  public function activatePlugin() {
-    if (!$this->wp->currentUserCan('activate_plugins')) {
-      return $this->forbidden();
-    }
-
-    $premiumKeyValid = $this->servicesChecker->isPremiumKeyValid(false);
-    if (!$premiumKeyValid) {
-      return $this->error(__('Premium key is not valid.', 'mailpoet'));
-    }
-
-    $result = $this->wp->activatePlugin(self::PREMIUM_PLUGIN_PATH);
-    if ($result !== null) {
-      return $this->error(__('Error when activating MailPoet Premium plugin.', 'mailpoet'));
-    }
-    return $this->successResponse();
+    return $this->error(__('Error when installing MailPoet Premium plugin.', 'mailpoet'));
   }
 
   private function forbidden() {
