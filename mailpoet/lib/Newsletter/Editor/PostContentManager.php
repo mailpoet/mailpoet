@@ -3,6 +3,7 @@
 namespace MailPoet\Newsletter\Editor;
 
 use MailPoet\Newsletter\NewsletterHtmlSanitizer;
+use MailPoet\Newsletter\Shortcodes\ShortcodesDisabler;
 use MailPoet\Util\pQuery\pQuery;
 use MailPoet\WooCommerce\Helper as WooCommerceHelper;
 use MailPoet\WP\Functions as WPFunctions;
@@ -23,6 +24,9 @@ class PostContentManager {
   /** @var NewsletterHtmlSanitizer */
   private $htmlSanitizer;
 
+  /** @var ShortcodesDisabler */
+  private $shortcodesDisabler;
+
   public function __construct(
     ?WooCommerceHelper $woocommerceHelper = null,
     ?WPFunctions $wp = null
@@ -31,6 +35,7 @@ class PostContentManager {
     $this->maxExcerptLength = $this->wp->applyFilters('mailpoet_newsletter_post_excerpt_length', $this->maxExcerptLength);
     $this->woocommerceHelper = $woocommerceHelper ?: new WooCommerceHelper($this->wp);
     $this->htmlSanitizer = new NewsletterHtmlSanitizer($this->wp);
+    $this->shortcodesDisabler = new ShortcodesDisabler();
   }
 
   public function getContent($post, $displayType) {
@@ -127,7 +132,7 @@ class PostContentManager {
     }
     $content = trim($content);
 
-    return $content;
+    return $this->shortcodesDisabler->disable($content);
   }
 
   private function getContentForProduct($product, $displayType) {

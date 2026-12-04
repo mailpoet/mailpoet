@@ -4,10 +4,12 @@ namespace MailPoet\Test\EmailEditor\Integrations\MailPoet\Blocks;
 
 use MailPoet\EmailEditor\Integrations\MailPoet\Blocks\BlockTypes\LatestPosts;
 use MailPoet\EmailEditor\Integrations\MailPoet\EmailEditor;
+use MailPoet\EmailEditor\Integrations\MailPoet\PersonalizationTags\PersonalizationTagLinkResolver;
 use MailPoet\Entities\NewsletterEntity;
 use MailPoet\Entities\NewsletterPostEntity;
 use MailPoet\Newsletter\NewsletterPostsRepository;
 use MailPoet\Newsletter\Renderer\Renderer;
+use MailPoet\Newsletter\Shortcodes\Shortcodes;
 use MailPoet\Test\DataFactories\Newsletter as NewsletterFactory;
 use MailPoet\WP\Functions as WPFunctions;
 
@@ -748,6 +750,24 @@ class LatestPostsTest extends \MailPoetTest {
 
     verify($html)->stringContainsString('?tag[]=draft');
     verify($html)->stringContainsString('[1]');
+  }
+
+  public function testItDisablesShortcodesAndPersonalizationTagsInPostContent(): void {
+    $this->ensurePostContentBlockRegistered();
+    $this->postIds[] = $this->createPostWithContent(
+      'Latest posts tags in content',
+      '<!-- wp:paragraph --><p>Hello [subscriber:email]'
+      . ' <a href="https://example.com/?e=%5Bmailpoet/subscriber-email%5D">Link</a>'
+      . '<img src="https://example.com/p?e=[subscriber:email]"></p><!-- /wp:paragraph -->'
+    );
+    $this->setCurrentEmailPostForNewsletter($this->createBlockEmailNewsletter(NewsletterEntity::TYPE_STANDARD));
+
+    $html = $this->render(['perPage' => 1], [], [$this->block('mailpoet/post-content'), $this->block('core/post-excerpt')]);
+
+    verify($html)->stringContainsString('Hello [');
+    verify($this->diContainer->get(Shortcodes::class)->extract($html))->false();
+    verify(PersonalizationTagLinkResolver::decodeUrl($html))->stringNotContainsString('[mailpoet/');
+    verify(has_filter('get_the_excerpt', [$this->block, 'disableShortcodes']))->false();
   }
 
   public function testItRemovesUnregisteredShortcodesWithDigitNames(): void {

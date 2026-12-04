@@ -3,6 +3,7 @@
 namespace MailPoet\Newsletter\Editor;
 
 use MailPoet\Config\Env;
+use MailPoet\Newsletter\Shortcodes\ShortcodesDisabler;
 use MailPoet\WooCommerce\Helper as WooCommerceHelper;
 use MailPoet\WP\Functions as WPFunctions;
 
@@ -107,6 +108,7 @@ class PostTransformerContentsExtractor {
       // if the alt text is empty then use the post title
       $altText = trim($this->wp->wpStripAllTags($postTitle));
     }
+    $altText = (new ShortcodesDisabler())->disableInText($altText);
 
     return [
       'type' => 'image',
@@ -197,7 +199,7 @@ class PostTransformerContentsExtractor {
 
     return [
       'type' => 'text',
-      'text' => wp_kses($title, $allowedTitleHtml),
+      'text' => (new ShortcodesDisabler())->disable(wp_kses($title, $allowedTitleHtml)),
     ];
   }
 
