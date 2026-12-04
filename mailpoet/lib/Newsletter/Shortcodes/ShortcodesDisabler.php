@@ -77,7 +77,7 @@ class ShortcodesDisabler {
   }
 
   /**
-   * Adds the word joiner after "[" and "%5B" and keeps the rest of the value as it is.
+   * Adds the word joiner after "[" and "%5B" where a tag starts and keeps the rest of the value as it is.
    * Only when a tag is still left after that (e.g. "%255B" decodes to "[" in two steps),
    * the value is decoded first.
    */
@@ -87,11 +87,15 @@ class ShortcodesDisabler {
   }
 
   private function breakBrackets(string $value): string {
-    // The joiners are removed first, so running this twice changes nothing
-    $value = str_replace('[' . self::WORD_JOINER, '[', $value);
-    $value = str_ireplace('%5B' . self::ENCODED_WORD_JOINER, '%5B', $value);
-    $value = str_replace('[', '[' . self::WORD_JOINER, $value);
-    return str_ireplace('%5B', '%5B' . self::ENCODED_WORD_JOINER, $value);
+    // "[" or "%5B" followed by a tag name and ":" or "/". After the word joiner there is no tag name,
+    // so running this twice changes nothing. A tag in another form is left to the decoding fallback.
+    $broken = preg_replace(
+      ['/\[(?=[\w-]+[:\/])/', '/%5B(?=[\w-]+[:\/])/i'],
+      ['[' . self::WORD_JOINER, '$0' . self::ENCODED_WORD_JOINER],
+      $value
+    );
+    // Only when the regex fails, every bracket is changed
+    return $broken ?? str_ireplace(['[', '%5B'], ['[' . self::WORD_JOINER, '%5B' . self::ENCODED_WORD_JOINER], $value);
   }
 
   /**
