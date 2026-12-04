@@ -1622,6 +1622,30 @@ class WPTest extends \MailPoetTest {
     verify($this->wpUserSubscriberLink->isUnconfirmed($id))->true();
   }
 
+  public function testItKeepsExistingSubscriberLinkedDuringRegistrationWhenWpSegmentIsDisabled(): void {
+    $this->disableWpSegment();
+    $randomNumber = rand();
+    $existingEmail = 'existing-user-sync-test' . $randomNumber . '@example.com';
+    $existing = $this->subscriberFactory->withEmail($existingEmail)->withStatus(SubscriberEntity::STATUS_SUBSCRIBED)->create();
+    $id = $this->insertUser($randomNumber);
+    $wp = Stub::make($this->diContainer->get(Functions::class), ['currentFilter' => 'user_register'], $this);
+    $wpSegment = $this->getServiceWithOverrides(WP::class, ['wp' => $wp]);
+    $wpSegment->synchronizeUser($id);
+    $oldWpUser = get_userdata($id);
+    $this->assertInstanceOf(\WP_User::class, $oldWpUser);
+    $this->updateWPUserEmail($id, $existingEmail);
+    clean_user_cache($id);
+
+    $wpSegment->synchronizeUser($id, $oldWpUser);
+
+    $this->entityManager->clear();
+    $existing = $this->subscribersRepository->findOneById($existing->getId());
+    $this->assertInstanceOf(SubscriberEntity::class, $existing);
+    verify($existing->getWpUserId())->equals($id);
+    verify($existing->getDeletedAt())->null();
+    verify($existing->getStatus())->equals(SubscriberEntity::STATUS_SUBSCRIBED);
+  }
+
   public function testItAddsNewUserWhoUncheckedOptInOnCheckoutPageAsUnconfirmed(): void {
     $id = $this->insertUser();
     $wp = Stub::make(
