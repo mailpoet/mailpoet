@@ -108,6 +108,7 @@ class PostTransformerContentsExtractor {
       // if the alt text is empty then use the post title
       $altText = trim($this->wp->wpStripAllTags($postTitle));
     }
+    $altText = (new ShortcodesDisabler())->disableInText($altText);
 
     return [
       'type' => 'image',
