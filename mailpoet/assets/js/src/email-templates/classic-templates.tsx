@@ -70,6 +70,8 @@ const fields: Field<ClassicTemplate>[] = [
     id: 'thumbnail',
     label: __('Preview', 'mailpoet'),
     enableSorting: false,
+    // Without it, the grid shows an empty grey box on every card.
+    enableHiding: false,
     render: ({ item }) => (
       <div className="mailpoet-email-template-thumbnail">
         {item.thumbnail && <img src={item.thumbnail} alt="" loading="lazy" />}
@@ -85,7 +87,7 @@ const fields: Field<ClassicTemplate>[] = [
       { value: 'mailpoet', label: __('MailPoet', 'mailpoet') },
       { value: 'saved', label: __('Yours', 'mailpoet') },
     ],
-    filterBy: { operators: ['isAny'] },
+    filterBy: { operators: ['isAny'], isPrimary: true },
     render: ({ item }) =>
       item.readonly ? (
         <Badge>{__('MailPoet', 'mailpoet')}</Badge>
@@ -102,7 +104,7 @@ const fields: Field<ClassicTemplate>[] = [
       value,
       label,
     })),
-    filterBy: { operators: ['isAny'] },
+    filterBy: { operators: ['isAny'], isPrimary: true },
   },
   {
     id: 'updated_at',
@@ -304,13 +306,13 @@ export function ClassicTemplates({
         }
       >
         <div className="mailpoet-dataviews__toolbar">
+          {/* Source and Category are primary filters, so they are always shown here. */}
+          <DataViews.FiltersToggled />
           <div className="mailpoet-dataviews__toolbar-end">
             <DataViews.Search label={__('Search templates', 'mailpoet')} />
-            <DataViews.FiltersToggle />
             <DataViews.ViewConfig />
           </div>
         </div>
-        <DataViews.FiltersToggled className="mailpoet-dataviews__filters" />
         <DataViews.Layout />
         <DataViews.Footer />
       </DataViews>

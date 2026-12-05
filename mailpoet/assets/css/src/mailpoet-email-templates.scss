@@ -33,17 +33,80 @@
   width: 100%;
 }
 
-.mailpoet-email-templates-preview-modal iframe {
-  border: 0;
-  display: block;
-  height: 70vh;
-  width: 100%;
-}
-
 .mailpoet-email-templates-preview-image {
   display: block;
   height: auto;
   margin: 0 auto;
   max-width: 660px;
   width: 100%;
+}
+
+// The email scrolls inside the iframe, so the modal itself must not scroll too.
+.mailpoet-email-templates-preview-modal--email {
+  height: 70%;
+
+  .components-modal__content {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .components-modal__children-container {
+    flex: 1;
+    min-height: 0;
+  }
+
+  iframe {
+    border: 0;
+    display: block;
+    height: 100%;
+    width: 100%;
+  }
+}
+
+.mailpoet-email-templates-dataviews {
+  // The Source chip has its own reset, and search has its own clear button.
+  .mailpoet-dataviews__toolbar .dataviews-filters__reset-button {
+    display: none;
+  }
+
+  // The whole card opens the preset, not only its preview and name.
+  .dataviews-title-field--clickable:after {
+    content: '';
+    inset: 0;
+    position: absolute;
+    z-index: 1;
+  }
+
+  .dataviews-view-grid__media-actions {
+    z-index: 2;
+  }
+
+  // Room for the hover outline of the first row, which the scroll container would clip.
+  .dataviews-view-grid {
+    padding-top: 8px;
+  }
+
+  .dataviews-view-grid__card:has(.dataviews-title-field--clickable):hover {
+    border-radius: var(--wpds-border-radius-md);
+    outline: var(--wp-admin-border-width-focus) solid
+      var(--wp-admin-theme-color);
+    outline-offset: 6px;
+
+    .dataviews-view-grid__title-field {
+      color: var(--wp-admin-theme-color);
+    }
+  }
+
+  // A mouse click leaves focus on the name, for example after the preview closes.
+  // Keep the focus ring for keyboard users only.
+  .dataviews-title-field--clickable:focus:not(:focus-visible) {
+    box-shadow: none;
+  }
+}
+
+// The preview modal hides the page scrollbar, which made the cards jump wider
+// and back. This stylesheet loads only on the Email templates page.
+html {
+  scrollbar-gutter: stable;
 }

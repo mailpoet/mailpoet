@@ -1129,6 +1129,10 @@ class Functions {
     return (string)sanitize_hex_color($color);
   }
 
+  public function removeAccents(string $text): string {
+    return remove_accents($text);
+  }
+
   public function sanitizeTextField(string $text): string {
     return sanitize_text_field($text);
   }

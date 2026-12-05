@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react';
 import { Button, Modal, Spinner } from '@wordpress/components';
 import { InputControl, Stack } from '@wordpress/ui';
 import { __ } from '@wordpress/i18n';
-import type { EmailPreset } from 'common/email-presets';
-import { loadPreview } from './thumbnail';
+import type { ListedPreset } from './api';
+import { getPreviewCacheKey, loadPreview } from './thumbnail';
 
 type NameFormProps = {
   label?: string;
@@ -68,7 +68,7 @@ export function PresetNameForm({
 }
 
 type PreviewModalProps = {
-  preset: EmailPreset;
+  preset: ListedPreset;
   onClose: () => void;
 };
 
@@ -76,26 +76,24 @@ export function PresetPreviewModal({ preset, onClose }: PreviewModalProps) {
   const [html, setHtml] = useState<string | null>(null);
   const [hasError, setHasError] = useState(false);
 
+  const cacheKey = getPreviewCacheKey(preset);
+
   useEffect(() => {
     const controller = new AbortController();
-    loadPreview(
-      preset.id,
-      `${preset.id}:${preset.updated_at}`,
-      controller.signal,
-    )
+    loadPreview(preset.id, cacheKey, controller.signal)
       .then(setHtml)
       .catch((error: Error) => {
         if (error.name !== 'AbortError') setHasError(true);
       });
     return () => controller.abort();
-  }, [preset.id, preset.updated_at]);
+  }, [preset.id, cacheKey]);
 
   return (
     <Modal
       title={preset.title}
       onRequestClose={onClose}
       size="large"
-      className="mailpoet-email-templates-preview-modal"
+      className="mailpoet-email-templates-preview-modal mailpoet-email-templates-preview-modal--email"
     >
       {html === null && !hasError && <Spinner />}
       {hasError && <p>{__('Preview unavailable', 'mailpoet')}</p>}

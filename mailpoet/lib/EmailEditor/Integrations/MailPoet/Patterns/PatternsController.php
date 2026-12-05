@@ -67,14 +67,8 @@ class PatternsController {
 
     foreach ($this->patterns as $pattern) {
       if ($pattern->get_name() === $patternName) {
-        // Apply the same filter used in registerPatterns for consistency
-        $patternData = $this->wp->applyFilters('mailpoet_email_editor_integration_register_pattern', [
-          'name' => $pattern->get_namespace() . '/' . $pattern->get_name(),
-          'properties' => $pattern->get_properties(),
-          'email_content' => $pattern->get_email_content(),
-        ], $pattern);
-
-        if (!is_array($patternData)) {
+        $patternData = $this->getFilteredPatternData($pattern);
+        if ($patternData === null) {
           return null;
         }
 
@@ -108,15 +102,8 @@ class PatternsController {
 
     foreach ($this->patterns as $pattern) {
       if ($pattern->get_name() === $patternName) {
-        // Apply the same filter used in registerPatterns so integrations that
-        // modify pattern properties stay consistent with registered patterns.
-        $patternData = $this->wp->applyFilters('mailpoet_email_editor_integration_register_pattern', [
-          'name' => $pattern->get_namespace() . '/' . $pattern->get_name(),
-          'properties' => $pattern->get_properties(),
-          'email_content' => $pattern->get_email_content(),
-        ], $pattern);
-
-        if (!is_array($patternData)) {
+        $patternData = $this->getFilteredPatternData($pattern);
+        if ($patternData === null) {
           return null;
         }
 
@@ -127,6 +114,61 @@ class PatternsController {
     }
 
     return null;
+  }
+
+  /**
+   * The patterns offered as built-in presets on the Email templates page.
+   *
+   * @return array<int, array{name: string, title: string, description: string, categories: string[]}>
+   */
+  public function getBuiltInPresets(): array {
+    $this->ensurePatternsInitialized();
+    $categoryLabels = $this->getCategoryLabels();
+
+    $presets = [];
+    foreach ($this->patterns as $pattern) {
+      $properties = $this->getFilteredPatternData($pattern)['properties'] ?? null;
+      if (!is_array($properties) || !is_string($properties['title'] ?? null)) {
+        continue;
+      }
+      $categories = is_array($properties['categories'] ?? null) ? $properties['categories'] : [];
+      $presets[] = [
+        'name' => $pattern->get_name(),
+        'title' => $properties['title'],
+        'description' => is_string($properties['description'] ?? null) ? $properties['description'] : '',
+        'categories' => array_values(array_filter(array_map(function ($category) use ($categoryLabels): ?string {
+          return is_string($category) ? ($categoryLabels[$category] ?? null) : null;
+        }, $categories))),
+      ];
+    }
+    return $presets;
+  }
+
+  /**
+   * Applies the same filter as registerPatterns(), so integrations that change or skip
+   * a pattern see the same result everywhere.
+   *
+   * @return array<mixed>|null
+   */
+  private function getFilteredPatternData(Pattern $pattern): ?array {
+    $patternData = $this->wp->applyFilters('mailpoet_email_editor_integration_register_pattern', [
+      'name' => $pattern->get_namespace() . '/' . $pattern->get_name(),
+      'properties' => $this->getPatternProperties($pattern),
+      'email_content' => $pattern->get_email_content(),
+    ], $pattern);
+    return is_array($patternData) ? $patternData : null;
+  }
+
+  /**
+   * @return array<string, mixed>
+   */
+  private function getPatternProperties(Pattern $pattern): array {
+    $patternProperties = $pattern->get_properties();
+    // Patterns for block emails are also offered when editing a preset.
+    if (in_array(EmailEditor::MAILPOET_EMAIL_POST_TYPE, $patternProperties['postTypes'] ?? [], true)) {
+      $patternProperties['postTypes'] = array_values(array_unique(array_merge($patternProperties['postTypes'], EmailEditor::EDITOR_POST_TYPES)));
+    }
+    return $patternProperties;
   }
 
   private function ensurePatternsInitialized(): void {
@@ -195,11 +237,7 @@ class PatternsController {
 
     foreach ($this->patterns as $pattern) {
       $patternName = $pattern->get_namespace() . '/' . $pattern->get_name();
-      $patternProperties = $pattern->get_properties();
-      // Patterns for block emails are also offered when editing a preset.
-      if (in_array(EmailEditor::MAILPOET_EMAIL_POST_TYPE, $patternProperties['postTypes'] ?? [], true)) {
-        $patternProperties['postTypes'] = array_values(array_unique(array_merge($patternProperties['postTypes'], EmailEditor::EDITOR_POST_TYPES)));
-      }
+      $patternProperties = $this->getPatternProperties($pattern);
 
       /**
        * Filters pattern data before it is registered as a block pattern.
@@ -288,6 +326,25 @@ class PatternsController {
   }
 
   private function registerPatternCategories(): void {
+    foreach ($this->getCategories() as $category) {
+      register_block_pattern_category($category['name'], [
+        'label' => $category['label'],
+        'description' => $category['description'],
+      ]);
+    }
+  }
+
+  /**
+   * @return array<string, string> Category name → label
+   */
+  private function getCategoryLabels(): array {
+    return array_column($this->getCategories(), 'label', 'name');
+  }
+
+  /**
+   * @return array<int, array{name: string, label: string, description: string}>
+   */
+  private function getCategories(): array {
     $categories = [
       [
         'name' => 'sales-announcement',
@@ -350,11 +407,6 @@ class PatternsController {
       ];
     }
 
-    foreach ($categories as $category) {
-      register_block_pattern_category($category['name'], [
-        'label' => $category['label'],
-        'description' => $category['description'],
-      ]);
-    }
+    return $categories;
   }
 }
