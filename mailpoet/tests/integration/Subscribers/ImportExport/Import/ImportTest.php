@@ -1063,6 +1063,8 @@ class ImportTest extends \MailPoetTest {
   }
 
   public function testItSynchronizesWpUsers(): void {
+    // An account an admin creates doesn't need to confirm its address
+    wp_set_current_user(1);
     $this->tester->createWordPressUser('mary@jane.com', 'editor');
     $beforeImport = $this->subscriberRepository->findOneBy(['email' => 'mary@jane.com']);
     $this->assertInstanceOf(SubscriberEntity::class, $beforeImport);
