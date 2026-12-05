@@ -1,4 +1,5 @@
 import { __ } from '@wordpress/i18n';
+import { MailPoet } from 'mailpoet';
 import { GlobalNotices } from 'notices/global-notices';
 import { MssAccessNotices } from 'notices/mss-access-notices';
 import { Notices } from 'notices/notices.jsx';
@@ -19,18 +20,14 @@ import {
 } from './pages';
 import { useSelector } from './store/hooks';
 import { SendingMethodConfirmationModal } from './components/sending-method-confirmation-modal';
+import { OnePageSettings } from './one-page/one-page-settings';
 
 const isOnSendWithPage = window.location.href.includes('/mta');
 
-export function Settings() {
-  const isSaving = useSelector('isSaving');
+function TabbedSettings() {
   const hasWooCommerce = useSelector('hasWooCommerce');
   return (
     <>
-      <TopBar />
-      {isSaving && <Loading />}
-      <GlobalNotices />
-      <Notices />
       <PageHeader heading={__('Settings', 'mailpoet')} />
       <MssAccessNotices />
       <UnsavedChangesNotice storeName="mailpoet-settings" />
@@ -82,7 +79,27 @@ export function Settings() {
           <KeyActivation subscribersCount={window.mailpoet_subscribers_count} />
         </Tab>
       </RoutedTabs>
-      {window.mailpoet_mss_active &&
+    </>
+  );
+}
+
+export function Settings() {
+  const isSaving = useSelector('isSaving');
+  const isOnePage = MailPoet.FeaturesController.isSupported(
+    MailPoet.FeaturesController.FEATURE_SETTINGS_ONE_PAGE,
+  );
+  return (
+    <>
+      {/* The one-page layout has its own header with the logo. */}
+      {!isOnePage && <TopBar />}
+      {isSaving && <Loading />}
+      <GlobalNotices />
+      <Notices />
+      {isOnePage ? <OnePageSettings /> : <TabbedSettings />}
+      {/* The one-page layout says so in the License key card, which opens
+          by itself, and it checks keys without reloading. */}
+      {!isOnePage &&
+        window.mailpoet_mss_active &&
         !window.mailpoet_mss_key_valid &&
         !isOnSendWithPage && <SendingMethodConfirmationModal />}
     </>

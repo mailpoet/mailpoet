@@ -3,6 +3,7 @@ import { t } from 'common/functions';
 import { MssStatus } from 'settings/store/types';
 import { Inputs, Label } from 'settings/components';
 import { SetFromAddressModal } from 'common/set-from-address-modal';
+import { useEffect, useState } from 'react';
 import ReactStringReplace from 'react-string-replace';
 import { KeyActivationButton } from 'common/premium-key/key-activation-button';
 import { KeyInput } from 'common/premium-key/key-input';
@@ -41,7 +42,14 @@ const premiumTabGetKey = ReactStringReplace(
   ),
 );
 
-export function KeyActivation({ subscribersCount }: Props) {
+// After a key starts working with the Sending Service, MailPoet asks for a
+// sender address it may send from.
+export function FromAddressModal({
+  onAuthorized,
+}: {
+  // Lets the page know about the authorized address.
+  onAuthorized?: (address: string) => void;
+} = {}) {
   const state = useSelector('getKeyActivationState');
   const setState = useAction('updateKeyActivationState');
   const sendCongratulatoryMssEmail = useAction('sendCongratulatoryMssEmail');
@@ -50,6 +58,15 @@ export function KeyActivation({ subscribersCount }: Props) {
     'authorized_emails_addresses_check',
   );
   const markSettingsSaved = useAction('markSettingsSaved');
+  // After a reload only sessionStorage keeps the modal open, and clearing it
+  // doesn't render again, so closing needs its own state.
+  const [isClosed, setIsClosed] = useState(false);
+  // A new key check asks for the address again.
+  useEffect(() => {
+    if (state.fromAddressModalCanBeShown) {
+      setIsClosed(false);
+    }
+  }, [state.fromAddressModalCanBeShown]);
   // The modal saved the address
   const setAuthorizedAddress = async (address: string) => {
     sessionStorage.removeItem('mailpoet_from_address_modal_can_be_shown');
@@ -59,9 +76,11 @@ export function KeyActivation({ subscribersCount }: Props) {
       ['sender', 'address'],
       ['authorized_emails_addresses_check'],
     ]);
+    onAuthorized?.(address);
   };
 
   const showFromAddressModal =
+    !isClosed &&
     (state.fromAddressModalCanBeShown ||
       JSON.parse(
         sessionStorage.getItem('mailpoet_from_address_modal_can_be_shown'),
@@ -69,6 +88,23 @@ export function KeyActivation({ subscribersCount }: Props) {
     state.mssStatus === MssStatus.VALID_MSS_ACTIVE &&
     (!senderAddress || unauthorizedAddresses);
 
+  if (!showFromAddressModal) {
+    return null;
+  }
+  return (
+    <SetFromAddressModal
+      onRequestClose={() => {
+        setIsClosed(true);
+        void setState({ fromAddressModalCanBeShown: false });
+        void sendCongratulatoryMssEmail();
+        sessionStorage.removeItem('mailpoet_from_address_modal_can_be_shown');
+      }}
+      setAuthorizedAddress={setAuthorizedAddress}
+    />
+  );
+}
+
+export function KeyActivation({ subscribersCount }: Props) {
   return (
     <div className="mailpoet-settings-grid">
       <Label
@@ -103,18 +139,7 @@ export function KeyActivation({ subscribersCount }: Props) {
         <KeyInput />
         <KeyActivationButton label={t('premiumTabVerifyButton')} />
       </Inputs>
-      {showFromAddressModal && (
-        <SetFromAddressModal
-          onRequestClose={() => {
-            void setState({ fromAddressModalCanBeShown: false });
-            void sendCongratulatoryMssEmail();
-            sessionStorage.removeItem(
-              'mailpoet_from_address_modal_can_be_shown',
-            );
-          }}
-          setAuthorizedAddress={setAuthorizedAddress}
-        />
-      )}
+      <FromAddressModal />
     </div>
   );
 }

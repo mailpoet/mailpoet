@@ -30,9 +30,16 @@ const showReEngagementNotice = (action, showError, showSuccess) => {
   }
 };
 
-export function SaveButton() {
+type Props = {
+  // The one-page settings header offers Save only once something changed.
+  onlyWithChanges?: boolean;
+  label?: string;
+};
+
+export function SaveButton({ onlyWithChanges = false, label }: Props) {
   const [clicked, setClicked] = useState(false);
   const isSaving = useSelector('isSaving');
+  const hasUnsavedChanges = useSelector('hasUnsavedChanges');
   const hasError = useSelector('hasErrorFlag');
   const error = useSelector('getSavingError');
   const hasReEngagementNotice = useSelector('hasReEngagementNotice');
@@ -57,6 +64,9 @@ export function SaveButton() {
           showReEngagementNotice(reEngagementAction, showError, showSuccess);
         }
       }
+      // The page has a Save button in the header and one at the bottom; reset
+      // so this button doesn't repeat the notice when the other one saves.
+      setClicked(false);
     }
   }, [
     clicked,
@@ -76,10 +86,12 @@ export function SaveButton() {
       <Button
         type="button"
         automationId="settings-submit-button"
-        isDisabled={isSaving || hasError}
+        isDisabled={
+          isSaving || hasError || (onlyWithChanges && !hasUnsavedChanges)
+        }
         onClick={onClick}
       >
-        {MailPoet.I18n.t('saveSettings')}
+        {label ?? MailPoet.I18n.t('saveSettings')}
       </Button>
     </div>
   );

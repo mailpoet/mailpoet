@@ -21,8 +21,8 @@ export function markSettingsSaved(paths: string[][]): Action {
   return { type: 'MARK_SETTINGS_SAVED', paths };
 }
 
-export function setErrorFlag(value: boolean): Action {
-  return { type: 'SET_ERROR_FLAG', value };
+export function setErrorFlag(value: boolean, source: string): Action {
+  return { type: 'SET_ERROR_FLAG', value, source };
 }
 
 export function setReEngagement(value: ReEngagement): Action {
@@ -95,6 +95,29 @@ export function* saveSettingPaths(paths: string[][]) {
   return {
     type: 'PARTIAL_SAVE_DONE',
     values: unionWith(paths, changedPaths, isEqual)
+      .filter((path) => has(saved, path))
+      .map((path) => ({ path, value: get(saved, path) })),
+  };
+}
+
+/**
+ * Copies the given settings from the server and marks them as saved, for
+ * settings another API call stored, such as a checked key. Unsaved edits
+ * to other settings stay as they are.
+ */
+export function* loadSettingPaths(paths: string[][]) {
+  const { success, error, res } = yield {
+    type: 'CALL_API',
+    endpoint: 'settings',
+    action: 'get',
+  };
+  if (!success) {
+    return { type: 'SAVE_FAILED', error };
+  }
+  const saved = normalizeSettings(res.data as Record<string, unknown>);
+  return {
+    type: 'PARTIAL_SAVE_DONE',
+    values: paths
       .filter((path) => has(saved, path))
       .map((path) => ({ path, value: get(saved, path) })),
   };

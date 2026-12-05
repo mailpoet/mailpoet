@@ -1,9 +1,11 @@
 import { useContext } from 'react';
+import { __ } from '@wordpress/i18n';
 
 import { Button } from 'common/button/button';
 import { t } from 'common/functions';
 import { GlobalContext } from 'context';
 import { useAction } from 'settings/store/hooks';
+import type { SaveFailed } from 'settings/store/types';
 import { Label, Inputs } from 'settings/components';
 
 export function RecalculateSubscriberScore(): JSX.Element {
@@ -11,7 +13,18 @@ export function RecalculateSubscriberScore(): JSX.Element {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { notices } = useContext<any>(GlobalContext);
   const onClick = async (): Promise<void> => {
-    await recalculateSubscribersScore();
+    const result =
+      (await recalculateSubscribersScore()) as unknown as SaveFailed;
+    if (result?.type === 'SAVE_FAILED') {
+      notices.error(
+        <p>
+          {result?.error?.join(' ') ||
+            __('Couldn’t start recalculating. Try again.', 'mailpoet')}
+        </p>,
+        { scroll: true },
+      );
+      return;
+    }
     notices.info(<p>{t('recalculateSubscribersScoreNotice')}</p>, {
       scroll: true,
     });

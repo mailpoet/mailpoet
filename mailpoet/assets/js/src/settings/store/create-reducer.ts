@@ -44,8 +44,23 @@ export function createReducer(defaultValue: State) {
 
         return newState;
       }
-      case 'SET_ERROR_FLAG':
-        return { ...state, flags: { ...state.flags, error: !!action.value } };
+      case 'SET_ERROR_FLAG': {
+        // Every card stays mounted on the one-page settings, so each setting
+        // reports its error under its own name and one valid setting can't
+        // clear an error another one reported.
+        const errorSources = {
+          ...state.flags.errorSources,
+          [action.source]: !!action.value,
+        };
+        return {
+          ...state,
+          flags: {
+            ...state.flags,
+            errorSources,
+            error: Object.values(errorSources).some(Boolean),
+          },
+        };
+      }
       case 'SAVE_STARTED':
         return {
           ...state,

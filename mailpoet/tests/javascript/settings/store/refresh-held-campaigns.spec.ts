@@ -122,6 +122,14 @@ describe('Refreshing held campaigns after a sending settings change', () => {
       expect(types).to.include('MARK_SETTINGS_SAVED');
     });
 
+    it('leaves other unsaved edits unsaved', () => {
+      // SAVE_DONE would switch off the leave-page warning before the reload
+      const types = run(mssActions.verifyPremiumKey('key'), [
+        ok({}, { premium_plugin_active: true }),
+      ]);
+      expect(types).to.not.include('SAVE_DONE');
+    });
+
     it('does not refresh when the key is invalid', () => {
       const types = run(mssActions.verifyPremiumKey('key'), [failed]);
       expect(types).to.not.include(refresh);
