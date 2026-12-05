@@ -33,6 +33,7 @@ import {
 import { getRecentEmailTitle } from './recent-email-title';
 import { getDefaultEmailName } from './sidebar/campaign-name';
 import { registerSendPreviewHelp } from './send-preview-help';
+import { releasePostLockOnLeave } from './release-post-lock';
 import type { MailPoetEmailData } from './shared/mailpoet-email-data';
 
 type RecentEmailPost = {
@@ -47,6 +48,7 @@ registerLatestPostsTemplateBlocks();
 registerLatestPostsProtectedContent();
 registerOrderProductCollectionsWhenAvailable();
 registerSendPreviewHelp();
+releasePostLockOnLeave();
 
 // MailPoet's shared Modal portals into a `#mailpoet-modal` container that the
 // legacy admin layout provides. The block editor has no such layout, so create

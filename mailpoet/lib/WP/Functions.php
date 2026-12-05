@@ -1247,6 +1247,24 @@ class Functions {
     return update_post_meta($postId, $metaKey, $metaValue, $prevValue);
   }
 
+  /**
+   * Needs wp-admin/includes/post.php, so only call it on admin pages.
+   *
+   * @return int|false
+   */
+  public function wpCheckPostLock(int $postId) {
+    return wp_check_post_lock($postId);
+  }
+
+  /**
+   * Needs wp-admin/includes/post.php, so only call it on admin pages.
+   *
+   * @return array|false
+   */
+  public function wpSetPostLock(int $postId) {
+    return wp_set_post_lock($postId);
+  }
+
   public function deletePostMeta(int $postId, string $metaKey, $metaValue = ''): bool {
     return delete_post_meta($postId, $metaKey, $metaValue);
   }

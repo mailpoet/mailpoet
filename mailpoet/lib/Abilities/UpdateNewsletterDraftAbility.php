@@ -50,7 +50,7 @@ class UpdateNewsletterDraftAbility implements Ability {
   public function getRegistrationArgs(): array {
     return [
       'label' => __('Update MailPoet newsletter draft', 'mailpoet'),
-      'description' => __('Changes the subject, preheader, blocks or list_ids of a newsletter draft. It never sends or schedules. blocks replaces all the blocks, and there is no undo, so send the full content from mailpoet/get-newsletter-draft with your changes. Pass the version you read. It is refused if a person changed the draft since then, so read it again and tell them.', 'mailpoet'),
+      'description' => __('Changes the subject, preheader, blocks or list_ids of a newsletter draft. It never sends or schedules. blocks replaces all the blocks, and there is no undo, so send the full content from mailpoet/get-newsletter-draft with your changes. Pass the version you read. It is refused if a person changed the draft since then, so read it again and tell them. It is also refused while the draft is open in the editor, so ask the user to save it and close the browser tab with the email editor, and don\'t retry until they have.', 'mailpoet'),
       'input_schema' => [
         'type' => 'object',
         'required' => ['id', 'version'],
@@ -88,6 +88,13 @@ class UpdateNewsletterDraftAbility implements Ability {
     $reason = $this->drafts->getNotEditableReason($newsletter, $this->reader->read($this->drafts->getContent($newsletter)));
     if ($reason !== null) {
       return new \WP_Error('mailpoet_draft_not_editable', $reason, ['status' => 409]);
+    }
+    if ($this->drafts->isOpenInEditor($newsletter)) {
+      return new \WP_Error(
+        'mailpoet_draft_open_in_editor',
+        __('The draft is open in the email editor, and nothing was saved. Ask the user to save their changes and close the browser tab with the email editor. It usually unlocks a few seconds after they close the tab, and at most a few minutes after. Then read it again with mailpoet/get-newsletter-draft before you retry.', 'mailpoet'),
+        ['status' => 409]
+      );
     }
     if ($input['version'] !== $this->drafts->getVersion($newsletter)) {
       return new \WP_Error(

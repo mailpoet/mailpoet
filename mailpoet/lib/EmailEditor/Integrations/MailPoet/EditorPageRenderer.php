@@ -131,7 +131,10 @@ class EditorPageRenderer {
         return;
       }
     }
-    $this->dependencyNotice->checkDependenciesAndEventuallyShowNotice();
+    $dependenciesMissing = $this->dependencyNotice->checkDependenciesAndEventuallyShowNotice();
+    // Core takes the post lock on load only for its own editor, and replace_editor returns
+    // before that, so take it here. Otherwise there is none until the first heartbeat.
+    $postLock = $dependenciesMissing ? ['isLocked' => false] : $this->lockPost($post);
 
     // load analytics (mixpanel) library
     if ($this->analytics->isEnabled()) {
@@ -180,6 +183,17 @@ class EditorPageRenderer {
 
     $editorSettings = $this->settingsController->get_settings();
     $editorSettings['displaySendEmailButton'] = true;
+    // What core's edit-form-blocks.php passes, so the editor shows who has the email open.
+    // The lock itself goes separately: core's editor would release it on beforeunload, even
+    // when the person then stays on the page, so release-post-lock.ts releases it instead.
+    $activePostLock = $postLock['activePostLock'] ?? '';
+    unset($postLock['activePostLock']);
+    $editorSettings['postLock'] = $postLock;
+    $editorSettings['postLockUtils'] = [
+      'nonce' => $this->wp->wpCreateNonce('lock-post_' . $post->ID),
+      'unlockNonce' => $this->wp->wpCreateNonce('update-post_' . $post->ID),
+      'ajaxUrl' => $this->wp->adminUrl('admin-ajax.php'),
+    ];
 
     $currentUserEmail = $this->wp->wpGetCurrentUser()->user_email;
 
@@ -202,6 +216,7 @@ class EditorPageRenderer {
       [
         'current_post_type' => $currentPostType,
         'current_post_id' => $post->ID,
+        'active_post_lock' => $activePostLock,
         'current_wp_user_email' => $currentUserEmail,
         'editor_settings' => $editorSettings,
         'editor_theme' => $this->themeController->get_base_theme()->get_raw_data(),
@@ -355,6 +370,29 @@ JS;
         wp_json_encode($preloadData, JSON_HEX_TAG | JSON_UNESCAPED_SLASHES)
       )
     );
+  }
+
+  /**
+   * Takes the lock, or says who has it, the way core's edit-form-blocks.php does.
+   *
+   * @return array{isLocked: bool, activePostLock?: string, user?: array{name: string, avatar?: string}|null}
+   */
+  private function lockPost(\WP_Post $post): array {
+    $userId = $this->wp->wpCheckPostLock($post->ID);
+    if (!$userId) {
+      $lock = $this->wp->wpSetPostLock($post->ID);
+      return ['isLocked' => false, 'activePostLock' => $lock ? implode(':', $lock) : ''];
+    }
+    /** This filter is documented in wp-admin/includes/post.php */
+    if (!$this->wp->applyFilters('show_post_locked_dialog', true, $post, $userId)) {
+      return ['isLocked' => false, 'user' => null];
+    }
+    $user = $this->wp->getUserdata($userId);
+    $details = ['name' => $user instanceof \WP_User ? $user->display_name : __('Someone', 'mailpoet')]; // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
+    if ($this->wp->getOption('show_avatars')) {
+      $details['avatar'] = (string)$this->wp->getAvatarUrl($userId, ['size' => 128]);
+    }
+    return ['isLocked' => true, 'user' => $details];
   }
 
   public function loadAnalyticsModule() {  // phpcs:ignore -- MissingReturnStatement not required
