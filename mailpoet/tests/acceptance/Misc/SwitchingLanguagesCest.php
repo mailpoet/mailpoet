@@ -140,7 +140,7 @@ class SwitchingLanguagesCest {
     $i->waitForText('Neu berechnen');
     $i->waitForText('Abonnent');
     $i->waitForText('Unbestätigt');
-    $i->waitForText('Schlagwörter');
+    // No subscriber has a tag here, so the Tags column ("Schlagwörter") is hidden.
     $i->waitForText('Unbekannt');
 
     $i->wantTo('Check Subscribers Status filter options');

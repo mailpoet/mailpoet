@@ -60,14 +60,14 @@ class FormsListingCest {
     JS, 10);
     $i->dontSee($disabledName);
 
-    $i->wantTo('Sort the forms by creation date in ascending order');
+    $i->wantTo('Sort the forms by name in descending order');
     $i->amOnMailpoetPage('Forms');
     $i->searchFor($suffix);
     $i->waitForText($enabledName, 10, '[data-automation-id="forms_listing"]');
-    $i->click(['xpath' => '//th//button[contains(., "Created date")]']);
-    $i->waitForText('Sort ascending');
-    $i->clickDataViewsSortItem(['xpath' => '//*[@role="menuitemradio"][contains(normalize-space(.), "Sort ascending")]']);
-    // Wait for the ascending re-fetch: oldest form (enabled) before newest (disabled).
+    $i->click(['xpath' => '//th//button[contains(., "Name")]']);
+    $i->waitForText('Sort descending');
+    $i->clickDataViewsSortItem(['xpath' => '//*[@role="menuitemradio"][contains(normalize-space(.), "Sort descending")]']);
+    // Wait for the descending re-fetch: "enabledform-…" before "disabledform-…".
     $i->waitForJS(<<<JS
       const text = Array.from(document.querySelectorAll('.mailpoet-forms-dataviews tbody tr'))
         .map((row) => row.textContent)
@@ -89,7 +89,7 @@ class FormsListingCest {
     \PHPUnit\Framework\Assert::assertLessThan(
       $disabledPosition,
       $enabledPosition,
-      'Oldest form should sort before the newest form ascending'
+      '"enabledform-…" should sort before "disabledform-…" descending'
     );
   }
 }

@@ -919,9 +919,14 @@ class SubscribersListingCest {
     $this->sortByColumn($i, 'Score', 'descending');
     $this->seeRowOrder($i, ['sort-b@example.com', 'sort-a@example.com', 'sort-c@example.com']);
 
-    $this->sortByColumn($i, 'Subscribed on', 'ascending');
+    $i->wantTo('Sort by Subscribed on, which is not shown by default, from a link');
+    $i->amOnPage('/wp-admin/admin.php?page=mailpoet-subscribers#/group[all]/sort_by[last_subscribed_at]/sort_order[asc]/search[sort-]');
+    $i->reloadPage();
+    $i->waitForText('sort-a@example.com');
     $this->seeRowOrder($i, ['sort-b@example.com', 'sort-c@example.com', 'sort-a@example.com']);
-    $this->sortByColumn($i, 'Subscribed on', 'descending');
+    $i->amOnPage('/wp-admin/admin.php?page=mailpoet-subscribers#/group[all]/sort_by[last_subscribed_at]/sort_order[desc]/search[sort-]');
+    $i->reloadPage();
+    $i->waitForText('sort-a@example.com');
     $this->seeRowOrder($i, ['sort-a@example.com', 'sort-c@example.com', 'sort-b@example.com']);
 
     $this->sortByColumn($i, 'Created on', 'ascending');

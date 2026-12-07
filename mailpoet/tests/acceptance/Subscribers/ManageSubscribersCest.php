@@ -362,7 +362,10 @@ class ManageSubscribersCest {
     $i->waitForElementNotVisible('.mailpoet_form_loading');
     $i->seeOptionIsSelected('[data-automation-id="subscriber-status"]', 'Inactive');
 
-    // Check correct list counts
+    // Check correct list counts; Inactive is not a default column
+    $i->haveDataViewsPreferences([
+      'dataviews-mailpoet-static-segments-default' => ['fields' => ['subscribed', 'inactive']],
+    ]);
     $i->amOnMailpoetPage('Lists');
     $i->waitForListingItemsToLoad();
     $i->waitForText(self::INACTIVE_LIST_NAME);

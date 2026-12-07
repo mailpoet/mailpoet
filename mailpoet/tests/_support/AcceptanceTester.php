@@ -1222,6 +1222,13 @@ class AcceptanceTester extends \Codeception\Actor {
    */
   public function checkSubscriberStatusAndLists(string $email, string $status, $listsSubscribed = null, $listsNotSubscribed = null) {
     $i = $this;
+    if (is_array($listsSubscribed) || is_array($listsNotSubscribed)) {
+      // The Lists column is hidden while at most one list appears, as for a
+      // search that finds one subscriber. Show it as a merchant would.
+      $i->haveDataViewsPreferences([
+        'dataviews-mailpoet-subscribers-default-shown-empty-fields' => ['segments'],
+      ]);
+    }
     $i->amOnMailpoetPage('Subscribers');
     $i->searchFor($email);
     $i->waitForListingItemsToLoad();
@@ -1238,6 +1245,20 @@ class AcceptanceTester extends \Codeception\Actor {
         $i->dontSee($list, $rowXpath);
       }
     }
+  }
+
+  /**
+   * Saves the admin's DataViews preferences, as if set in a listing's view
+   * options, replacing any saved before. Keys are preference names in the
+   * `core/views` scope, e.g. `dataviews-mailpoet-subscribers-default`.
+   *
+   * @param array<string, mixed> $views
+   */
+  public function haveDataViewsPreferences(array $views): void {
+    $userId = $this->grabUserIdFromDatabase('admin');
+    $metaKey = $this->grabTablePrefix() . 'persisted_preferences';
+    $this->dontHaveUserMetaInDatabase(['user_id' => $userId, 'meta_key' => $metaKey]);
+    $this->haveUserMetaInDatabase($userId, $metaKey, ['core/views' => $views]);
   }
 
   /**
