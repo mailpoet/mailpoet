@@ -2,4 +2,4 @@
 
 # Description
 
-Asking again for a sender authorization email after the first one expired now sends a new email
+Asking again for a sender authorization email after the link expired not sending a new email
