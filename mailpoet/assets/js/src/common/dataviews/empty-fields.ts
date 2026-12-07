@@ -81,10 +81,10 @@ export function applyFieldsChange({
   );
 
   // The merchant never saw the hidden columns, so a view change can't have
-  // removed them: put each back after the column it followed.
-  const fields = [...nextFields];
+  // removed them, and one turned on again belongs where it was, not at the
+  // end where DataViews adds it: put each after the column it followed.
+  const fields = nextFields.filter((id) => !hiddenIds.includes(id));
   hiddenIds.forEach((id) => {
-    if (fields.includes(id)) return;
     const index = storedFields.indexOf(id);
     const previous = storedFields
       .slice(0, index)
