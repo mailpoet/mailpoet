@@ -170,20 +170,20 @@ class AutomationListingCest {
 
     $i->wantTo('Duplicate the automation');
     $i->clickItemRowActionByItemName($automationName, 'Duplicate');
-    $i->waitForText('1 automation was duplicated.');
+    $i->waitForText('Automation "' . $automationName . '" was duplicated.');
     $i->waitForText('Copy of ' . $automationName, 20, $listing);
 
     $i->wantTo('Move the automation to the trash');
     $i->clickItemRowActionByItemName($automationName, 'Trash');
     $i->waitForText('Are you sure you want to move the automation');
     $i->clickModalButton('Yes, move to trash');
-    $i->waitForText('1 automation was moved to the trash.');
+    $i->waitForText('Automation "' . $automationName . '" was moved to the trash.');
 
     $i->wantTo('Restore the automation from the trash');
     $i->changeWooTableTab('trash');
     $i->waitForText($automationName, 20, $listing);
     $i->clickItemRowActionByItemName($automationName, 'Restore');
-    $i->waitForText('1 automation was restored from the trash.');
+    $i->waitForText('Automation "' . $automationName . '" was restored from the trash.');
     $i->waitForText('Trash is empty.', 20, $listing);
 
     $i->wantTo('Delete the automation permanently');
@@ -191,13 +191,13 @@ class AutomationListingCest {
     $i->waitForText($automationName, 20, $listing);
     $i->clickItemRowActionByItemName($automationName, 'Trash');
     $i->clickModalButton('Yes, move to trash');
-    $i->waitForText('1 automation was moved to the trash.');
+    $i->waitForText('Automation "' . $automationName . '" was moved to the trash.');
     $i->changeWooTableTab('trash');
     $i->waitForText($automationName, 20, $listing);
     $i->clickItemRowActionByItemName($automationName, 'Delete permanently');
     $i->waitForText('Are you sure you want to permanently delete');
     $i->clickModalButton('Yes, permanently delete');
-    $i->waitForText('1 automation was permanently deleted.');
+    $i->waitForText('Automation "' . $automationName . '" and all associated data were permanently deleted.');
     $i->waitForText('Trash is empty.', 20, $listing);
 
     $automationStorage = ContainerWrapper::getInstance()->get(AutomationStorage::class);
