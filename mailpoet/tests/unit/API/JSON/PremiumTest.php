@@ -148,4 +148,37 @@ class PremiumTest extends \MailPoetUnitTest {
     verify($response)->instanceOf(ErrorResponse::class);
     verify($response->getData()['errors'][0]['message'])->same('Premium key is not valid.');
   }
+
+  public function testInstallPluginOnDotcomSucceedsWhenTheLinkAlreadyExists(): void {
+    if (!defined('WP_PLUGIN_DIR')) {
+      define('WP_PLUGIN_DIR', '/nonexistent-plugins-dir');
+    }
+    $premium = $this->construct(
+      Premium::class,
+      [
+        $this->makeEmpty(ServicesChecker::class, ['isPremiumKeyValid' => true]),
+        $this->makeEmpty(WPFunctions::class, ['currentUserCan' => true]),
+        $this->makeEmpty(DotcomHelperFunctions::class, ['isDotcom' => true]),
+        $this->makeEmpty(Installer::class),
+      ],
+      ['isPremiumLinkedToDotcomCopy' => true]
+    );
+
+    verify($premium->installPlugin())->instanceOf(SuccessResponse::class);
+  }
+
+  public function testInstallPluginOnDotcomChecksTheKeyBeforeTheExistingLink(): void {
+    $premium = $this->construct(
+      Premium::class,
+      [
+        $this->makeEmpty(ServicesChecker::class, ['isPremiumKeyValid' => false]),
+        $this->makeEmpty(WPFunctions::class, ['currentUserCan' => true]),
+        $this->makeEmpty(DotcomHelperFunctions::class, ['isDotcom' => true]),
+        $this->makeEmpty(Installer::class),
+      ],
+      ['isPremiumLinkedToDotcomCopy' => Expected::never()]
+    );
+
+    verify($premium->installPlugin())->instanceOf(ErrorResponse::class);
+  }
 }
