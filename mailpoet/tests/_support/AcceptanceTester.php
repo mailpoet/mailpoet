@@ -1258,7 +1258,8 @@ class AcceptanceTester extends \Codeception\Actor {
     $userId = $this->grabUserIdFromDatabase('admin');
     $metaKey = $this->grabTablePrefix() . 'persisted_preferences';
     $this->dontHaveUserMetaInDatabase(['user_id' => $userId, 'meta_key' => $metaKey]);
-    $this->haveUserMetaInDatabase($userId, $metaKey, ['core/views' => $views]);
+    // WPDb stores each item of an array value as its own row, so wrap it.
+    $this->haveUserMetaInDatabase($userId, $metaKey, [['core/views' => $views]]);
   }
 
   /**
