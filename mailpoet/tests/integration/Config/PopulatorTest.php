@@ -3,9 +3,11 @@
 namespace MailPoet\Test\Config;
 
 use MailPoet\Config\Populator;
+use MailPoet\Cron\Workers\OrphanedSubscriptionsCleanup;
 use MailPoet\Entities\NewsletterEntity;
 use MailPoet\Entities\NewsletterOptionFieldEntity;
 use MailPoet\Entities\NewsletterTemplateEntity;
+use MailPoet\Entities\ScheduledTaskEntity;
 use MailPoet\Settings\Pages;
 use MailPoet\Settings\SettingsController;
 use MailPoetTest;
@@ -158,6 +160,17 @@ class PopulatorTest extends MailPoetTest {
     $settings->delete('db_version');
     $populator->up();
     $this->assertFalse($settings->get('editor_choice_modal.enabled'));
+  }
+
+  public function testItSchedulesTheOrphanedSubscriptionsCleanupOnce(): void {
+    $populator = $this->diContainer->get(Populator::class);
+
+    $populator->up();
+    $populator->up();
+
+    $tasks = $this->entityManager->getRepository(ScheduledTaskEntity::class)->findBy(['type' => OrphanedSubscriptionsCleanup::TASK_TYPE]);
+    $this->assertCount(1, $tasks);
+    $this->assertSame(ScheduledTaskEntity::STATUS_SCHEDULED, $tasks[0]->getStatus());
   }
 
   private function getAllOptionFields(): array {

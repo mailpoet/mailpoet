@@ -284,6 +284,7 @@ class DaemonTest extends \MailPoetTest {
       'createAbandonedCartWorker' => $this->createSimpleWorkerMock(),
       'createBackfillEngagementDataWorker' => $this->createSimpleWorkerMock(),
       'createSubscribersSegmentsCountSyncWorker' => $this->createSimpleWorkerMock(),
+      'createOrphanedSubscriptionsCleanupWorker' => $this->createSimpleWorkerMock(),
       'createMixpanelWorker' => $this->createSimpleWorkerMock(),
       'createTracksWorker' => $this->createSimpleWorkerMock(),
       'createStatisticsExportWorker' => $this->createSimpleWorkerMock(),

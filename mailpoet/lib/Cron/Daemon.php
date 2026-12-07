@@ -177,6 +177,7 @@ class Daemon {
     yield 'createAbandonedCartWorker' => fn() => $this->workersFactory->createAbandonedCartWorker();
     yield 'createBackfillEngagementDataWorker' => fn() => $this->workersFactory->createBackfillEngagementDataWorker();
     yield 'createSubscribersSegmentsCountSyncWorker' => fn() => $this->workersFactory->createSubscribersSegmentsCountSyncWorker();
+    yield 'createOrphanedSubscriptionsCleanupWorker' => fn() => $this->workersFactory->createOrphanedSubscriptionsCleanupWorker();
     yield 'createMixpanelWorker' => fn() => $this->workersFactory->createMixpanelWorker();
     yield 'createTracksWorker' => fn() => $this->workersFactory->createTracksWorker();
     yield 'createStatisticsExportWorker' => fn() => $this->workersFactory->createStatisticsExportWorker();

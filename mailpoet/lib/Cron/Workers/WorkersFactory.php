@@ -41,6 +41,7 @@ class WorkersFactory {
     StatsNotificationsWorker::TASK_TYPE,
     BackfillEngagementData::TASK_TYPE,
     SubscribersSegmentsCountSync::TASK_TYPE,
+    OrphanedSubscriptionsCleanup::TASK_TYPE,
     Mixpanel::TASK_TYPE,
     AbandonedCartWorker::TASK_TYPE,
     LogCleanup::TASK_TYPE,
@@ -200,6 +201,11 @@ class WorkersFactory {
   /** @return SubscribersSegmentsCountSync */
   public function createSubscribersSegmentsCountSyncWorker() {
     return $this->container->get(SubscribersSegmentsCountSync::class);
+  }
+
+  /** @return OrphanedSubscriptionsCleanup */
+  public function createOrphanedSubscriptionsCleanupWorker() {
+    return $this->container->get(OrphanedSubscriptionsCleanup::class);
   }
 
   public function createMixpanelWorker() {
