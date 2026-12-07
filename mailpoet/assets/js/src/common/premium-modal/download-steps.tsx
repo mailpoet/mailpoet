@@ -21,6 +21,7 @@ type DownloadForm = {
   url: string;
   api_key: string;
   upload_url: string;
+  plugins_url: string;
   is_dotcom: boolean;
 };
 
@@ -126,6 +127,22 @@ function Step({ number, state, title, children }: StepProps): JSX.Element {
         {children}
       </div>
     </li>
+  );
+}
+
+function NewTabLink({
+  href,
+  children,
+}: {
+  href: string;
+  children?: ReactNode;
+}): JSX.Element {
+  const copy = getPremiumDownloadCopy();
+  return (
+    <a href={href} target="_blank" rel="noopener noreferrer">
+      {children}
+      <VisuallyHidden render={<span />}> {copy.opensInNewTab}</VisuallyHidden>
+    </a>
   );
 }
 
@@ -303,6 +320,13 @@ export function PremiumDownloadSteps({
 
   return (
     <div className="mailpoet-premium-download-steps">
+      {isUpdate && !updateDone && form && (
+        <p className="mailpoet-premium-modal-plugins-link">
+          {createInterpolateElement(copy.updateOnPluginsScreen, {
+            a: <NewTabLink href={form.plugins_url} />,
+          })}
+        </p>
+      )}
       <ol className="mailpoet-premium-steps">
         <Step number={1} state={step1} title={copy.step1Title}>
           {formState.status === 'failed' && step1 === 'current' && (

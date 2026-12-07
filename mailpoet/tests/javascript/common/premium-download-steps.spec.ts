@@ -268,6 +268,7 @@ const installModuleMocks = () => {
                     api_key: 'premium-key',
                     upload_url:
                       'https://example.com/wp-admin/plugin-install.php?tab=upload',
+                    plugins_url: 'https://example.com/wp-admin/plugins.php',
                     is_dotcom: formIsDotcom,
                   },
                 });
@@ -781,6 +782,35 @@ describe('Premium download steps', function premiumDownloadSteps() {
     document.dispatchEvent(new window.Event('visibilitychange'));
     expect(statusChecks()).to.equal(3);
     delete (document as unknown as Record<string, unknown>).visibilityState;
+  });
+
+  it('links the update steps to the Plugins screen in a new tab until the update is done', async () => {
+    status.premium_plugin_installed = true;
+    status.premium_plugin_active = true;
+    status.premium_plugin_out_of_date = true;
+    await renderSteps(downloadAction({ variant: 'update' }));
+
+    const pluginsLink = () =>
+      document.querySelector<HTMLAnchorElement>(
+        'a[href="https://example.com/wp-admin/plugins.php"]',
+      );
+    expect(pluginsLink().closest('p').textContent).to.equal(
+      'You can also update it on the Plugins screen (opens in a new tab).',
+    );
+    expect(pluginsLink().getAttribute('target')).to.equal('_blank');
+    expect(pluginsLink().getAttribute('rel')).to.equal('noopener noreferrer');
+
+    status.premium_plugin_out_of_date = false;
+    await focusWindow();
+
+    expect(pluginsLink()).to.equal(null);
+  });
+
+  it('does not link the install steps to the Plugins screen', async () => {
+    await renderSteps(downloadAction());
+
+    expect(document.querySelector('a[href*="plugins.php"]')).to.equal(null);
+    expect(document.body.textContent).to.not.contain('You can also update it');
   });
 
   it('drops the older-version intro once the update steps show the update done', async () => {
