@@ -10,6 +10,7 @@ use MailPoet\Cron\Workers\BackfillEngagementData;
 use MailPoet\Cron\Workers\InactiveSubscribersMaintenance;
 use MailPoet\Cron\Workers\Mixpanel;
 use MailPoet\Cron\Workers\NewsletterTemplateThumbnails;
+use MailPoet\Cron\Workers\OrphanedSubscriptionsCleanup;
 use MailPoet\Cron\Workers\StatsNotifications\Worker;
 use MailPoet\Cron\Workers\SubscriberLinkTokens;
 use MailPoet\Cron\Workers\SubscribersLastEngagement;
@@ -183,6 +184,7 @@ class Populator {
     $this->scheduleNewsletterTemplateThumbnails();
     $this->scheduleBackfillEngagementData();
     $this->scheduleSubscribersSegmentsCountSync();
+    $this->scheduleOneTimeBackfillTask(OrphanedSubscriptionsCleanup::TASK_TYPE);
     $this->scheduleMixpanel();
     $this->scheduleTracks();
   }

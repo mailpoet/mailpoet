@@ -355,6 +355,7 @@ class DaemonHttpRunnerTest extends \MailPoetTest {
       'createAbandonedCartWorker' => $worker,
       'createBackfillEngagementDataWorker' => $worker,
       'createSubscribersSegmentsCountSyncWorker' => $worker,
+      'createOrphanedSubscriptionsCleanupWorker' => $worker,
       'createMixpanelWorker' => $worker,
       'createTracksWorker' => $worker,
       'createStatisticsExportWorker' => $worker,

@@ -113,6 +113,7 @@ class WorkerTypesCatalogTest extends \MailPoetTest {
       'log_cleanup',
       'mixpanel',
       'newsletter_templates_thumbnails',
+      'orphaned_subscriptions_cleanup',
       'premium_key_check',
       'schedule_re_engagement_email',
       'sending',
