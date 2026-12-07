@@ -27,6 +27,7 @@ class AbilitiesRegistrarTest extends \MailPoetTest {
       'mailpoet/get-sending-status',
       'mailpoet/get-unsubscribe-trend',
       'mailpoet/list-recent-newsletters',
+      'mailpoet/list-automations',
     ]);
     foreach (AbilitiesRegistrar::ABILITY_NAMES as $name) {
       $ability = wp_get_ability($name);
