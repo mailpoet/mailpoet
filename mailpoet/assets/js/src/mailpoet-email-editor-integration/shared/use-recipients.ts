@@ -9,6 +9,9 @@ import { MailPoet } from 'mailpoet';
 import { buildRestApiPath } from 'common/dataviews';
 import { MAILPOET_EMAIL_POST_TYPE } from '../constants';
 import type { MailPoetEmailData } from './mailpoet-email-data';
+import { getRecipientType, type RecipientType } from './recipient-type';
+
+export type { RecipientType };
 
 export type Segment = {
   id: string;
@@ -37,10 +40,8 @@ type ListingResponse<T> = {
   };
 };
 
-export type RecipientType = 'all_customers' | 'segment';
-
 const WOOCOMMERCE_CUSTOMERS_TYPE = 'woocommerce_users';
-const EMPTY_ARRAY = [];
+const EMPTY_ARRAY: number[] = [];
 const SEGMENTS_PER_PAGE = 100;
 
 async function fetchSegmentPage<T>(
@@ -83,8 +84,8 @@ export type UseRecipients = {
   isWooActive: boolean;
   recipientType: RecipientType;
   handleRecipientTypeChange: (newType: RecipientType) => void;
-  allowedSegments: Segment[];
-  selectedAllowedSegments: Segment[];
+  segments: Segment[];
+  selectedSegments: Segment[];
   setSelectedSegments: (segmentNames: string[]) => void;
   recipientCount: number | null;
   isLoadingRecipientCount: boolean;
@@ -96,9 +97,9 @@ export type UseRecipients = {
 
 /**
  * Encapsulates recipient (list/segment) selection for an email. Lists and
- * dynamic segments — including the WordPress Users system list — are selectable
- * in a token field. When WooCommerce is active, its Customers list is offered
- * via a dedicated "all customers" choice rather than as a regular segment.
+ * dynamic segments, including the WordPress Users and WooCommerce Customers
+ * lists, are selectable in a token field. When WooCommerce is active, its
+ * Customers list on its own is also offered as an "all customers" choice.
  * Shared between the recipients sidebar row and the review & send panel.
  */
 export function useRecipients(): UseRecipients {
@@ -112,7 +113,8 @@ export function useRecipients(): UseRecipients {
 
   const [segments, setSegments] = useState<Segment[]>([]);
   const [isLoadingSegments, setIsLoadingSegments] = useState(true);
-  const [recipientType, setRecipientType] = useState<RecipientType>('segment');
+  const [chosenRecipientType, setChosenRecipientType] =
+    useState<RecipientType | null>(null);
   const [recipientCount, setRecipientCount] = useState<number | null>(null);
   const [isLoadingRecipientCount, setIsLoadingRecipientCount] = useState(false);
   const [recipientCountFailed, setRecipientCountFailed] = useState(false);
@@ -165,27 +167,11 @@ export function useRecipients(): UseRecipients {
   );
   const isWooActive = Boolean(wooCustomersSegment);
 
-  // Reflect the current selection in the recipient type (all customers vs a
-  // list/segment selection).
-  useEffect(() => {
-    if (segments.length === 0) {
-      return;
-    }
-
-    if (selectedSegmentIds.length === 0) {
-      setRecipientType('segment');
-      return;
-    }
-
-    const firstSegment = segments.find(
-      (segment) => segment.id.toString() === selectedSegmentIds[0].toString(),
-    );
-    if (firstSegment?.type === WOOCOMMERCE_CUSTOMERS_TYPE) {
-      setRecipientType('all_customers');
-    } else {
-      setRecipientType('segment');
-    }
-  }, [selectedSegmentIds, segments]);
+  const recipientType = getRecipientType(
+    selectedSegmentIds,
+    wooCustomersSegment?.id,
+    chosenRecipientType,
+  );
 
   // Fetch the deduplicated subscriber count for an explicit list/segment
   // selection. The "all customers" count comes from the segment metadata.
@@ -255,18 +241,10 @@ export function useRecipients(): UseRecipients {
     );
   };
 
-  // Everything except the WooCommerce Customers list, which is offered as the
-  // dedicated "all customers" choice.
-  const allowedSegments = segments.filter(
-    (segment) => segment.type !== WOOCOMMERCE_CUSTOMERS_TYPE,
-  );
-
   const setSelectedSegments = (segmentNames: string[]) => {
     const segmentIds = segmentNames
       .map((name) => {
-        const segment = allowedSegments.find(
-          (_segment) => _segment.name === name,
-        );
+        const segment = segments.find((_segment) => _segment.name === name);
         return segment ? segment.id : null;
       })
       .filter((id): id is string => id !== null);
@@ -275,7 +253,7 @@ export function useRecipients(): UseRecipients {
   };
 
   const handleRecipientTypeChange = (newType: RecipientType) => {
-    setRecipientType(newType);
+    setChosenRecipientType(newType);
 
     if (newType === 'all_customers' && wooCustomersSegment) {
       updateSegmentIds([wooCustomersSegment.id]);
@@ -290,24 +268,18 @@ export function useRecipients(): UseRecipients {
   );
 
   const selectedSegments: Segment[] = selectedSegmentIds
-    .map((id: string): Segment | undefined =>
+    .map((id): Segment | undefined =>
       segments.find(
         (segment: Segment) => segment.id.toString() === id.toString(),
       ),
     )
     .filter((segment): segment is Segment => segment !== undefined);
 
-  const selectedAllowedSegments = selectedSegments.filter(
-    (segment) => segment.type !== WOOCOMMERCE_CUSTOMERS_TYPE,
-  );
-
   let recipientLabel: string = __('Select recipients', 'mailpoet');
   if (recipientType === 'all_customers') {
     recipientLabel = __('All customers', 'mailpoet');
-  } else if (selectedAllowedSegments.length > 0) {
-    recipientLabel = selectedAllowedSegments
-      .map((segment) => segment.name)
-      .join(', ');
+  } else if (selectedSegments.length > 0) {
+    recipientLabel = selectedSegments.map((segment) => segment.name).join(', ');
   }
 
   const totalRecipientCount =
@@ -320,8 +292,8 @@ export function useRecipients(): UseRecipients {
     isWooActive,
     recipientType,
     handleRecipientTypeChange,
-    allowedSegments,
-    selectedAllowedSegments,
+    segments,
+    selectedSegments,
     setSelectedSegments,
     recipientCount,
     isLoadingRecipientCount,
