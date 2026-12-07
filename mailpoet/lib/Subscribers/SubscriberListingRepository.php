@@ -139,12 +139,17 @@ class SubscriberListingRepository extends ListingRepository {
   /**
    * Whether the filtered listing (every page) is subscribed to more than one
    * list, counting only what the Lists column shows: subscribed memberships of
-   * lists that are not deleted. One query per list, each able to start from the
-   * list's memberships (segment_id index), stopping at the second list found.
+   * lists that are not deleted. Two queries at most, each stopping at its first
+   * match: find one list, then any other list.
    */
   public function hasSubscribersInSeveralLists(ListingDefinition $definition): bool {
+    $this->normalizedFilters = [];
+    $segmentIds = $this->getSegmentIdsFromFilters($definition);
+    if (array_diff($segmentIds['in'], [self::FILTER_WITHOUT_LIST])) {
+      // Filtering by a list keeps the column visible, so skip the queries.
+      return true;
+    }
     $segmentsTable = $this->entityManager->getClassMetadata(SegmentEntity::class)->getTableName();
-    $subscriberSegmentsTable = $this->entityManager->getClassMetadata(SubscriberSegmentEntity::class)->getTableName();
     $listIds = $this->entityManager->getConnection()->createQueryBuilder()
       ->select('id')
       ->from($segmentsTable)
@@ -156,18 +161,26 @@ class SubscriberListingRepository extends ListingRepository {
     if (count($listIds) < 2) {
       return false;
     }
+    $firstListId = $this->findSubscribedListId($definition, $listIds, null);
+    return $firstListId !== null && $this->findSubscribedListId($definition, $listIds, $firstListId) !== null;
+  }
 
-    $listsFound = 0;
-    foreach ($listIds as $listId) {
-      $query = $this->createFilteredSubscribersQuery($definition);
-      $query->join('s', $subscriberSegmentsTable, 'mps', 'mps.subscriber_id = s.id AND mps.segment_id = :column_list_id AND mps.status = :column_list_status')
-        ->setParameter('column_list_id', $this->toInt($listId), ParameterType::INTEGER)
-        ->setParameter('column_list_status', SubscriberEntity::STATUS_SUBSCRIBED);
-      if ($query->executeQuery()->fetchOne() !== false && ++$listsFound > 1) {
-        return true;
-      }
+  /**
+   * @param mixed[] $listIds
+   */
+  private function findSubscribedListId(ListingDefinition $definition, array $listIds, ?int $excludedListId): ?int {
+    $subscriberSegmentsTable = $this->entityManager->getClassMetadata(SubscriberSegmentEntity::class)->getTableName();
+    $query = $this->createFilteredSubscribersQuery($definition)
+      ->select('mps.segment_id')
+      ->join('s', $subscriberSegmentsTable, 'mps', 'mps.subscriber_id = s.id AND mps.status = :column_list_status AND mps.segment_id IN (:column_list_ids)')
+      ->setParameter('column_list_status', SubscriberEntity::STATUS_SUBSCRIBED)
+      ->setParameter('column_list_ids', array_map([$this, 'toInt'], $listIds), ArrayParameterType::INTEGER);
+    if ($excludedListId !== null) {
+      $query->andWhere('mps.segment_id <> :column_excluded_list_id')
+        ->setParameter('column_excluded_list_id', $excludedListId, ParameterType::INTEGER);
     }
-    return false;
+    $listId = $query->executeQuery()->fetchOne();
+    return $listId === false ? null : $this->toInt($listId);
   }
 
   private function createFilteredSubscribersQuery(ListingDefinition $definition): DBALQueryBuilder {
