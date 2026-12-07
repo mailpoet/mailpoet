@@ -26,6 +26,8 @@ import {
   getTabChange,
   groupsToTabs,
   getDataViewsPreference,
+  hasActiveFilter,
+  useHiddenEmptyFields,
   usePersistedDataViewsPreference,
   useDataViewsQuery,
   type ListingGroup,
@@ -48,6 +50,7 @@ import {
 import { checkCronStatus, checkMailerStatus } from './utils.jsx';
 import { buildHash, parseHash } from './hash-state';
 import {
+  SEGMENTS_FIELD,
   STATUS_FIELD,
   getAllowedStatuses,
   hashFilterToRequestFilter,
@@ -514,6 +517,18 @@ export function NewslettersListing({
     view,
     handleViewChange,
   );
+  const isListFilterActive = hasActiveFilter(view.filters, SEGMENTS_FIELD);
+  const emptyFieldIds = useMemo(
+    () =>
+      meta.has_several_lists || isListFilterActive ? [] : [SEGMENTS_FIELD],
+    [meta.has_several_lists, isListFilterActive],
+  );
+  const displayed = useHiddenEmptyFields(
+    `newsletters-${type}`,
+    view,
+    persistedViewChange,
+    emptyFieldIds,
+  );
 
   const handleSelectionChange = useCallback(
     (nextSelection: SetStateAction<string[]>): void => {
@@ -766,8 +781,8 @@ export function NewslettersListing({
         <DataViews<NewsletterListingItem>
           data={items}
           fields={listingFields}
-          view={view}
-          onChangeView={persistedViewChange}
+          view={displayed.view}
+          onChangeView={displayed.onChangeView}
           actions={actions}
           paginationInfo={paginationInfo}
           defaultLayouts={{ table: {} }}

@@ -15,6 +15,10 @@ export type ListingQueryParams = {
 export type ListingMeta = {
   count: number;
   pages: number;
+  // Whether a column has content anywhere in the filtered result, not only
+  // on the current page. Sent only by the listings that hide empty columns.
+  has_tags?: boolean;
+  has_several_lists?: boolean;
 };
 
 export type ListingFilterOption = {

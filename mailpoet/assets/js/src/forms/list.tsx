@@ -8,6 +8,7 @@ import { Button } from 'common';
 import { withNpsPoll } from 'nps-poll.jsx';
 import {
   getDataViewsPreference,
+  useHiddenEmptyFields,
   usePersistedDataViewsPreference,
   useDataViewsQuery,
   filterToExtraParams,
@@ -113,6 +114,16 @@ function FormListComponent(): JSX.Element {
     'forms',
     view,
     onChangeView,
+  );
+  const emptyFieldIds = useMemo(
+    () => (meta.has_several_lists ? [] : ['segments']),
+    [meta.has_several_lists],
+  );
+  const displayed = useHiddenEmptyFields(
+    'forms',
+    view,
+    handleViewChange,
+    emptyFieldIds,
   );
 
   // Surface broken-settings forms via the global notice system so admins
@@ -348,8 +359,8 @@ function FormListComponent(): JSX.Element {
             <DataViews<FormListingItem>
               data={items}
               fields={listFields}
-              view={view}
-              onChangeView={handleViewChange}
+              view={displayed.view}
+              onChangeView={displayed.onChangeView}
               actions={actions}
               paginationInfo={paginationInfo}
               defaultLayouts={{ table: {} }}

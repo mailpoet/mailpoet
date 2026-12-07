@@ -29,6 +29,8 @@ import {
   getSingleFilterValue,
   getTabChange,
   groupsToTabs,
+  hasActiveFilter,
+  useHiddenEmptyFields,
   usePersistedDataViewsPreference,
   useDataViewsQuery,
   type ListingQueryParams,
@@ -1059,6 +1061,22 @@ function SubscriberList() {
     view,
     handleViewChange,
   );
+  // Until the first response arrives, the flags are unknown: keep the columns
+  // hidden, as they are empty on most sites. A list filter keeps Lists visible.
+  const isListFilterActive = hasActiveFilter(view.filters, 'segments');
+  const emptyFieldIds = useMemo(
+    () => [
+      ...(meta.has_tags ? [] : ['tags']),
+      ...(meta.has_several_lists || isListFilterActive ? [] : ['segments']),
+    ],
+    [meta.has_tags, meta.has_several_lists, isListFilterActive],
+  );
+  const displayed = useHiddenEmptyFields(
+    'subscribers',
+    view,
+    persistedViewChange,
+    emptyFieldIds,
+  );
 
   const handleApiError = useCallback(
     (error: SubscriberApiError, action?: SubscriberBulkAction): void => {
@@ -1602,8 +1620,8 @@ function SubscriberList() {
         <DataViews<Subscriber>
           data={items}
           fields={fields}
-          view={view}
-          onChangeView={persistedViewChange}
+          view={displayed.view}
+          onChangeView={displayed.onChangeView}
           actions={actions}
           paginationInfo={paginationInfo}
           defaultLayouts={{ table: {} }}
