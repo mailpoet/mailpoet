@@ -1061,8 +1061,11 @@ function SubscriberList() {
     handleViewChange,
   );
   // Until the first response arrives, the flags are unknown: keep the columns
-  // hidden, as they are empty on most sites. A list filter keeps Lists visible.
-  const isListFilterActive = hasActiveFilter(view.filters, 'segments');
+  // hidden, as they are empty on most sites. A list filter keeps Lists visible;
+  // "Without a list" shows people with no list, so it doesn't.
+  const isListFilterActive = hasActiveFilter(view.filters, 'segments', [
+    WITHOUT_LIST,
+  ]);
   const emptyFieldIds = useMemo(
     () => [
       ...(meta.has_tags ? [] : ['tags']),

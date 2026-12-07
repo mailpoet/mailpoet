@@ -27,17 +27,24 @@ function readShownFieldIds(name: string): string[] {
     : [];
 }
 
+// Whether a filter on `field` is set to anything but the ignored values.
 export function hasActiveFilter(
   filters: Filter[] | undefined,
   field: string,
+  ignoredValues: readonly string[] = [],
 ): boolean {
-  return (filters ?? []).some(
-    (filter) =>
-      filter.field === field &&
-      filter.value !== undefined &&
-      filter.value !== '' &&
-      !(Array.isArray(filter.value) && filter.value.length === 0),
-  );
+  return (filters ?? []).some((filter) => {
+    if (filter.field !== field) return false;
+    const values: unknown[] = Array.isArray(filter.value)
+      ? filter.value
+      : [filter.value];
+    return values.some(
+      (value) =>
+        value !== undefined &&
+        value !== '' &&
+        !ignoredValues.includes(String(value)),
+    );
+  });
 }
 
 export function getHiddenEmptyFieldIds(
