@@ -17,8 +17,8 @@ export function RecipientsSelector({
     isWooActive,
     recipientType,
     handleRecipientTypeChange,
-    allowedSegments,
-    selectedAllowedSegments,
+    segments,
+    selectedSegments,
     setSelectedSegments,
     recipientCount,
     isLoadingRecipientCount,
@@ -85,13 +85,9 @@ export function RecipientsSelector({
       {showSegmentField && (
         <div className="mailpoet-status-panel__recipients-segments">
           <FormTokenField
-            label={
-              isWooActive
-                ? __('Select segment(s)', 'mailpoet')
-                : __('Select list(s) and segment(s)', 'mailpoet')
-            }
-            value={selectedAllowedSegments.map((segment) => segment.name)}
-            suggestions={allowedSegments.map((segment) => segment.name)}
+            label={__('Select list(s) and segment(s)', 'mailpoet')}
+            value={selectedSegments.map((segment) => segment.name)}
+            suggestions={segments.map((segment) => segment.name)}
             onChange={setSelectedSegments}
             __experimentalExpandOnFocus
             __experimentalAutoSelectFirstMatch
