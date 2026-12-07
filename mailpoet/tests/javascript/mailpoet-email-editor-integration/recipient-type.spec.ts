@@ -10,6 +10,9 @@ describe('getRecipientType', () => {
   it('shows the segment field when the customers list is combined with another list', () => {
     expect(getRecipientType([WOO_ID, '3'], WOO_ID, null)).to.equal('segment');
     expect(getRecipientType(['3', WOO_ID], WOO_ID, null)).to.equal('segment');
+    expect(getRecipientType([WOO_ID, '3'], WOO_ID, 'all_customers')).to.equal(
+      'segment',
+    );
   });
 
   it('keeps the segment field when the customers list is the first token picked there', () => {
