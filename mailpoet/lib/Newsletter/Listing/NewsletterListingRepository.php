@@ -413,14 +413,11 @@ class NewsletterListingRepository extends ListingRepository {
    * counting only what the Lists column shows: lists that are not deleted.
    */
   public function hasNewslettersInSeveralLists(ListingDefinition $definition): bool {
-    $newsletters = $this->createFilteredQueryBuilder($definition)->select('n.id');
-    $lists = $newsletters->getEntityManager()->createQueryBuilder()
+    $lists = $this->createFilteredQueryBuilder($definition)
       ->select('DISTINCT IDENTITY(listMembership.segment)')
-      ->from(NewsletterSegmentEntity::class, 'listMembership')
+      ->join('n.newsletterSegments', 'listMembership')
       ->join('listMembership.segment', 'listSegment')
-      ->where('listSegment.deletedAt IS NULL')
-      ->andWhere('listMembership.newsletter IN (' . $newsletters->getDQL() . ')')
-      ->setParameters($newsletters->getParameters())
+      ->andWhere('listSegment.deletedAt IS NULL')
       ->setMaxResults(2)
       ->getQuery()
       ->getScalarResult();
