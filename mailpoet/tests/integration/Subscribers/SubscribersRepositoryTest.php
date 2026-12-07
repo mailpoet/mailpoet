@@ -177,6 +177,9 @@ class SubscribersRepositoryTest extends \MailPoetTest {
     $segmentOne = $this->segmentRepository->createOrUpdate('One Delete');
     $this->createSubscriberSegment($segmentOne, $subscriberOne);
     $this->createSubscriberSegment($segmentOne, $subscriberTwo);
+    // A subscriber can be on the WooCommerce Customers list without being flagged
+    // as a WooCommerce user; that membership must not outlive the subscriber.
+    $this->createSubscriberSegment($this->segmentRepository->getWooCommerceSegment(), $subscriberOne);
     $customField = $this->createCustomField('CF');
     $this->createSubscriberCustomField($subscriberOne, $customField);
     $this->createSubscriberCustomField($subscriberTwo, $customField);
@@ -632,6 +635,28 @@ class SubscribersRepositoryTest extends \MailPoetTest {
     $this->assertSame($subscriber3 ? $subscriber3->getId() : null, $stillLinked3->getId());
   }
 
+  public function testRemoveOrphanedSubscribersFromWpSegmentDeletesRelatedRowsOfDeletedSubscribers(): void {
+    $subscriber = $this->createSubscriber('no-email@example.com');
+    $subscriberId = (int)$subscriber->getId();
+    $this->createSubscriberSegment($this->segmentRepository->getWPUsersSegment(), $subscriber);
+    $this->createSubscriberSegment($this->segmentRepository->createOrUpdate('Another list'), $subscriber);
+    $this->createSubscriberCustomField($subscriber, $this->createCustomField('Orphan CF'));
+    $this->createSubscriberTag($subscriber, $this->createTag('Orphan tag'));
+    // A subscriber without an email on the WP Users list is hard-deleted.
+    $this->entityManager->getConnection()->executeStatement(
+      'UPDATE ' . $this->entityManager->getClassMetadata(SubscriberEntity::class)->getTableName() . " SET email = '' WHERE id = :id",
+      ['id' => $subscriberId]
+    );
+
+    $this->repository->removeOrphanedSubscribersFromWpSegment();
+    $this->entityManager->clear();
+
+    verify($this->repository->findOneById($subscriberId))->null();
+    verify($this->subscriberSegmentRepository->findBy(['subscriber' => $subscriberId]))->empty();
+    verify($this->subscriberCustomFieldRepository->findOneBy(['subscriber' => $subscriberId]))->null();
+    verify($this->entityManager->getRepository(SubscriberTagEntity::class)->findOneBy(['subscriber' => $subscriberId]))->null();
+  }
+
   public function testRemoveByWpUserIds(): void {
     $wpUserId1 = $this->tester->createWordPressUser('subscriber1@email.com', 'author');
     $wpUserId2 = $this->tester->createWordPressUser('subscriber2@email.com', 'author');
@@ -747,6 +772,7 @@ class SubscribersRepositoryTest extends \MailPoetTest {
       $this->createSubscriberCustomField($excludedSubscriber, $customField);
       $this->createSubscriberTag($excludedSubscriber, $tag);
     }
+    $this->createSubscriberSegment($this->segmentRepository->getWooCommerceSegment(), $legacyEligible);
     $withoutDates = (new SubscriberFactory())
       ->withEmail('without-dates@example.com')
       ->withStatus(SubscriberEntity::STATUS_UNCONFIRMED)
@@ -762,6 +788,7 @@ class SubscribersRepositoryTest extends \MailPoetTest {
     verify($deletedIds)->equals([$legacyEligible->getId(), $resentEligible->getId()]);
     verify($this->repository->findOneById($legacyEligible->getId()))->null();
     verify($this->repository->findOneById($resentEligible->getId()))->null();
+    verify($this->subscriberSegmentRepository->findOneBy(['subscriber' => $legacyEligible->getId()]))->null();
     foreach ([$recentResent, $recentCreated, $recentSubscribed, $subscribed, $trashed, $wpLinked, $wooLinked, $withoutDates] as $subscriber) {
       verify($this->repository->findOneById($subscriber->getId()))->notNull();
     }
