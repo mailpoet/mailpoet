@@ -5,6 +5,7 @@ namespace MailPoet\Util\Notices;
 use Codeception\Stub\Expected;
 use Codeception\Util\Stub;
 use MailPoet\Captcha\CaptchaDisabledNotice;
+use MailPoet\Config\PremiumInstallState;
 use MailPoet\Config\ServicesChecker;
 use MailPoet\Cron\CronHelper;
 use MailPoet\Mailer\MailerFactory;
@@ -215,7 +216,8 @@ class PermanentNoticesTest extends \MailPoetTest {
       $this->diContainer->get(NewslettersRepository::class),
       $this->diContainer->get(CaptchaDisabledNotice::class),
       $pausedNotice ?? $this->diContainer->get(SenderDomainPausedCampaignsNotice::class),
-      $sendingNotice ?? $this->diContainer->get(NonProductionSendingNotice::class)
+      $sendingNotice ?? $this->diContainer->get(NonProductionSendingNotice::class),
+      $this->diContainer->get(PremiumInstallState::class)
     );
   }
 }

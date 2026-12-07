@@ -11,6 +11,7 @@ use MailPoet\API\JSON\AjaxErrorMessages;
 use MailPoet\Config\AccessControl;
 use MailPoet\Config\Env;
 use MailPoet\Config\Installer;
+use MailPoet\Config\PremiumInstallState;
 use MailPoet\Config\ServicesChecker;
 use MailPoet\EmailEditor\Integrations\MailPoet\EmailEditor as EditorInitController;
 use MailPoet\EmailEditor\Integrations\MailPoet\EmailPresets\EmailPresetPostType;
@@ -28,6 +29,7 @@ use MailPoet\Util\FreeDomains;
 use MailPoet\Util\License\Features\CapabilitiesManager;
 use MailPoet\Util\License\Features\Subscribers as SubscribersFeature;
 use MailPoet\WP\Functions as WPFunctions;
+use MailPoet\WPCOM\DotcomHelperFunctions;
 
 class EditorPageRenderer {
   private WPFunctions $wp;
@@ -70,6 +72,10 @@ class EditorPageRenderer {
 
   private EmailPresetPostType $emailPresetPostType;
 
+  private PremiumInstallState $premiumInstallState;
+
+  private DotcomHelperFunctions $dotcomHelperFunctions;
+
   public function __construct(
     WPFunctions $wp,
     CdnAssetUrl $cdnAssetUrl,
@@ -87,7 +93,9 @@ class EditorPageRenderer {
     CapabilitiesManager $capabilitiesManager,
     TrackingConsentController $trackingConsentController,
     AjaxErrorMessages $ajaxErrorMessages,
-    EmailPresetPostType $emailPresetPostType
+    EmailPresetPostType $emailPresetPostType,
+    PremiumInstallState $premiumInstallState,
+    DotcomHelperFunctions $dotcomHelperFunctions
   ) {
     $this->wp = $wp;
     $this->settingsController = Email_Editor_Container::container()->get(Settings_Controller::class);
@@ -109,6 +117,8 @@ class EditorPageRenderer {
     $this->trackingConsentController = $trackingConsentController;
     $this->ajaxErrorMessages = $ajaxErrorMessages;
     $this->emailPresetPostType = $emailPresetPostType;
+    $this->premiumInstallState = $premiumInstallState;
+    $this->dotcomHelperFunctions = $dotcomHelperFunctions;
   }
 
   public function render() {
@@ -223,9 +233,14 @@ class EditorPageRenderer {
     // some of these values are used by the powered by mailpoet block: mailpoet/assets/js/src/mailpoet-custom-email-editor-blocks/powered-by-mailpoet/
     $installer = new Installer(Installer::PREMIUM_PLUGIN_SLUG);
     $inline_script_data = [
+      'mailpoet_version' => MAILPOET_VERSION,
       'mailpoet_premium_plugin_installed' => Installer::isPluginInstalled(Installer::PREMIUM_PLUGIN_SLUG),
       'mailpoet_premium_active' => $this->servicesChecker->isPremiumPluginActive(),
       'mailpoet_premium_plugin_activation_url' => $installer->generatePluginActivationUrl(Installer::PREMIUM_PLUGIN_PATH),
+      'mailpoet_premium_install_blocker' => $this->premiumInstallState->getInstallBlocker(),
+      'mailpoet_premium_plugin_version' => $this->premiumInstallState->getInstalledPremiumVersion(),
+      'mailpoet_premium_plugin_out_of_date' => $this->premiumInstallState->isPremiumOutOfDate(),
+      'mailpoet_is_dotcom' => $this->dotcomHelperFunctions->isDotcom(),
       'mailpoet_has_valid_api_key' => $this->subscribersFeature->hasValidApiKey(),
       'mailpoet_has_valid_premium_key' => $this->subscribersFeature->hasValidPremiumKey(),
       'mailpoet_has_premium_support' => $this->subscribersFeature->hasPremiumSupport(),
@@ -370,7 +385,6 @@ JS;
         window.mailpoet_analytics_public_id = '<?php echo esc_js($publicId); ?>';
         window.mailpoet_analytics_new_public_id = <?php echo wp_json_encode($isPublicIdNew, JSON_HEX_TAG | JSON_UNESCAPED_SLASHES); ?>;
         window.mailpoet_3rd_party_libs_enabled = <?php echo wp_json_encode($libs3rdPartyEnabled, JSON_HEX_TAG | JSON_UNESCAPED_SLASHES); ?>;
-        window.mailpoet_version = '<?php echo esc_js(MAILPOET_VERSION); ?>';
         window.mailpoet_premium_version = '<?php echo esc_js((defined('MAILPOET_PREMIUM_VERSION')) ? MAILPOET_PREMIUM_VERSION : ''); ?>';
       </script>
     <?php

@@ -45,6 +45,7 @@
   var mailpoet_urls = <%= json_encode(urls) %>;
   var mailpoet_premium_version = <%= json_encode(mailpoet_premium_version()) %>;
   var mailpoet_main_page_slug =   <%= json_encode(main_page) %>;
+  var mailpoet_current_page = <%= json_encode(current_page) %>;
   var mailpoet_3rd_party_libs_enabled = <%= is_loading_3rd_party_enabled() | json_encode %>;
   var mailpoet_analytics_enabled = <%= is_analytics_enabled() | json_encode %>;
   var mailpoet_analytics_public_id = <%= json_encode(get_analytics_public_id()) %>;
@@ -86,6 +87,9 @@
   var mailpoet_premium_plugin_installed = <%= json_encode(premium_plugin_installed) %>;
   var mailpoet_premium_active = <%= json_encode(premium_plugin_active) %>;
   var mailpoet_premium_plugin_activation_url = <%= json_encode(premium_plugin_activation_url) %>;
+  var mailpoet_premium_install_blocker = <%= json_encode(premium_install_blocker) %>;
+  var mailpoet_premium_plugin_version = <%= json_encode(premium_plugin_version) %>;
+  var mailpoet_premium_plugin_out_of_date = <%= json_encode(premium_plugin_out_of_date) %>;
   var mailpoet_has_valid_api_key = <%= json_encode(has_valid_api_key) %>;
   var mailpoet_has_valid_premium_key = <%= json_encode(has_valid_premium_key) %>;
   var mailpoet_has_premium_support = <%= json_encode(has_premium_support) %>;
