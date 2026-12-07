@@ -266,8 +266,6 @@ class SubscribersRepository extends Repository {
 
     $count = 0;
     $this->entityManager->transactional(function (EntityManager $entityManager) use ($ids, &$count) {
-      $this->removeSubscribersRelatedRows($ids);
-
       $queryBuilder = $entityManager->createQueryBuilder();
       $count = $queryBuilder->delete(SubscriberEntity::class, 's')
         ->where('s.id IN (:ids)')
@@ -275,6 +273,8 @@ class SubscribersRepository extends Repository {
         ->andWhere('s.isWoocommerceUser = false')
         ->setParameter('ids', $ids)
         ->getQuery()->execute();
+
+      $this->removeRelatedRowsOfDeletedSubscribers($ids);
     });
 
     $this->changesNotifier->subscribersDeleted($ids);
@@ -703,8 +703,6 @@ class SubscribersRepository extends Repository {
         return;
       }
 
-      $this->removeSubscribersRelatedRows($deletedIds);
-
       $deletedCount = (int)$entityManager->getConnection()->executeStatement(
         "DELETE FROM $subscriberTable
          WHERE `id` IN (:ids)
@@ -722,6 +720,8 @@ class SubscribersRepository extends Repository {
       if ($deletedCount !== count($deletedIds)) {
         throw new \RuntimeException('Unconfirmed subscribers cleanup deleted an unexpected number of rows.');
       }
+
+      $this->removeRelatedRowsOfDeletedSubscribers($deletedIds);
     });
 
     if (!empty($deletedIds)) {
@@ -1226,12 +1226,7 @@ class SubscribersRepository extends Repository {
     $this->entityManager->wrapInTransaction(function () use ($segmentId, $subscribersTable, $subscriberSegmentsTable, $segmentsTable, $deletedAt, $wpdb, &$affectedIds): void {
       // Hard-delete broken subscribers in the WP-Users segment when they have no
       // email, or when they have no WP user ID and no other list to belong to.
-      // Their related rows go first: a membership left behind still counts on the list.
-      $brokenIds = $this->entityManager->getConnection()->executeQuery(
-        "SELECT DISTINCT s.id
-         FROM {$subscribersTable} s
-         INNER JOIN {$subscriberSegmentsTable} ss ON s.id = ss.subscriber_id
-         WHERE ss.segment_id = :segmentId
+      $brokenCondition = "ss.segment_id = :segmentId
            AND (
              s.email = ''
              OR (
@@ -1245,25 +1240,32 @@ class SubscribersRepository extends Repository {
                    AND seg.deleted_at IS NULL
                )
              )
-           )",
-        [
-          'segmentId' => $segmentId,
-          'wpType' => SegmentEntity::TYPE_WP_USERS,
-        ],
-        [
-          'segmentId' => ParameterType::INTEGER,
-          'wpType' => ParameterType::STRING,
-        ]
+           )";
+      $brokenParams = [
+        'segmentId' => $segmentId,
+        'wpType' => SegmentEntity::TYPE_WP_USERS,
+      ];
+      $brokenTypes = [
+        'segmentId' => ParameterType::INTEGER,
+        'wpType' => ParameterType::STRING,
+      ];
+      $brokenIds = $this->entityManager->getConnection()->executeQuery(
+        "SELECT DISTINCT s.id
+         FROM {$subscribersTable} s
+         INNER JOIN {$subscriberSegmentsTable} ss ON s.id = ss.subscriber_id
+         WHERE {$brokenCondition}",
+        $brokenParams,
+        $brokenTypes
       )->fetchFirstColumn();
-      $brokenIds = array_map(fn($id): int => $this->toInt($id), $brokenIds);
-      if ($brokenIds !== []) {
-        $this->removeSubscribersRelatedRows($brokenIds);
-        $this->entityManager->getConnection()->executeStatement(
-          "DELETE FROM {$subscribersTable} WHERE id IN (:ids)",
-          ['ids' => $brokenIds],
-          ['ids' => ArrayParameterType::INTEGER]
-        );
-      }
+      $this->entityManager->getConnection()->executeStatement(
+        "DELETE s
+         FROM {$subscribersTable} s
+         INNER JOIN {$subscriberSegmentsTable} ss ON s.id = ss.subscriber_id
+         WHERE {$brokenCondition}",
+        $brokenParams,
+        $brokenTypes
+      );
+      $this->removeRelatedRowsOfDeletedSubscribers(array_map(fn($id): int => $this->toInt($id), $brokenIds));
 
       // Trash subscribers whose WP user is gone, who are only on the WP-Users list,
       // and who are not WC customers — they have nowhere left to belong, but we keep
@@ -1370,13 +1372,13 @@ class SubscribersRepository extends Repository {
 
     $count = 0;
     $this->entityManager->transactional(function (EntityManager $entityManager) use ($subscriberIds, &$count) {
-      $this->removeSubscribersRelatedRows($subscriberIds);
-
       $count = $entityManager->createQueryBuilder()
         ->delete(SubscriberEntity::class, 's')
         ->where('s.id IN (:ids)')
         ->setParameter('ids', $subscriberIds)
         ->getQuery()->execute();
+
+      $this->removeRelatedRowsOfDeletedSubscribers($subscriberIds);
     });
 
     $this->changesNotifier->subscribersDeleted($subscriberIds);
@@ -1386,12 +1388,22 @@ class SubscribersRepository extends Repository {
   }
 
   /**
-   * Removes rows in tables related to the given subscribers so no orphans are
-   * left behind after the subscribers themselves are deleted. Unlike
-   * removeSubscribersFromAllSegments() this removes every segment membership
-   * regardless of segment type, since the subscribers are being fully removed.
+   * Call after deleting subscribers. Removes the related rows (every list
+   * membership, custom fields, tags) of those candidates that no longer exist,
+   * so nothing is left behind. A candidate whose delete conditions stopped
+   * matching in the meantime still exists and keeps its rows.
    */
-  private function removeSubscribersRelatedRows(array $subscriberIds): void {
+  private function removeRelatedRowsOfDeletedSubscribers(array $candidateIds): void {
+    if (empty($candidateIds)) {
+      return;
+    }
+    $subscribersTable = $this->entityManager->getClassMetadata(SubscriberEntity::class)->getTableName();
+    $existingIds = array_map(fn($id): int => $this->toInt($id), $this->entityManager->getConnection()->executeQuery(
+      "SELECT id FROM {$subscribersTable} WHERE id IN (:ids)",
+      ['ids' => $candidateIds],
+      ['ids' => ArrayParameterType::INTEGER]
+    )->fetchFirstColumn());
+    $subscriberIds = array_values(array_diff($candidateIds, $existingIds));
     if (empty($subscriberIds)) {
       return;
     }
