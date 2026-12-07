@@ -249,6 +249,9 @@ export function useRecipients(): UseRecipients {
       })
       .filter((id): id is string => id !== null);
 
+    // Picking in the field is a segment choice, even when "Send to a segment"
+    // was only the default.
+    setChosenRecipientType('segment');
     updateSegmentIds(segmentIds);
   };
 
