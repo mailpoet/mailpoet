@@ -21,7 +21,7 @@ function trackWhenMixpanelIsReady(win: MixpanelWindow): void {
     return;
   }
   // Mixpanel drops events until it loads. After the limit we send anyway so Tracks still gets it.
-  let waitedMs = 0;
+  const deadline = Date.now() + mixpanelWaitLimitMs;
   let timer: ReturnType<typeof setInterval> | undefined;
   const settle = (leavingPage?: Event) => {
     clearInterval(timer);
@@ -32,8 +32,7 @@ function trackWhenMixpanelIsReady(win: MixpanelWindow): void {
     }
   };
   timer = setInterval(() => {
-    waitedMs += mixpanelPollIntervalMs;
-    if (win.mixpanelIsLoaded || waitedMs >= mixpanelWaitLimitMs) {
+    if (win.mixpanelIsLoaded || Date.now() >= deadline) {
       settle();
     }
   }, mixpanelPollIntervalMs);
