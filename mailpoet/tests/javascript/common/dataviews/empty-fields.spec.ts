@@ -41,6 +41,20 @@ describe('DataViews columns hidden while empty', () => {
     });
   });
 
+  it('puts an empty column the merchant turns on back where it was', () => {
+    // DataViews adds a column turned on in the view options at the end.
+    const result = applyFieldsChange({
+      storedFields: ['segments', 'type'],
+      nextFields: ['type', 'segments'],
+      emptyFieldIds: ['segments'],
+      shownFieldIds: [],
+    });
+    expect(result).to.deep.equal({
+      fields: ['segments', 'type'],
+      shownFieldIds: ['segments'],
+    });
+  });
+
   it('forgets a column the merchant turns off again', () => {
     const result = applyFieldsChange({
       storedFields: ['status', 'tags'],
