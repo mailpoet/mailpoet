@@ -195,6 +195,15 @@ export function getDataViewsPreference<T>(
     view.mediaField = mediaField;
   }
 
+  // A column the view now shows in the title cell (e.g. a description moved
+  // below the title) would otherwise render twice for views saved before.
+  view.fields = view.fields?.filter(
+    (field) =>
+      field !== view.titleField &&
+      field !== view.descriptionField &&
+      field !== view.mediaField,
+  );
+
   // A title field that can't be hidden is also locked in View options, so a
   // showTitle: false saved before the lock would hide it with no way back.
   const isTitleLocked = fields?.some(
