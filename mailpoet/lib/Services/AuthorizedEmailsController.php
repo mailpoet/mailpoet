@@ -19,7 +19,6 @@ class AuthorizedEmailsController {
   const AUTHORIZED_EMAIL_ADDRESSES_API_TYPE_PENDING = 'pending';
   const AUTHORIZED_EMAIL_ADDRESSES_API_TYPE_ALL = 'all';
   const AUTHORIZED_EMAIL_ERROR_ALREADY_AUTHORIZED = 'Email address is already authorized';
-  const AUTHORIZED_EMAIL_ERROR_PENDING_CONFIRMATION = 'Email address is pending confirmation';
 
   const AUTHORIZED_EMAILS_KEY = 'mailpoet_authorized_email_addresses';
   const AUTHORIZED_EMAILS_RELOAD_FAILED_KEY = 'mailpoet_authorized_email_addresses_reload_failed';
@@ -146,13 +145,6 @@ class AuthorizedEmailsController {
 
     if ($isAuthorized) {
       throw new \InvalidArgumentException(self::AUTHORIZED_EMAIL_ERROR_ALREADY_AUTHORIZED);
-    }
-
-    $pendingEmails = isset($allEmails[self::AUTHORIZED_EMAIL_ADDRESSES_API_TYPE_PENDING]) ? $allEmails[self::AUTHORIZED_EMAIL_ADDRESSES_API_TYPE_PENDING] : [];
-    $isPending = $this->validateAuthorizedEmail($pendingEmails, $email);
-
-    if ($isPending) {
-      throw new \InvalidArgumentException(self::AUTHORIZED_EMAIL_ERROR_PENDING_CONFIRMATION);
     }
 
     $response = $this->bridge->createAuthorizedEmailAddress($email);
