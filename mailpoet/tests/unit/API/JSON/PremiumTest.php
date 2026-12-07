@@ -36,6 +36,7 @@ class PremiumTest extends \MailPoetUnitTest {
       'url' => 'https://release.mailpoet.com/downloads/mailpoet-premium/5.47.0/mailpoet-premium.zip',
       'api_key' => 'premium-key',
       'upload_url' => 'https://example.com/wp-admin/plugin-install.php?tab=upload',
+      'plugins_url' => 'https://example.com/wp-admin/plugins.php',
       'is_dotcom' => false,
     ]);
   }

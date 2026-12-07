@@ -43,6 +43,9 @@ export const getPremiumDownloadCopy = () => ({
       'On the upload screen, choose the zip and click Install Now. When WordPress asks, choose <strong>Replace current with uploaded</strong>.',
       'mailpoet',
     ),
+  updateOnPluginsScreen:
+    // translators: "Plugins screen" is WordPress's list of installed plugins. Keep the <a> tags, they link to it.
+    __('You can also update it on the <a>Plugins screen</a>.', 'mailpoet'),
   openUploadScreen: __('Open the upload screen', 'mailpoet'),
   opensInNewTab: __('(opens in a new tab)', 'mailpoet'),
   step2Done:
