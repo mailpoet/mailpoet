@@ -320,10 +320,15 @@ class Initializer {
     $this->emailEditorBootstrap->init();
     $this->setupAbilities();
 
+    $pluginActivatedHook = new PluginActivatedHook(new DeferredAdminNotices);
     $this->wpFunctions->addAction('activated_plugin', [
-      new PluginActivatedHook(new DeferredAdminNotices),
+      $pluginActivatedHook,
       'action',
     ], 10, 2);
+    $this->wpFunctions->addFilter('install_plugin_complete_actions', [
+      $pluginActivatedHook,
+      'filterInstallCompleteActions',
+    ], 10, 3);
 
     $this->wpFunctions->addAction('plugins_loaded', [
       $this,

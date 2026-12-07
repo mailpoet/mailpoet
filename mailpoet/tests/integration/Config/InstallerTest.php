@@ -136,4 +136,17 @@ class InstallerTest extends \MailPoetTest {
     verify(Installer::isPluginInstalled(Env::$pluginName))->true();
     verify(Installer::isPluginInstalled('some-non-existent-plugin-123'))->false();
   }
+
+  public function testItAddsTheReturnMarkerOnlyToThePremiumActivationUrl() {
+    $premiumUrl = $this->installer->generatePluginActivationUrl('mailpoet-premium/mailpoet-premium.php');
+    parse_str((string)parse_url($premiumUrl, PHP_URL_QUERY), $premiumQuery);
+    verify($premiumQuery['mailpoet_premium_return'] ?? null)->same('1');
+    verify($premiumQuery['plugin'])->same('mailpoet-premium/mailpoet-premium.php');
+    $nonce = $premiumQuery['_wpnonce'];
+    $this->assertIsString($nonce);
+    verify(wp_verify_nonce($nonce, 'activate-plugin_mailpoet-premium/mailpoet-premium.php'))->same(1);
+
+    $otherUrl = $this->installer->generatePluginActivationUrl('some-plugin/some-plugin.php');
+    verify($otherUrl)->stringNotContainsString('mailpoet_premium_return');
+  }
 }

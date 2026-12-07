@@ -5,6 +5,7 @@ namespace MailPoet\Util\Notices;
 use MailPoet\Captcha\CaptchaDisabledNotice;
 use MailPoet\Config\AccessControl;
 use MailPoet\Config\Menu;
+use MailPoet\Config\PremiumInstallState;
 use MailPoet\Config\ServicesChecker;
 use MailPoet\Cron\CronHelper;
 use MailPoet\Mailer\MailerFactory;
@@ -110,7 +111,8 @@ class PermanentNotices {
     NewslettersRepository $newslettersRepository,
     CaptchaDisabledNotice $captchaDisabledNotice,
     SenderDomainPausedCampaignsNotice $senderDomainPausedCampaignsNotice,
-    NonProductionSendingNotice $nonProductionSendingNotice
+    NonProductionSendingNotice $nonProductionSendingNotice,
+    PremiumInstallState $premiumInstallState
   ) {
     $this->wp = $wp;
     $this->phpVersionWarnings = new PHPVersionWarnings($wp);
@@ -127,7 +129,7 @@ class PermanentNotices {
     $this->disabledWPCronNotice = new DisabledWPCronNotice($wp, $cronHelper, $settings);
     $this->pendingApprovalNotice = new PendingApprovalNotice($settings, $wp);
     $this->woocommerceVersionWarning = new WooCommerceVersionWarning($wp);
-    $this->premiumFeaturesAvailableNotice = new PremiumFeaturesAvailableNotice($subscribersFeature, $serviceChecker, $wp);
+    $this->premiumFeaturesAvailableNotice = new PremiumFeaturesAvailableNotice($subscribersFeature, $serviceChecker, $wp, $premiumInstallState);
     $this->databaseEngineNotice = new DatabaseEngineNotice($wp, $entityManager);
     $this->iisServerNotice = new IISServerNotice($wp);
     $this->wordPressPlaygroundNotice = new WordPressPlaygroundNotice();
