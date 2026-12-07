@@ -1257,15 +1257,20 @@ class SubscribersRepository extends Repository {
         $brokenParams,
         $brokenTypes
       )->fetchFirstColumn();
-      $this->entityManager->getConnection()->executeStatement(
-        "DELETE s
-         FROM {$subscribersTable} s
-         INNER JOIN {$subscriberSegmentsTable} ss ON s.id = ss.subscriber_id
-         WHERE {$brokenCondition}",
-        $brokenParams,
-        $brokenTypes
-      );
-      $this->removeRelatedRowsOfDeletedSubscribers(array_map(fn($id): int => $this->toInt($id), $brokenIds));
+      $brokenIds = array_map(fn($id): int => $this->toInt($id), $brokenIds);
+      if ($brokenIds !== []) {
+        // Only the subscribers read above, and only if they still match, so every
+        // deleted subscriber's related rows are removed below.
+        $this->entityManager->getConnection()->executeStatement(
+          "DELETE s
+           FROM {$subscribersTable} s
+           INNER JOIN {$subscriberSegmentsTable} ss ON s.id = ss.subscriber_id
+           WHERE s.id IN (:brokenIds) AND {$brokenCondition}",
+          $brokenParams + ['brokenIds' => $brokenIds],
+          $brokenTypes + ['brokenIds' => ArrayParameterType::INTEGER]
+        );
+        $this->removeRelatedRowsOfDeletedSubscribers($brokenIds);
+      }
 
       // Trash subscribers whose WP user is gone, who are only on the WP-Users list,
       // and who are not WC customers — they have nowhere left to belong, but we keep
