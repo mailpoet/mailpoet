@@ -1,15 +1,56 @@
 import { __ } from '@wordpress/i18n';
 import { MailPoet } from 'mailpoet';
 import { useState } from 'react';
+import {
+  getAskIntroCopy,
+  getPremiumDownloadCopy,
+  getPremiumUpdateIntro,
+} from './download-copy';
 
 const {
   currentWpUserEmail,
   MailPoetComUrlFactory: { getPurchasePlanUrl, getUpgradeUrl },
-  premiumPluginActivationUrl,
 } = MailPoet;
 
 export const premiumFeaturesEnabled =
   MailPoet.hasValidPremiumKey && !MailPoet.subscribersLimitReached;
+
+export type PremiumPluginStatus = {
+  premium_plugin_installed: boolean;
+  premium_plugin_active: boolean;
+  premium_plugin_activation_url: string;
+  premium_plugin_version: string | null;
+  premium_plugin_out_of_date: boolean;
+};
+
+export type PremiumInstallBlocker = 'no_permission' | 'host_blocked' | null;
+
+export type PremiumDownloadAction = {
+  type: 'download';
+  variant: 'install' | 'update';
+  startStep: 1 | 3;
+  canDownload: boolean;
+  activationUrl: string;
+  onStatus: (status: PremiumPluginStatus) => void;
+  onForbidden: () => void;
+};
+
+export type PremiumDotcomAction = {
+  type: 'dotcom';
+  installed: boolean;
+  activationUrl: string;
+  onStatus: (status: PremiumPluginStatus) => void;
+};
+
+export type PremiumAskAction = {
+  type: 'ask';
+  who: 'admin' | 'host';
+  reason: 'install' | 'update' | 'activate';
+};
+
+export type PremiumReloadAction = {
+  type: 'reload';
+};
 
 export type UpgradeInfo = {
   title: string;
@@ -17,18 +58,39 @@ export type UpgradeInfo = {
   cta: string;
   action:
     | string
-    | {
-        handler: () => Promise<unknown>;
-        busy: string;
-        success: string;
-        successHandler: () => void;
-        error: string;
-      };
+    | PremiumDownloadAction
+    | PremiumDotcomAction
+    | PremiumAskAction
+    | PremiumReloadAction;
+  clickEvent?: string;
 };
+
+export const premiumInstallEvents = {
+  downloadClicked: 'Premium download clicked',
+  uploadScreenOpened: 'Premium upload screen opened',
+  activateClicked: 'Premium activate clicked',
+  activated: 'Premium activated',
+};
+
+export const trackUpgradeClick = (upgradeInfo: UpgradeInfo): void => {
+  if (upgradeInfo.clickEvent) {
+    MailPoet.trackEvent(upgradeInfo.clickEvent);
+  }
+};
+
+export const isUpgradeUrlAction = (
+  action: UpgradeInfo['action'],
+): action is string => typeof action === 'string';
 
 export type Data = {
   premiumInstalled?: boolean;
   premiumActive?: boolean;
+  premiumActivationUrl?: string;
+  premiumOutOfDate?: boolean;
+  premiumVersion?: string | null;
+  premiumInstallBlocker?: PremiumInstallBlocker;
+  isDotcom?: boolean;
+  freeVersion?: string;
   hasValidApiKey?: boolean;
   hasValidPremiumKey?: boolean;
   pluginPartialKey?: string;
@@ -42,18 +104,27 @@ export type UtmParams = {
   utm_campaign?: string;
 };
 
-const requestPremiumApi = async (action: string): Promise<unknown> =>
-  MailPoet.Ajax.post({
-    api_version: MailPoet.apiVersion,
-    endpoint: 'premium',
-    action,
-  });
+export type PremiumStatusHandlers = {
+  onStatus: (status: PremiumPluginStatus) => void;
+  onForbidden: () => void;
+};
+
+const noStatusHandlers: PremiumStatusHandlers = {
+  onStatus: () => undefined,
+  onForbidden: () => undefined,
+};
 
 // See: https://mailpoet.atlassian.net/browse/MAILPOET-4416
 export const getUpgradeInfo = (
   {
     premiumInstalled = MailPoet.isPremiumPluginInstalled,
     premiumActive = MailPoet.premiumActive,
+    premiumActivationUrl = MailPoet.premiumPluginActivationUrl,
+    premiumOutOfDate = MailPoet.premiumPluginOutOfDate,
+    premiumVersion = MailPoet.premiumPluginVersion,
+    premiumInstallBlocker = MailPoet.premiumInstallBlocker,
+    isDotcom = MailPoet.isDotcom,
+    freeVersion = MailPoet.version,
     hasValidApiKey = MailPoet.hasValidApiKey,
     hasValidPremiumKey = !!MailPoet.hasValidPremiumKey,
     pluginPartialKey = MailPoet.pluginPartialKey,
@@ -62,7 +133,7 @@ export const getUpgradeInfo = (
     capabilities = {},
   }: Data = {},
   utmParams: UtmParams = undefined,
-  onPremiumInstalled?: () => void,
+  handlers: PremiumStatusHandlers = noStatusHandlers,
 ): UpgradeInfo => {
   const utm = utmParams ? { utm_source: 'plugin', ...utmParams } : undefined;
   const upgradeParams = { s: subscribersCount, capabilities };
@@ -105,39 +176,88 @@ export const getUpgradeInfo = (
     };
   }
 
-  // d. User is eligible for premium features but doesn't have the premium plugin downloaded.
+  // d. User is eligible for premium features but Premium is missing, out of date or inactive.
+  // Free MailPoet never installs it: the merchant downloads the zip and uploads it.
+  const copy = getPremiumDownloadCopy();
+  if (hasValidPremiumKey && isDotcom && !premiumActive) {
+    return {
+      title: copy.installTitle,
+      info: premiumInstalled ? copy.step3Installed : copy.dotcomBody,
+      cta: premiumInstalled ? copy.activate : copy.installOnDotcom,
+      action: {
+        type: 'dotcom',
+        installed: !!premiumInstalled,
+        activationUrl: premiumActivationUrl,
+        onStatus: handlers.onStatus,
+      },
+    };
+  }
+
+  const needsZip = !premiumInstalled || !!premiumOutOfDate;
+  const cannotActivate =
+    premiumInstalled &&
+    !premiumActive &&
+    premiumInstallBlocker === 'no_permission';
+  if (
+    hasValidPremiumKey &&
+    !isDotcom &&
+    premiumInstallBlocker &&
+    (needsZip || cannotActivate)
+  ) {
+    const who = premiumInstallBlocker === 'host_blocked' ? 'host' : 'admin';
+    let reason: PremiumAskAction['reason'] = 'install';
+    if (premiumInstalled && premiumOutOfDate) {
+      reason = 'update';
+    } else if (cannotActivate) {
+      reason = 'activate';
+    }
+    const askCopy = getAskIntroCopy(who, reason);
+    return {
+      title: askCopy.title,
+      info: askCopy.info,
+      cta: askCopy.title,
+      action: { type: 'ask', who, reason },
+    };
+  }
+
+  const downloadAction = (
+    variant: PremiumDownloadAction['variant'],
+    startStep: PremiumDownloadAction['startStep'],
+  ): PremiumDownloadAction => ({
+    type: 'download',
+    variant,
+    startStep,
+    canDownload: !premiumInstallBlocker,
+    activationUrl: premiumActivationUrl,
+    onStatus: handlers.onStatus,
+    onForbidden: handlers.onForbidden,
+  });
+
+  if (hasValidPremiumKey && !isDotcom && premiumInstalled && premiumOutOfDate) {
+    return {
+      title: copy.updateTitle,
+      info: getPremiumUpdateIntro(premiumVersion, freeVersion),
+      cta: copy.updateTitle,
+      action: downloadAction('update', 1),
+    };
+  }
+
   if (hasValidPremiumKey && !premiumInstalled) {
     return {
-      title: __('Download the MailPoet Premium plugin', 'mailpoet'),
-      info: __('Please download the MailPoet Premium plugin.', 'mailpoet'),
-      cta: __('Download', 'mailpoet'),
-      action: {
-        handler: async () => {
-          await requestPremiumApi('installPlugin');
-          onPremiumInstalled();
-        },
-        busy: __('Downloading…', 'mailpoet'),
-        success: __('Activate', 'mailpoet'),
-        successHandler: () =>
-          window.open(premiumPluginActivationUrl, '_blank').focus(),
-        error: __('Plugin installation failed.', 'mailpoet'),
-      },
+      title: copy.installTitle,
+      info: copy.installIntro,
+      cta: copy.installTitle,
+      action: downloadAction('install', 1),
     };
   }
 
   // e. User is eligible for premium features but doesn't have the premium plugin activated.
   if (hasValidPremiumKey && !premiumActive) {
     return {
-      title: __('Activate the MailPoet Premium plugin', 'mailpoet'),
-      info: __('Please activate the MailPoet Premium plugin.', 'mailpoet'),
-      cta: __('Activate', 'mailpoet'),
-      action: {
-        handler: async () => requestPremiumApi('activatePlugin'),
-        busy: __('Activating…', 'mailpoet'),
-        success: __('Reload the page', 'mailpoet'),
-        successHandler: () => window.location.reload(),
-        error: __('Plugin activation failed.', 'mailpoet'),
-      },
+      title: copy.installTitle,
+      info: copy.installIntro,
+      cta: copy.activate,
+      action: downloadAction('install', 3),
     };
   }
 
@@ -191,12 +311,14 @@ export const getUpgradeInfo = (
   // g. All of the above conditions were met, the premium plugin is already active.
   return {
     title: __('MailPoet Premium is active', 'mailpoet'),
-    info: __(
-      'The MailPoet Premium plugin was activated. Please reload the page.',
-      'mailpoet',
-    ),
+    info:
+      // translators: "this page" is the MailPoet page behind the dialog.
+      __(
+        'MailPoet Premium is active. Reload this page to use its features.',
+        'mailpoet',
+      ),
     cta: __('Reload the page', 'mailpoet'),
-    action: window.location.href,
+    action: { type: 'reload' },
   };
 };
 
@@ -204,17 +326,27 @@ export const useUpgradeInfo = (
   data: Data = {},
   utmParams: UtmParams = undefined,
 ): UpgradeInfo => {
-  // update info via "onInstalled" callback when premium plugin is installed
+  // The status check runs while the modal is open, so the info follows what it finds.
   const [info, setInfo] = useState(() => {
-    const onInstalled = () =>
-      setInfo(
-        getUpgradeInfo(
-          { ...data, premiumInstalled: true },
-          utmParams,
-          onInstalled,
-        ),
-      );
-    return getUpgradeInfo(data, utmParams, onInstalled);
+    let current = data;
+    const handlers: PremiumStatusHandlers = {
+      onStatus: (status) => {
+        current = {
+          ...current,
+          premiumInstalled: status.premium_plugin_installed,
+          premiumActive: status.premium_plugin_active,
+          premiumActivationUrl: status.premium_plugin_activation_url,
+          premiumVersion: status.premium_plugin_version,
+          premiumOutOfDate: status.premium_plugin_out_of_date,
+        };
+        setInfo(getUpgradeInfo(current, utmParams, handlers));
+      },
+      onForbidden: () => {
+        current = { ...current, premiumInstallBlocker: 'no_permission' };
+        setInfo(getUpgradeInfo(current, utmParams, handlers));
+      },
+    };
+    return getUpgradeInfo(data, utmParams, handlers);
   });
   return info;
 };

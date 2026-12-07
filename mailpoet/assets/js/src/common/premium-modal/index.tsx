@@ -4,21 +4,16 @@ import {
   FocusEvent,
   KeyboardEvent,
   MouseEvent,
-  useCallback,
-  useEffect,
-  useState,
 } from 'react';
-import {
-  __experimentalText as Text,
-  Button,
-  Modal,
-} from '@wordpress/components';
+import { Button, Modal } from '@wordpress/components';
 import { __ } from '@wordpress/i18n';
 import { MailPoet } from 'mailpoet';
-import { isErrorResponse } from '../../ajax';
+import { PremiumAskForInstall } from './ask-for-install';
+import { PremiumDotcomInstall, PremiumDownloadSteps } from './download-steps';
 import {
   Data,
   premiumFeaturesEnabled,
+  trackUpgradeClick,
   UpgradeInfo,
   useUpgradeInfo,
   UtmParams,
@@ -39,21 +34,67 @@ type Props = Omit<
   tracking?: UtmParams;
 };
 
-type State = undefined | 'busy' | 'success' | 'error';
-
-const getCta = (state: State, upgradeInfo: UpgradeInfo): string => {
-  const { action, cta } = upgradeInfo;
-  if (typeof action === 'string') {
-    return cta;
-  }
-  if (state === 'busy') {
-    return action.busy;
-  }
-  if (state === 'success') {
-    return action.success;
-  }
-  return cta;
+type ActionProps = {
+  upgradeInfo: UpgradeInfo;
+  onRequestClose: Props['onRequestClose'];
+  freeVersion?: string;
 };
+
+function PremiumModalAction({
+  upgradeInfo,
+  onRequestClose,
+  freeVersion,
+}: ActionProps): JSX.Element | null {
+  const { action } = upgradeInfo;
+
+  if (typeof action === 'string') {
+    return (
+      <div className="mailpoet-premium-modal-footer">
+        <Button variant="tertiary" onClick={onRequestClose}>
+          {__('Cancel', 'mailpoet')}
+        </Button>
+        <Button
+          variant="primary"
+          href={action}
+          onClick={() => trackUpgradeClick(upgradeInfo)}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          {upgradeInfo.cta}
+        </Button>
+      </div>
+    );
+  }
+
+  switch (action.type) {
+    case 'download':
+      return <PremiumDownloadSteps key={action.variant} action={action} />;
+    case 'dotcom':
+      return <PremiumDotcomInstall action={action} />;
+    case 'ask':
+      return (
+        <PremiumAskForInstall
+          who={action.who}
+          reason={action.reason}
+          onRequestClose={onRequestClose}
+          freeVersion={freeVersion}
+        />
+      );
+    case 'reload':
+      return (
+        <div className="mailpoet-premium-modal-footer">
+          <Button variant="tertiary" onClick={onRequestClose}>
+            {__('Cancel', 'mailpoet')}
+          </Button>
+          <Button variant="primary" onClick={() => window.location.reload()}>
+            {upgradeInfo.cta}
+          </Button>
+        </div>
+      );
+    default:
+      return null;
+  }
+}
 
 function PremiumModal({
   data = {},
@@ -61,38 +102,7 @@ function PremiumModal({
   tracking,
   ...props
 }: Props): JSX.Element {
-  const [state, setState] = useState<State>();
-  const [forbiddenMessage, setForbiddenMessage] = useState<string>();
   const upgradeInfo = useUpgradeInfo(data, tracking);
-
-  //
-  useEffect(() => {
-    setState(undefined);
-  }, [upgradeInfo]);
-
-  const handleClick = useCallback(async () => {
-    if (typeof upgradeInfo.action === 'string') {
-      return;
-    }
-
-    if (state === 'success') {
-      upgradeInfo.action.successHandler();
-      return;
-    }
-
-    setState('busy');
-    setForbiddenMessage(undefined);
-    try {
-      await upgradeInfo.action.handler();
-      setState('success');
-    } catch (error) {
-      const forbidden = isErrorResponse(error)
-        ? error.errors.find(({ error: code }) => code === 'forbidden')
-        : undefined;
-      setForbiddenMessage(forbidden?.message);
-      setState('error');
-    }
-  }, [state, upgradeInfo.action]);
 
   return (
     <Modal
@@ -101,45 +111,14 @@ function PremiumModal({
       closeButtonLabel={__('Cancel', 'mailpoet')}
       {...props}
     >
-      <div>
+      <div className="mailpoet-premium-modal-intro">
         {!premiumValidAndActive && children} {upgradeInfo.info}
       </div>
-      <div className="mailpoet-premium-modal-footer">
-        <Button variant="tertiary" onClick={props.onRequestClose}>
-          {__('Cancel', 'mailpoet')}
-        </Button>
-
-        {typeof upgradeInfo.action === 'string' ? (
-          <Button
-            variant="primary"
-            href={upgradeInfo.action}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            {upgradeInfo.cta}
-          </Button>
-        ) : (
-          <Button
-            variant="primary"
-            isBusy={state === 'busy'}
-            disabled={state === 'busy'}
-            onClick={handleClick}
-          >
-            {getCta(state, upgradeInfo)}
-          </Button>
-        )}
-      </div>
-      {typeof upgradeInfo.action !== 'string' && state === 'error' && (
-        <div className="mailpoet-premium-modal-error">
-          <Text isDestructive>
-            {forbiddenMessage ??
-              `${upgradeInfo.action.error} ${__(
-                'Please try again.',
-                'mailpoet',
-              )}`}
-          </Text>
-        </div>
-      )}
+      <PremiumModalAction
+        upgradeInfo={upgradeInfo}
+        onRequestClose={props.onRequestClose}
+        freeVersion={data.freeVersion}
+      />
     </Modal>
   );
 }

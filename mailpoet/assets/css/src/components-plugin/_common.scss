@@ -2,6 +2,7 @@
 @use '../mixins/clearfix' as *;
 @use '../settings/colors' as *;
 @use '../settings/grid' as *;
+@use 'premium-modal';
 
 .clearfix {
   @include clearfix();
@@ -249,20 +250,6 @@ body .components-modal__screen-overlay {
 .mailpoet-premium-modal.components-modal__frame,
 .mailpoet-welcome-wizard-confirmation-modal.components-modal__frame {
   max-width: 500px;
-}
-
-.mailpoet-premium-modal-footer {
-  display: flex;
-  gap: 12px;
-  justify-content: flex-end;
-  margin-top: 16px;
-  padding-top: 12px;
-}
-
-.mailpoet-premium-modal-error {
-  display: flex;
-  justify-content: flex-end;
-  margin-top: $grid-gap-half;
 }
 
 .mailpoet-locked-badge {
