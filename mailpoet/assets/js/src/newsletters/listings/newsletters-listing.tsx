@@ -101,6 +101,8 @@ export type NewslettersListingProps = {
   defaultSort: { field: string; direction: 'asc' | 'desc' };
   emptyState?: (count: number) => ReactNode;
   supportsExportStats?: boolean;
+  // Small listings (a few emails per site) don't need row checkboxes.
+  supportsBulkActions?: boolean;
   // Optional custom row id resolver (defaults to item.id).
   getItemId?: (item: NewsletterListingItem) => string;
   // Called whenever the listing data reloads, so callers can reconcile
@@ -204,6 +206,7 @@ export function NewslettersListing({
   defaultSort,
   emptyState,
   supportsExportStats = false,
+  supportsBulkActions = true,
   getItemId,
   onItemsLoaded,
 }: NewslettersListingProps) {
@@ -615,7 +618,7 @@ export function NewslettersListing({
         id: 'trash',
         label: __('Move to trash', 'mailpoet'),
         context: 'list',
-        supportsBulk: true,
+        supportsBulk: supportsBulkActions,
         isEligible: () => group !== 'trash',
         callback: (targets) => {
           void runBulkAction('trash', targets);
@@ -625,7 +628,7 @@ export function NewslettersListing({
         id: 'restore',
         label: __('Restore', 'mailpoet'),
         context: 'list',
-        supportsBulk: true,
+        supportsBulk: supportsBulkActions,
         isEligible: () => group === 'trash',
         callback: (targets) => {
           void runBulkAction('restore', targets);
@@ -635,7 +638,7 @@ export function NewslettersListing({
         id: 'delete',
         label: __('Delete permanently', 'mailpoet'),
         context: 'list',
-        supportsBulk: true,
+        supportsBulk: supportsBulkActions,
         isEligible: () => group === 'trash',
         callback: (targets) => {
           void runBulkAction('delete', targets);
@@ -647,7 +650,7 @@ export function NewslettersListing({
         id: 'export_stats',
         label: __('Export statistics', 'mailpoet'),
         context: 'list',
-        supportsBulk: true,
+        supportsBulk: supportsBulkActions,
         // Only sent emails have statistics to export.
         isEligible: (item) => group !== 'trash' && item.status === 'sent',
         callback: (targets) => {
@@ -656,7 +659,7 @@ export function NewslettersListing({
       });
     }
     return list;
-  }, [group, runBulkAction, supportsExportStats]);
+  }, [group, runBulkAction, supportsBulkActions, supportsExportStats]);
 
   const actions = useMemo<Action<NewsletterListingItem>[]>(() => {
     const extra = itemActions ? itemActions(actionHelpers) : [];

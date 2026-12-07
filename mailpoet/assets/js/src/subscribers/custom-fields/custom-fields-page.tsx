@@ -361,7 +361,7 @@ export function CustomFieldsPage() {
       {
         id: 'trash',
         label: __('Move to trash', 'mailpoet'),
-        supportsBulk: true,
+        supportsBulk: false,
         isEligible: (item) => !item.deleted_at,
         callback: (selected) => {
           void handleBulkAction('trash', selected);
@@ -370,7 +370,7 @@ export function CustomFieldsPage() {
       {
         id: 'restore',
         label: __('Restore', 'mailpoet'),
-        supportsBulk: true,
+        supportsBulk: false,
         isEligible: (item) => !!item.deleted_at,
         callback: (selected) => {
           void handleBulkAction('restore', selected);
@@ -379,7 +379,7 @@ export function CustomFieldsPage() {
       {
         id: 'delete',
         label: __('Delete permanently', 'mailpoet'),
-        supportsBulk: true,
+        supportsBulk: false,
         isEligible: (item) => !!item.deleted_at,
         callback: (selected) => {
           void handleBulkAction('delete', selected);

@@ -362,6 +362,7 @@ function NewsletterListReEngagementComponent() {
       type="re_engagement"
       baseUrl="re_engagement"
       fields={fields}
+      supportsBulkActions={false}
       defaultFields={[
         'settings',
         ...(mailpoetTrackingEnabled ? ['statistics'] : []),
