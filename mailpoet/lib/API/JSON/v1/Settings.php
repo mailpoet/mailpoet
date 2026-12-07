@@ -285,11 +285,7 @@ class Settings extends APIEndpoint {
     try {
       $response = $this->authorizedEmailsController->createAuthorizedEmailAddress($emailAddress);
     } catch (\InvalidArgumentException $e) {
-      if (
-        $e->getMessage() === AuthorizedEmailsController::AUTHORIZED_EMAIL_ERROR_ALREADY_AUTHORIZED ||
-        $e->getMessage() === AuthorizedEmailsController::AUTHORIZED_EMAIL_ERROR_PENDING_CONFIRMATION
-      ) {
-        // return true if the email is already authorized or pending confirmation
+      if ($e->getMessage() === AuthorizedEmailsController::AUTHORIZED_EMAIL_ERROR_ALREADY_AUTHORIZED) {
         $response = ['status' => true];
       } else {
         return $this->badRequest([

@@ -817,16 +817,19 @@ class AuthorizedEmailsControllerTest extends \MailPoetTest {
     $controller->createAuthorizedEmailAddress('authorized@email.com');
   }
 
-  public function testItDoesNotCreateNewAuthorizedEmailAddressForPendingEmails() {
-    $this->expectException(InvalidArgumentException::class);
-    $this->expectExceptionMessage('Email address is pending confirmation');
-
+  public function testItRequestsANewAuthorizationEmailForPendingEmails() {
     $array = [
       'pending' => ['pending@email.com'],
       'authorized' => ['authorized@email.com'],
     ];
-    $controller = $this->getController($array);
-    $controller->createAuthorizedEmailAddress('pending@email.com');
+    $response = ['status' => true];
+    $bridgeMock = $this->make(Bridge::class, [
+      'getAuthorizedEmailAddresses' => Expected::exactly(2, $array),
+      'createAuthorizedEmailAddress' => Expected::once($response),
+    ]);
+    $controller = $this->getControllerWithCustomMocks(['Bridge' => $bridgeMock]);
+    $result = $controller->createAuthorizedEmailAddress('pending@email.com');
+    verify($result)->equals($response);
   }
 
   public function testItCreateNewAuthorizedEmailAddress() {
