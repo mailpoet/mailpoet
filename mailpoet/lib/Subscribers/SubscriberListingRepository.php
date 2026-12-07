@@ -137,10 +137,12 @@ class SubscriberListingRepository extends ListingRepository {
   }
 
   /**
-   * Whether the filtered listing (every page) is subscribed to more than one
-   * list, counting only what the Lists column shows: subscribed memberships of
-   * lists that are not deleted. Two queries at most, each stopping at its first
-   * match: find one list, then any other list.
+   * Whether the Lists column has something to tell apart: true while a list
+   * filter is active (the column stays visible then, so nothing is queried),
+   * otherwise whether the filtered listing (every page) is subscribed to more
+   * than one list. Counts only what the column shows: subscribed memberships
+   * of lists that are not deleted. Two queries at most, each stopping at its
+   * first match: find one list, then any other list.
    */
   public function hasSubscribersInSeveralLists(ListingDefinition $definition): bool {
     $this->normalizedFilters = [];
@@ -170,15 +172,12 @@ class SubscriberListingRepository extends ListingRepository {
    */
   private function findSubscribedListId(ListingDefinition $definition, array $listIds, ?int $excludedListId): ?int {
     $subscriberSegmentsTable = $this->entityManager->getClassMetadata(SubscriberSegmentEntity::class)->getTableName();
+    $listIds = array_values(array_diff(array_map([$this, 'toInt'], $listIds), [$excludedListId]));
     $query = $this->createFilteredSubscribersQuery($definition)
       ->select('mps.segment_id')
       ->join('s', $subscriberSegmentsTable, 'mps', 'mps.subscriber_id = s.id AND mps.status = :column_list_status AND mps.segment_id IN (:column_list_ids)')
       ->setParameter('column_list_status', SubscriberEntity::STATUS_SUBSCRIBED)
-      ->setParameter('column_list_ids', array_map([$this, 'toInt'], $listIds), ArrayParameterType::INTEGER);
-    if ($excludedListId !== null) {
-      $query->andWhere('mps.segment_id <> :column_excluded_list_id')
-        ->setParameter('column_excluded_list_id', $excludedListId, ParameterType::INTEGER);
-    }
+      ->setParameter('column_list_ids', $listIds, ArrayParameterType::INTEGER);
     $listId = $query->executeQuery()->fetchOne();
     return $listId === false ? null : $this->toInt($listId);
   }
