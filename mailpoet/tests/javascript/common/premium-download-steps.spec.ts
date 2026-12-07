@@ -783,6 +783,35 @@ describe('Premium download steps', function premiumDownloadSteps() {
     delete (document as unknown as Record<string, unknown>).visibilityState;
   });
 
+  it('drops the older-version intro once the update steps show the update done', async () => {
+    status.premium_plugin_installed = true;
+    status.premium_plugin_active = true;
+    status.premium_plugin_out_of_date = true;
+    await render(
+      React.createElement(modalModule.PremiumModal, {
+        data: {
+          ...eligible,
+          premiumInstalled: true,
+          premiumActive: true,
+          premiumOutOfDate: true,
+          premiumVersion: '5.38.2',
+        },
+        onRequestClose: () => undefined,
+      }),
+    );
+    expect(document.body.textContent).to.contain(
+      'Your MailPoet Premium (5.38) is older than MailPoet (5.47)',
+    );
+
+    status.premium_plugin_out_of_date = false;
+    await focusWindow();
+
+    expect(document.body.textContent).to.contain(
+      'MailPoet Premium is up to date. Reload this page to turn its features back on.',
+    );
+    expect(document.body.textContent).to.not.contain('is older than MailPoet');
+  });
+
   it('shows the Replace note and a same-tab reload in the update steps', async () => {
     status.premium_plugin_installed = true;
     status.premium_plugin_active = true;

@@ -4,6 +4,8 @@ import {
   FocusEvent,
   KeyboardEvent,
   MouseEvent,
+  useCallback,
+  useState,
 } from 'react';
 import { Button, Modal } from '@wordpress/components';
 import { __ } from '@wordpress/i18n';
@@ -38,12 +40,14 @@ type ActionProps = {
   upgradeInfo: UpgradeInfo;
   onRequestClose: Props['onRequestClose'];
   freeVersion?: string;
+  onUpdateDone: () => void;
 };
 
 function PremiumModalAction({
   upgradeInfo,
   onRequestClose,
   freeVersion,
+  onUpdateDone,
 }: ActionProps): JSX.Element | null {
   const { action } = upgradeInfo;
 
@@ -68,7 +72,13 @@ function PremiumModalAction({
 
   switch (action.type) {
     case 'download':
-      return <PremiumDownloadSteps key={action.variant} action={action} />;
+      return (
+        <PremiumDownloadSteps
+          key={action.variant}
+          action={action}
+          onUpdateDone={onUpdateDone}
+        />
+      );
     case 'dotcom':
       return <PremiumDotcomInstall action={action} />;
     case 'ask':
@@ -103,6 +113,9 @@ function PremiumModal({
   ...props
 }: Props): JSX.Element {
   const upgradeInfo = useUpgradeInfo(data, tracking);
+  // The update intro says Premium is older; once the steps show it up to date, that is no longer true.
+  const [updateDone, setUpdateDone] = useState(false);
+  const onUpdateDone = useCallback(() => setUpdateDone(true), []);
 
   return (
     <Modal
@@ -111,13 +124,16 @@ function PremiumModal({
       closeButtonLabel={__('Cancel', 'mailpoet')}
       {...props}
     >
-      <div className="mailpoet-premium-modal-intro">
-        {!premiumValidAndActive && children} {upgradeInfo.info}
-      </div>
+      {!updateDone && (
+        <div className="mailpoet-premium-modal-intro">
+          {!premiumValidAndActive && children} {upgradeInfo.info}
+        </div>
+      )}
       <PremiumModalAction
         upgradeInfo={upgradeInfo}
         onRequestClose={props.onRequestClose}
         freeVersion={data.freeVersion}
+        onUpdateDone={onUpdateDone}
       />
     </Modal>
   );
