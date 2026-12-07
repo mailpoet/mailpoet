@@ -13,6 +13,7 @@ use MailPoet\Newsletter\Sending\NewsletterReplayMetadata;
 use MailPoet\Newsletter\Sending\TimeZoneCampaignScheduler;
 use MailPoet\Test\DataFactories\Newsletter;
 use MailPoet\Test\DataFactories\NewsletterOptionField;
+use MailPoet\Test\DataFactories\Segment as SegmentFactory;
 use MailPoetVendor\Doctrine\DBAL\Logging\DebugStack;
 
 class NewsletterListingRepositoryTest extends \MailPoetTest {
@@ -77,6 +78,26 @@ class NewsletterListingRepositoryTest extends \MailPoetTest {
 
     $newsletters = $newsletterListingRepository->getData($listingHandler->getListingDefinition(['group' => 'trash']));
     verify($newsletters)->arrayCount(1);
+  }
+
+  public function testItTellsWhetherTheFilteredNewslettersGoToSeveralLists() {
+    $newsletterList = (new SegmentFactory())->withName('Newsletter')->create();
+    $offers = (new SegmentFactory())->withName('Offers')->create();
+    $deletedList = (new SegmentFactory())->withName('Old list')->withDeleted()->create();
+    $listingHandler = new Handler();
+    $repository = $this->diContainer->get(NewsletterListingRepository::class);
+    $all = $listingHandler->getListingDefinition(['group' => 'all', 'params' => ['type' => NewsletterEntity::TYPE_STANDARD]]);
+    $trash = $listingHandler->getListingDefinition(['group' => 'trash', 'params' => ['type' => NewsletterEntity::TYPE_STANDARD]]);
+
+    (new Newsletter())->withSegments([$newsletterList])->create();
+    (new Newsletter())->withSegments([$newsletterList, $deletedList])->create();
+    (new Newsletter())->withSegments([$offers])->withDeleted()->create();
+    // The Lists column skips deleted lists, so a deleted list is not a second list.
+    verify($repository->hasNewslettersInSeveralLists($all))->false();
+    verify($repository->hasNewslettersInSeveralLists($trash))->false();
+
+    (new Newsletter())->withSegments([$offers])->create();
+    verify($repository->hasNewslettersInSeveralLists($all))->true();
   }
 
   public function testItAppliesSearch() {

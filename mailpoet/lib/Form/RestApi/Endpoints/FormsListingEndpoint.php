@@ -60,6 +60,10 @@ class FormsListingEndpoint extends AbstractListingEndpoint {
     return $this->formListingRepository;
   }
 
+  protected function getExtraMeta(ListingDefinition $definition): array {
+    return ['has_several_lists' => $this->formListingRepository->hasFormsInSeveralLists($definition)];
+  }
+
   protected function buildItems(array $rows, ListingDefinition $definition): array {
     return $this->formsResponseBuilder->buildForListing($rows);
   }

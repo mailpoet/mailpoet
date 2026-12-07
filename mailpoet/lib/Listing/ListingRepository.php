@@ -29,9 +29,7 @@ abstract class ListingRepository {
   }
 
   public function getCount(ListingDefinition $definition): int {
-    $queryBuilder = clone $this->queryBuilder;
-    $this->applyFromClause($queryBuilder);
-    $this->applyConstraints($queryBuilder, $definition);
+    $queryBuilder = $this->createFilteredQueryBuilder($definition);
     $alias = $queryBuilder->getRootAliases()[0];
     $queryBuilder->select("COUNT(DISTINCT $alias)");
     return (int)$queryBuilder->getQuery()->getSingleScalarResult();
@@ -42,13 +40,22 @@ abstract class ListingRepository {
     if (!empty($ids)) {
       return $ids;
     }
-    $queryBuilder = clone $this->queryBuilder;
-    $this->applyFromClause($queryBuilder);
-    $this->applyConstraints($queryBuilder, $definition);
+    $queryBuilder = $this->createFilteredQueryBuilder($definition);
     $alias = $queryBuilder->getRootAliases()[0];
     $queryBuilder->select("$alias.id");
     $ids = $queryBuilder->getQuery()->getScalarResult();
     return array_column($ids, 'id');
+  }
+
+  /**
+   * Every row matching the listing's group, search and filters, on all pages.
+   * Callers add the select clause.
+   */
+  protected function createFilteredQueryBuilder(ListingDefinition $definition): QueryBuilder {
+    $queryBuilder = clone $this->queryBuilder;
+    $this->applyFromClause($queryBuilder);
+    $this->applyConstraints($queryBuilder, $definition);
+    return $queryBuilder;
   }
 
   public function getGroups(ListingDefinition $definition): array {

@@ -4,6 +4,8 @@ namespace MailPoet\Form\Listing;
 
 use MailPoet\Entities\FormEntity;
 use MailPoet\Listing\Handler;
+use MailPoet\Test\DataFactories\Form as FormFactory;
+use MailPoet\Test\DataFactories\Segment as SegmentFactory;
 
 class FormListingRepositoryTest extends \MailPoetTest {
   /** @var Handler */
@@ -29,6 +31,26 @@ class FormListingRepositoryTest extends \MailPoetTest {
     $this->form2 = new FormEntity('Form 2');
     $this->entityManager->persist($this->form2);
     $this->entityManager->flush();
+  }
+
+  public function testItTellsWhetherTheFilteredFormsUseSeveralLists() {
+    $newsletterList = (new SegmentFactory())->withName('Newsletter')->create();
+    $offers = (new SegmentFactory())->withName('Offers')->create();
+    $deletedList = (new SegmentFactory())->withName('Old list')->withDeleted()->create();
+    $all = $this->listingHandler->getListingDefinition(['group' => 'all']);
+    $trash = $this->listingHandler->getListingDefinition(['group' => 'trash']);
+
+    verify($this->formListingRepository->hasFormsInSeveralLists($all))->false();
+
+    (new FormFactory())->withSegments([$newsletterList])->create();
+    (new FormFactory())->withSegments([$newsletterList, $deletedList])->create();
+    (new FormFactory())->withSegments([$offers])->withDeleted()->create();
+    // The Lists column skips deleted lists, so a deleted list is not a second list.
+    verify($this->formListingRepository->hasFormsInSeveralLists($all))->false();
+    verify($this->formListingRepository->hasFormsInSeveralLists($trash))->false();
+
+    (new FormFactory())->withSegments([$offers])->create();
+    verify($this->formListingRepository->hasFormsInSeveralLists($all))->true();
   }
 
   public function testItAppliesGroup() {

@@ -70,6 +70,13 @@ class SubscribersListingEndpoint extends AbstractListingEndpoint {
     ];
   }
 
+  protected function getExtraMeta(ListingDefinition $definition): array {
+    return [
+      'has_tags' => $this->subscriberListingRepository->hasTaggedSubscribers($definition),
+      'has_several_lists' => $this->subscriberListingRepository->hasSubscribersInSeveralLists($definition),
+    ];
+  }
+
   protected function buildItems(array $rows, ListingDefinition $definition): array {
     $subscribers = $this->subscribersResponseBuilder->buildForListing($rows);
     // Mirror the legacy endpoint: when filtering by a specific segment, surface

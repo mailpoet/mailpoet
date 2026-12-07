@@ -3,6 +3,7 @@
 namespace MailPoet\Form\Listing;
 
 use MailPoet\Entities\FormEntity;
+use MailPoet\Entities\SegmentEntity;
 use MailPoet\Listing\ListingDateRangeFilterTrait;
 use MailPoet\Listing\ListingDefinition;
 use MailPoet\Listing\ListingRepository;
@@ -18,6 +19,40 @@ class FormListingRepository extends ListingRepository {
     'createdAt' => 'createdAt',
     'updatedAt' => 'updatedAt',
   ];
+
+  /**
+   * Whether the filtered forms (every page) add people to more than one list,
+   * counting only what the Lists column shows: lists that are not deleted.
+   * Sites have few forms, so their settings are read in PHP.
+   */
+  public function hasFormsInSeveralLists(ListingDefinition $definition): bool {
+    $forms = $this->createFilteredQueryBuilder($definition)->select('f')->getQuery()->getResult();
+    $listIds = [];
+    foreach ($forms as $form) {
+      if (!$form instanceof FormEntity) {
+        continue;
+      }
+      $segments = $form->getSettings()['segments'] ?? [];
+      foreach (is_array($segments) ? $segments : [] as $segmentId) {
+        if (is_numeric($segmentId)) {
+          $listIds[(int)$segmentId] = true;
+        }
+      }
+    }
+    if (count($listIds) < 2) {
+      return false;
+    }
+    $lists = $this->queryBuilder->getEntityManager()->createQueryBuilder()
+      ->select('s.id')
+      ->from(SegmentEntity::class, 's')
+      ->where('s.id IN (:ids)')
+      ->andWhere('s.deletedAt IS NULL')
+      ->setParameter('ids', array_keys($listIds))
+      ->setMaxResults(2)
+      ->getQuery()
+      ->getScalarResult();
+    return count($lists) > 1;
+  }
 
   public function getGroups(ListingDefinition $definition): array {
     $queryBuilder = clone $this->queryBuilder;
