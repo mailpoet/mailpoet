@@ -1,6 +1,6 @@
 import { __ } from '@wordpress/i18n';
 import { useState, useEffect } from '@wordpress/element';
-import { select, dispatch } from '@wordpress/data';
+import { select, dispatch, useSelect } from '@wordpress/data';
 import { store as coreDataStore, useEntityProp } from '@wordpress/core-data';
 import { store as editorStore } from '@wordpress/editor';
 import apiFetch from '@wordpress/api-fetch';
@@ -8,6 +8,7 @@ import { addQueryArgs } from '@wordpress/url';
 import { MailPoet } from 'mailpoet';
 import { buildRestApiPath } from 'common/dataviews';
 import { MAILPOET_EMAIL_POST_TYPE } from '../constants';
+import { store as emailEditorIntegrationStore } from '../store';
 import type { MailPoetEmailData } from './mailpoet-email-data';
 import { getRecipientType, type RecipientType } from './recipient-type';
 
@@ -113,8 +114,10 @@ export function useRecipients(): UseRecipients {
 
   const [segments, setSegments] = useState<Segment[]>([]);
   const [isLoadingSegments, setIsLoadingSegments] = useState(true);
-  const [chosenRecipientType, setChosenRecipientType] =
-    useState<RecipientType | null>(null);
+  const chosenRecipientType = useSelect(
+    (_select) => _select(emailEditorIntegrationStore).getChosenRecipientType(),
+    [],
+  );
   const [recipientCount, setRecipientCount] = useState<number | null>(null);
   const [isLoadingRecipientCount, setIsLoadingRecipientCount] = useState(false);
   const [recipientCountFailed, setRecipientCountFailed] = useState(false);
@@ -251,12 +254,14 @@ export function useRecipients(): UseRecipients {
 
     // Picking in the field is a segment choice, even when "Send to a segment"
     // was only the default.
-    setChosenRecipientType('segment');
+    void dispatch(emailEditorIntegrationStore).setChosenRecipientType(
+      'segment',
+    );
     updateSegmentIds(segmentIds);
   };
 
   const handleRecipientTypeChange = (newType: RecipientType) => {
-    setChosenRecipientType(newType);
+    void dispatch(emailEditorIntegrationStore).setChosenRecipientType(newType);
 
     if (newType === 'all_customers' && wooCustomersSegment) {
       updateSegmentIds([wooCustomersSegment.id]);
