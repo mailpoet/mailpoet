@@ -27,11 +27,7 @@ class EmailTemplatesCest {
     $i->wantTo('Edit template');
     $i->click('Settings', '.woocommerce-email-editor__settings-panel');
     $i->waitForText('Template');
-    $i->click('Newsletter', '.woocommerce-email-editor__settings-panel');
-    $i->waitForText('Edit template');
-    $i->click('Edit template');
-    $i->waitForText('This template is used by multiple emails. Any changes made would affect other emails on the site. Are you sure you want to edit the template?');
-    $i->click('Edit template');
+    $this->openTemplateForEditing($i);
 
     $textInTemplate = 'Text added to template';
     $i->wantTo('Add some text to the template');
@@ -51,11 +47,7 @@ class EmailTemplatesCest {
     $this->checkTextIsInEmail($i, $textInTemplate);
 
     $i->wantTo('Edit template');
-    $i->click('Newsletter', '.woocommerce-email-editor__settings-panel');
-    $i->waitForText('Edit template');
-    $i->click('Edit template');
-    $i->waitForText('This template is used by multiple emails. Any changes made would affect other emails on the site. Are you sure you want to edit the template?');
-    $i->click('Edit template');
+    $this->openTemplateForEditing($i);
 
     $i->wantTo('Restore template content to default');
     $i->click('.editor-all-actions-button');
@@ -76,6 +68,13 @@ class EmailTemplatesCest {
     $i->waitForElement('.email-editor-template-select__template-title');
     $i->waitForText($template, 5);
     $i->click("//h4[@class='email-editor-template-select__template-title' and text()='$template']");
+  }
+
+  private function openTemplateForEditing(\AcceptanceTester $i): void {
+    $i->waitForText('Edit template', 10, '.woocommerce-email-editor__settings-panel');
+    $i->click('Edit template', '.woocommerce-email-editor__settings-panel');
+    $i->waitForText('This template is used by multiple emails. Any changes made would affect other emails on the site. Are you sure you want to edit the template?');
+    $i->click('Edit template', '.components-modal__content');
   }
 
   private function checkTextIsInEmail(\AcceptanceTester $i, string $text): void {

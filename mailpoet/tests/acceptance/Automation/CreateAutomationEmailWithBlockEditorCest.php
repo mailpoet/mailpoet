@@ -66,9 +66,7 @@ class CreateAutomationEmailWithBlockEditorCest {
     $i->click('Email', '.editor-sidebar__panel-tabs');
     $i->click('Settings', '.woocommerce-email-editor__settings-panel');
     $i->waitForText('Template', 10, '.woocommerce-email-editor__settings-panel');
-    $i->click('Newsletter', '.woocommerce-email-editor__settings-panel');
-    $i->waitForText('Edit template', 10, '.components-dropdown-menu__menu');
-    $i->click('Newsletter', '.woocommerce-email-editor__settings-panel'); // Close the menu again.
+    $i->waitForText('Edit template', 10, '.woocommerce-email-editor__settings-panel');
 
     $i->wantTo('Confirm we do not see email subject and preheader fields');
     $i->dontSeeElement('[data-automation-id="email_subject"]');
