@@ -98,6 +98,7 @@ export const MailPoet = {
   isPremiumPluginInstalled: window.mailpoet_premium_plugin_installed,
   premiumPluginActivationUrl: window.mailpoet_premium_plugin_activation_url,
   premiumInstallBlocker: window.mailpoet_premium_install_blocker,
+  premiumManagedByPlatform: window.mailpoet_premium_managed_by_platform,
   premiumPluginVersion: window.mailpoet_premium_plugin_version,
   premiumPluginOutOfDate: window.mailpoet_premium_plugin_out_of_date,
   pluginPartialKey: window.mailpoet_plugin_partial_key,

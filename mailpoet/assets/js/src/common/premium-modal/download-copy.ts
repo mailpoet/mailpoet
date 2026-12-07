@@ -76,17 +76,6 @@ export const getPremiumDownloadCopy = () => ({
   help:
     // translators: Footer of the install steps. Keep the <a> tags, they link to MailPoet support.
     __('Need help? <a>Contact support</a>.', 'mailpoet'),
-  dotcomBody: __(
-    'Your plan includes MailPoet Premium. Add it to your site with one click.',
-    'mailpoet',
-  ),
-  dotcomError:
-    // translators: Keep the <a> tags, they link to MailPoet support.
-    __(
-      'MailPoet Premium couldn’t be added. Please try again, or <a>contact MailPoet support</a>.',
-      'mailpoet',
-    ),
-  installOnDotcom: __('Add MailPoet Premium', 'mailpoet'),
 });
 
 export const getPremiumUpdateIntro = (

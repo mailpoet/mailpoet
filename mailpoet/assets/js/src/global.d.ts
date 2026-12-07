@@ -214,6 +214,7 @@ interface Window {
   mailpoet_premium_plugin_installed: boolean;
   mailpoet_premium_plugin_activation_url: string;
   mailpoet_premium_install_blocker: 'no_permission' | 'host_blocked' | null;
+  mailpoet_premium_managed_by_platform: boolean;
   mailpoet_premium_plugin_version: string | null;
   mailpoet_premium_plugin_out_of_date: boolean;
   mailpoet_plugin_partial_key: string;

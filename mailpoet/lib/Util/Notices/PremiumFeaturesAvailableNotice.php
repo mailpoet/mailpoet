@@ -87,8 +87,8 @@ class PremiumFeaturesAvailableNotice {
   }
 
   private function needsPremiumUpdate(): bool {
-    // On WordPress.com the platform manages the Premium version, so the modal has no update steps.
-    return !$this->premiumInstallState->isDotcom() && $this->premiumInstallState->isPremiumOutOfDate();
+    // The platform updates a managed Premium, so the notice never asks for an update.
+    return !$this->premiumInstallState->isPremiumManagedByPlatform() && $this->premiumInstallState->isPremiumOutOfDate();
   }
 
   private function renderAction(string $label): string {

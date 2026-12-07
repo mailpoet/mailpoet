@@ -132,17 +132,48 @@ class PremiumFeaturesAvailableNoticeTest extends \MailPoetTest {
     verify($notice->init(true))->null();
   }
 
-  public function testOutOfDateInactivePremiumOnDotcomKeepsTheActivateNotice(): void {
+  public function testOutOfDateInactiveManagedPremiumKeepsTheActivateNotice(): void {
     $output = $this->renderNotice($this->createNotice(true, false, true, null, true));
 
     verify($output)->stringContainsString('Activate MailPoet Premium plugin');
     verify($output)->stringNotContainsString('Update MailPoet Premium');
   }
 
-  public function testOutOfDateActivePremiumOnDotcomShowsNoNotice(): void {
+  public function testOutOfDateActiveManagedPremiumShowsNoNotice(): void {
     $notice = $this->createNotice(true, true, true, null, true);
 
     verify($notice->init(true))->null();
+  }
+
+  public function testManagedPremiumAsksTheSiteAdminWhenTheUserCannotActivateIt(): void {
+    $wp = $this->make(WPFunctions::class, [
+      'isPluginActive' => false,
+      'currentUserCan' => false,
+    ]);
+    $installState = new class($wp) extends PremiumInstallState {
+      protected function isLink(string $path): bool {
+        return true;
+      }
+
+      public function getInstalledPremiumVersion(): string {
+        return '5.38.0';
+      }
+    };
+    $notice = new PremiumFeaturesAvailableNotice(
+      $this->diContainer->get(SubscribersFeature::class),
+      $this->makeEmpty(ServicesChecker::class, ['isPremiumPluginActive' => false]),
+      new WPFunctions(),
+      $installState,
+      true
+    );
+
+    $output = $this->renderNotice($notice);
+
+    verify($output)->stringContainsString('MailPoet Premium is installed, but your WordPress account can’t activate plugins. Ask a site administrator to activate it.');
+    verify($output)->stringContainsString(
+      '<button type="button" class="button mailpoet-premium-notice-open-modal">Ask your site admin</button>'
+    );
+    verify($output)->stringNotContainsString('Activate MailPoet Premium plugin');
   }
 
   private function renderNotice(PremiumFeaturesAvailableNotice $notice): string {
@@ -158,7 +189,7 @@ class PremiumFeaturesAvailableNoticeTest extends \MailPoetTest {
     bool $active,
     bool $outOfDate,
     ?string $blocker,
-    bool $isDotcom = false
+    bool $isManagedByPlatform = false
   ): PremiumFeaturesAvailableNotice {
     return new PremiumFeaturesAvailableNotice(
       $this->diContainer->get(SubscribersFeature::class),
@@ -167,7 +198,7 @@ class PremiumFeaturesAvailableNoticeTest extends \MailPoetTest {
       $this->makeEmpty(PremiumInstallState::class, [
         'getInstallBlocker' => $blocker,
         'isPremiumOutOfDate' => $outOfDate,
-        'isDotcom' => $isDotcom,
+        'isPremiumManagedByPlatform' => $isManagedByPlatform,
       ]),
       $installed
     );

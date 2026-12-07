@@ -238,6 +238,7 @@ class EditorPageRenderer {
       'mailpoet_premium_active' => $this->servicesChecker->isPremiumPluginActive(),
       'mailpoet_premium_plugin_activation_url' => $installer->generatePluginActivationUrl(Installer::PREMIUM_PLUGIN_PATH),
       'mailpoet_premium_install_blocker' => $this->premiumInstallState->getInstallBlocker(),
+      'mailpoet_premium_managed_by_platform' => $this->premiumInstallState->isPremiumManagedByPlatform(),
       'mailpoet_premium_plugin_version' => $this->premiumInstallState->getInstalledPremiumVersion(),
       'mailpoet_premium_plugin_out_of_date' => $this->premiumInstallState->isPremiumOutOfDate(),
       'mailpoet_is_dotcom' => $this->dotcomHelperFunctions->isDotcom(),

@@ -34,6 +34,7 @@ const mailpoet = {
   premiumVersion: undefined as string | undefined,
   premiumPluginOutOfDate: false,
   isDotcom: false,
+  premiumManagedByPlatform: false,
   trackEvent: () => undefined,
 };
 
@@ -128,6 +129,7 @@ describe('Premium status in the settings store', () => {
     mailpoet.premiumVersion = undefined;
     mailpoet.premiumPluginOutOfDate = false;
     mailpoet.isDotcom = false;
+    mailpoet.premiumManagedByPlatform = false;
   });
 
   describe('on page load', () => {
@@ -146,11 +148,19 @@ describe('Premium status in the settings store', () => {
       );
     });
 
-    it('is not out of date on WordPress.com', () => {
+    it('is not out of date when the platform manages Premium', () => {
+      mailpoet.premiumPluginOutOfDate = true;
+      mailpoet.premiumManagedByPlatform = true;
+      expect(state.getPremiumStatus(true, true, {})).to.equal(
+        PremiumStatus.VALID_PREMIUM_PLUGIN_NOT_ACTIVE,
+      );
+    });
+
+    it('is out of date on WordPress.com without a link', () => {
       mailpoet.premiumPluginOutOfDate = true;
       mailpoet.isDotcom = true;
       expect(state.getPremiumStatus(true, true, {})).to.equal(
-        PremiumStatus.VALID_PREMIUM_PLUGIN_NOT_ACTIVE,
+        PremiumStatus.VALID_PREMIUM_PLUGIN_OUT_OF_DATE,
       );
     });
 
@@ -183,11 +193,19 @@ describe('Premium status in the settings store', () => {
       );
     });
 
-    it('is not out of date on WordPress.com', () => {
+    it('is not out of date when the platform manages Premium', () => {
+      mailpoet.premiumPluginOutOfDate = true;
+      mailpoet.premiumManagedByPlatform = true;
+      expect(statusAfterKeyCheck(false)).to.equal(
+        PremiumStatus.VALID_PREMIUM_PLUGIN_NOT_ACTIVE,
+      );
+    });
+
+    it('is out of date on WordPress.com without a link', () => {
       mailpoet.premiumPluginOutOfDate = true;
       mailpoet.isDotcom = true;
       expect(statusAfterKeyCheck(false)).to.equal(
-        PremiumStatus.VALID_PREMIUM_PLUGIN_NOT_ACTIVE,
+        PremiumStatus.VALID_PREMIUM_PLUGIN_OUT_OF_DATE,
       );
     });
 

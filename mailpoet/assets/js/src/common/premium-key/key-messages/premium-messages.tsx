@@ -132,7 +132,11 @@ function getOutOfDateMessage() {
 
 function PremiumMessages({ canUseSuccessClass, keyMessage = '' }: Props) {
   const { premiumStatus: status } = useSelector('getKeyActivationState');
-  const blocker = MailPoet.isDotcom ? null : MailPoet.premiumInstallBlocker;
+  // The platform installs and updates a managed Premium, so only the activate check applies there.
+  const blocker = MailPoet.premiumManagedByPlatform
+    ? null
+    : MailPoet.premiumInstallBlocker;
+  const cannotActivate = MailPoet.premiumInstallBlocker === 'no_permission';
 
   switch (status) {
     case PremiumStatus.VALID_PREMIUM_PLUGIN_ACTIVE:
@@ -188,8 +192,8 @@ function PremiumMessages({ canUseSuccessClass, keyMessage = '' }: Props) {
             'mailpoet',
           )}
           buttonText={
-            blocker === 'no_permission'
-              ? getBlockedTexts(blocker).buttonText
+            cannotActivate
+              ? getBlockedTexts('no_permission').buttonText
               : __('Activate MailPoet Premium plugin', 'mailpoet')
           }
         />

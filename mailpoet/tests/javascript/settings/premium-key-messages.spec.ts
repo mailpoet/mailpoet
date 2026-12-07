@@ -35,6 +35,7 @@ const baseMailpoet = {
   premiumPluginOutOfDate: false,
   premiumInstallBlocker: null as string | null,
   isDotcom: false,
+  premiumManagedByPlatform: false,
   MailPoetComUrlFactory: {
     getPurchasePlanUrl: () => 'https://account.mailpoet.com/',
     getUpgradeUrl: () => 'https://account.mailpoet.com/upgrade',
@@ -321,9 +322,43 @@ describe('Key Activation premium messages', function premiumKeyMessages() {
     );
   });
 
-  it('does not ask anyone on WordPress.com', async () => {
+  it('asks the site admin when the platform manages Premium and the user cannot activate it', async () => {
+    mailpoet.premiumManagedByPlatform = true;
+    mailpoet.isPremiumPluginInstalled = true;
+    mailpoet.premiumInstallBlocker = 'no_permission';
+    await render('VALID_PREMIUM_PLUGIN_NOT_ACTIVE');
+
+    expect(buttonLabels()).to.deep.equal(['Ask your site admin']);
+
+    await clickButton();
+    expect(findByText('h1', 'Ask your site admin')).to.not.equal(undefined);
+    expect(document.body.textContent).to.contain(
+      'MailPoet Premium is installed, but your WordPress account can’t activate plugins.',
+    );
+  });
+
+  it('keeps the install text on a managed site even with a stale blocker', async () => {
+    mailpoet.premiumManagedByPlatform = true;
+    mailpoet.premiumInstallBlocker = 'no_permission';
+    await render('VALID_PREMIUM_PLUGIN_NOT_INSTALLED');
+
+    expect(errorLine()).to.equal('MailPoet Premium isn’t installed yet.');
+    expect(buttonLabels()).to.deep.equal(['Install MailPoet Premium']);
+  });
+
+  it('asks the host on WordPress.com without a link when uploads are blocked', async () => {
     mailpoet.isDotcom = true;
     mailpoet.premiumInstallBlocker = 'host_blocked';
+    await render('VALID_PREMIUM_PLUGIN_NOT_INSTALLED');
+
+    expect(errorLine()).to.equal(
+      'MailPoet Premium isn’t installed, and plugin uploads are turned off on this site.',
+    );
+    expect(buttonLabels()).to.deep.equal(['Ask your developer or host']);
+  });
+
+  it('offers the normal install on WordPress.com without a link', async () => {
+    mailpoet.isDotcom = true;
     await render('VALID_PREMIUM_PLUGIN_NOT_INSTALLED');
 
     expect(errorLine()).to.equal('MailPoet Premium isn’t installed yet.');
@@ -345,6 +380,30 @@ describe('Key Activation premium messages', function premiumKeyMessages() {
     );
     expect(document.body.textContent).to.not.contain(
       'Your current MailPoet plan includes advanced features',
+    );
+  });
+
+  it('opens only Activate when the platform manages an inactive Premium', async () => {
+    mailpoet.premiumManagedByPlatform = true;
+    mailpoet.isPremiumPluginInstalled = true;
+    mailpoet.premiumPluginActivationUrl = 'https://example.com/activate';
+    await render('VALID_PREMIUM_PLUGIN_NOT_ACTIVE');
+
+    expect(buttonLabels()).to.deep.equal(['Activate MailPoet Premium plugin']);
+
+    await clickButton();
+    expect(findByText('h1', 'Activate MailPoet Premium')).to.not.equal(
+      undefined,
+    );
+    expect(document.body.textContent).to.contain(
+      'MailPoet Premium is installed. Activate it to turn on your Premium features.',
+    );
+    expect(document.body.textContent).to.not.contain('three steps');
+    expect(document.querySelector('.mailpoet-premium-download-form')).to.equal(
+      null,
+    );
+    expect(findByText('a', 'Activate MailPoet Premium')).to.not.equal(
+      undefined,
     );
   });
 

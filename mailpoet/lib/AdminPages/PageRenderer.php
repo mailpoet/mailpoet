@@ -201,6 +201,7 @@ class PageRenderer {
       'premium_plugin_active' => $this->servicesChecker->isPremiumPluginActive(),
       'premium_plugin_activation_url' => $installer->generatePluginActivationUrl(Installer::PREMIUM_PLUGIN_PATH),
       'premium_install_blocker' => $this->premiumInstallState->getInstallBlocker(),
+      'premium_managed_by_platform' => $this->premiumInstallState->isPremiumManagedByPlatform(),
       'premium_plugin_version' => $this->premiumInstallState->getInstalledPremiumVersion(),
       'premium_plugin_out_of_date' => $this->premiumInstallState->isPremiumOutOfDate(),
       'has_valid_api_key' => $this->subscribersFeature->hasValidApiKey(),

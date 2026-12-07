@@ -3,7 +3,6 @@
 namespace MailPoet\Config;
 
 use MailPoet\WP\Functions as WPFunctions;
-use MailPoet\WPCOM\DotcomHelperFunctions;
 
 class PremiumInstallState {
   public const BLOCKER_NO_PERMISSION = 'no_permission';
@@ -11,30 +10,34 @@ class PremiumInstallState {
 
   private WPFunctions $wp;
 
-  private DotcomHelperFunctions $dotcomHelperFunctions;
-
   private ?string $freeVersion;
 
   public function __construct(
     WPFunctions $wp,
-    DotcomHelperFunctions $dotcomHelperFunctions,
     ?string $freeVersion = null
   ) {
     $this->wp = $wp;
-    $this->dotcomHelperFunctions = $dotcomHelperFunctions;
     $this->freeVersion = $freeVersion;
   }
 
-  public function isDotcom(): bool {
-    return $this->dotcomHelperFunctions->isDotcom();
+  public function isPremiumManagedByPlatform(): bool {
+    return $this->isLink($this->getPremiumPluginDir());
+  }
+
+  protected function getPremiumPluginDir(): string {
+    return WP_PLUGIN_DIR . '/' . Installer::PREMIUM_PLUGIN_SLUG;
+  }
+
+  protected function isLink(string $path): bool {
+    return is_link($path);
   }
 
   public function getInstallBlocker(): ?string {
-    if ($this->isDotcom()) {
-      return null;
-    }
     $premiumVersion = $this->getInstalledPremiumVersion();
-    if ($premiumVersion === null || $this->isVersionOutOfDate($premiumVersion)) {
+    // The platform installs and updates a managed Premium, but the user still activates it.
+    $needsInstall = !$this->isPremiumManagedByPlatform()
+      && ($premiumVersion === null || $this->isVersionOutOfDate($premiumVersion));
+    if ($needsInstall) {
       // Same context core uses for install_plugins, and checked first because file mods off also denies that capability.
       if (!$this->wp->wpIsFileModAllowed('capability_update_core')) {
         return self::BLOCKER_HOST_BLOCKED;

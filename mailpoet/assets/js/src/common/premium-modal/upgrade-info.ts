@@ -30,16 +30,10 @@ export type PremiumDownloadAction = {
   variant: 'install' | 'update';
   startStep: 1 | 3;
   canDownload: boolean;
+  activateOnly: boolean;
   activationUrl: string;
   onStatus: (status: PremiumPluginStatus) => void;
   onForbidden: () => void;
-};
-
-export type PremiumDotcomAction = {
-  type: 'dotcom';
-  installed: boolean;
-  activationUrl: string;
-  onStatus: (status: PremiumPluginStatus) => void;
 };
 
 export type PremiumAskAction = {
@@ -59,7 +53,6 @@ export type UpgradeInfo = {
   action:
     | string
     | PremiumDownloadAction
-    | PremiumDotcomAction
     | PremiumAskAction
     | PremiumReloadAction;
   clickEvent?: string;
@@ -89,7 +82,7 @@ export type Data = {
   premiumOutOfDate?: boolean;
   premiumVersion?: string | null;
   premiumInstallBlocker?: PremiumInstallBlocker;
-  isDotcom?: boolean;
+  premiumManagedByPlatform?: boolean;
   freeVersion?: string;
   hasValidApiKey?: boolean;
   hasValidPremiumKey?: boolean;
@@ -123,7 +116,7 @@ export const getUpgradeInfo = (
     premiumOutOfDate = MailPoet.premiumPluginOutOfDate,
     premiumVersion = MailPoet.premiumPluginVersion,
     premiumInstallBlocker = MailPoet.premiumInstallBlocker,
-    isDotcom = MailPoet.isDotcom,
+    premiumManagedByPlatform = MailPoet.premiumManagedByPlatform,
     freeVersion = MailPoet.version,
     hasValidApiKey = MailPoet.hasValidApiKey,
     hasValidPremiumKey = !!MailPoet.hasValidPremiumKey,
@@ -177,36 +170,22 @@ export const getUpgradeInfo = (
   }
 
   // d. User is eligible for premium features but Premium is missing, out of date or inactive.
-  // Free MailPoet never installs it: the merchant downloads the zip and uploads it.
   const copy = getPremiumDownloadCopy();
-  if (hasValidPremiumKey && isDotcom && !premiumActive) {
-    return {
-      title: copy.installTitle,
-      info: premiumInstalled ? copy.step3Installed : copy.dotcomBody,
-      cta: premiumInstalled ? copy.activate : copy.installOnDotcom,
-      action: {
-        type: 'dotcom',
-        installed: !!premiumInstalled,
-        activationUrl: premiumActivationUrl,
-        onStatus: handlers.onStatus,
-      },
-    };
-  }
-
-  const needsZip = !premiumInstalled || !!premiumOutOfDate;
+  // The platform installs and updates a managed Premium, so only activating can be blocked there.
+  const needsZip =
+    !premiumManagedByPlatform && (!premiumInstalled || !!premiumOutOfDate);
   const cannotActivate =
     premiumInstalled &&
     !premiumActive &&
     premiumInstallBlocker === 'no_permission';
   if (
     hasValidPremiumKey &&
-    !isDotcom &&
     premiumInstallBlocker &&
     (needsZip || cannotActivate)
   ) {
     const who = premiumInstallBlocker === 'host_blocked' ? 'host' : 'admin';
     let reason: PremiumAskAction['reason'] = 'install';
-    if (premiumInstalled && premiumOutOfDate) {
+    if (needsZip && premiumInstalled) {
       reason = 'update';
     } else if (cannotActivate) {
       reason = 'activate';
@@ -228,12 +207,18 @@ export const getUpgradeInfo = (
     variant,
     startStep,
     canDownload: !premiumInstallBlocker,
+    activateOnly: false,
     activationUrl: premiumActivationUrl,
     onStatus: handlers.onStatus,
     onForbidden: handlers.onForbidden,
   });
 
-  if (hasValidPremiumKey && !isDotcom && premiumInstalled && premiumOutOfDate) {
+  if (
+    hasValidPremiumKey &&
+    !premiumManagedByPlatform &&
+    premiumInstalled &&
+    premiumOutOfDate
+  ) {
     return {
       title: copy.updateTitle,
       info: getPremiumUpdateIntro(premiumVersion, freeVersion),
@@ -254,10 +239,13 @@ export const getUpgradeInfo = (
   // e. User is eligible for premium features but doesn't have the premium plugin activated.
   if (hasValidPremiumKey && !premiumActive) {
     return {
-      title: copy.installTitle,
-      info: copy.installIntro,
+      title: premiumManagedByPlatform ? copy.activate : copy.installTitle,
+      info: premiumManagedByPlatform ? copy.step3Installed : copy.installIntro,
       cta: copy.activate,
-      action: downloadAction('install', 3),
+      action: {
+        ...downloadAction('install', 3),
+        activateOnly: !!premiumManagedByPlatform,
+      },
     };
   }
 

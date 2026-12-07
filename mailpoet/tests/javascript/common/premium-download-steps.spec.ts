@@ -17,15 +17,10 @@ type DownloadAction = {
   variant: 'install' | 'update';
   startStep: 1 | 3;
   canDownload: boolean;
+  activateOnly: boolean;
   activationUrl: string;
   onStatus: (status: PremiumPluginStatus) => void;
   onForbidden: () => void;
-};
-type DotcomAction = {
-  type: 'dotcom';
-  installed: boolean;
-  activationUrl: string;
-  onStatus: (status: PremiumPluginStatus) => void;
 };
 type UpgradeInfo = {
   title: string;
@@ -33,7 +28,6 @@ type UpgradeInfo = {
   action:
     | string
     | DownloadAction
-    | DotcomAction
     | { type: 'ask'; who: 'admin' | 'host' }
     | { type: 'reload' };
 };
@@ -42,7 +36,6 @@ type UpgradeInfoModule = {
 };
 type StepsModule = {
   PremiumDownloadSteps: React.ComponentType<{ action: DownloadAction }>;
-  PremiumDotcomInstall: React.ComponentType<{ action: DotcomAction }>;
 };
 type ModalModule = {
   PremiumModal: React.ComponentType<{
@@ -82,7 +75,6 @@ let ajaxActions: string[] = [];
 let trackedEvents: string[] = [];
 let jsdomErrors: string[] = [];
 let downloadFormErrors: string[] = [];
-let formIsDotcom = false;
 let status: PremiumPluginStatus;
 let currentPage: string | undefined;
 let mailpoetCapabilities: Record<string, { isRestricted: boolean }> = {};
@@ -240,7 +232,7 @@ const installModuleMocks = () => {
           premiumPluginVersion: null,
           premiumPluginOutOfDate: false,
           premiumInstallBlocker: null,
-          isDotcom: false,
+          premiumManagedByPlatform: false,
           get currentPage() {
             return currentPage;
           },
@@ -272,12 +264,8 @@ const installModuleMocks = () => {
                     upload_url:
                       'https://example.com/wp-admin/plugin-install.php?tab=upload',
                     plugins_url: 'https://example.com/wp-admin/plugins.php',
-                    is_dotcom: formIsDotcom,
                   },
                 });
-              }
-              if (action === 'installPlugin') {
-                return Promise.resolve({ data: null });
               }
               return Promise.resolve({ data: { ...status } });
             },
@@ -298,7 +286,7 @@ const eligible = {
   hasValidPremiumKey: true,
   hasValidApiKey: true,
   subscribersLimitReached: false,
-  isDotcom: false,
+  premiumManagedByPlatform: false,
   premiumInstallBlocker: null,
   premiumOutOfDate: false,
   premiumVersion: null,
@@ -312,6 +300,7 @@ const downloadAction = (
   variant: 'install',
   startStep: 1,
   canDownload: true,
+  activateOnly: false,
   activationUrl: 'https://example.com/wp-admin/plugins.php?action=activate',
   onStatus: () => undefined,
   onForbidden: () => undefined,
@@ -388,7 +377,6 @@ describe('Premium download steps', function premiumDownloadSteps() {
     trackedEvents = [];
     jsdomErrors = [];
     downloadFormErrors = [];
-    formIsDotcom = false;
     currentPage = 'mailpoet-settings';
     mailpoetCapabilities = {};
     status = {
@@ -441,11 +429,16 @@ describe('Premium download steps', function premiumDownloadSteps() {
         premiumActivationUrl: 'https://example.com/activate',
       });
 
+      expect(info.title).to.equal('Install MailPoet Premium');
+      expect(info.info).to.equal(
+        'Your plan includes MailPoet Premium. Install it in three steps.',
+      );
       expect(info.action).to.include({
         type: 'download',
         variant: 'install',
         startStep: 3,
         canDownload: true,
+        activateOnly: false,
         activationUrl: 'https://example.com/activate',
       });
     });
@@ -527,7 +520,21 @@ describe('Premium download steps', function premiumDownloadSteps() {
       });
     });
 
-    it('keeps WordPress.com on the platform install, even with a blocker', () => {
+    it('treats WordPress.com without a link like any site: the zip steps', () => {
+      const info = upgradeInfoModule.getUpgradeInfo({
+        ...eligible,
+        isDotcom: true,
+        premiumInstalled: false,
+      });
+
+      expect(info.action).to.include({
+        type: 'download',
+        variant: 'install',
+        startStep: 1,
+      });
+    });
+
+    it('asks the host on WordPress.com without a link when uploads are blocked', () => {
       const info = upgradeInfoModule.getUpgradeInfo({
         ...eligible,
         isDotcom: true,
@@ -535,7 +542,104 @@ describe('Premium download steps', function premiumDownloadSteps() {
         premiumInstallBlocker: 'host_blocked',
       });
 
-      expect(info.action).to.include({ type: 'dotcom', installed: false });
+      expect(info.action).to.deep.equal({
+        type: 'ask',
+        who: 'host',
+        reason: 'install',
+      });
+    });
+
+    it('offers the update steps on WordPress.com without a link when Premium is out of date', () => {
+      const info = upgradeInfoModule.getUpgradeInfo({
+        ...eligible,
+        isDotcom: true,
+        premiumInstalled: true,
+        premiumActive: true,
+        premiumOutOfDate: true,
+        premiumVersion: '5.38.2',
+      });
+
+      expect(info.title).to.equal('Update MailPoet Premium');
+      expect(info.action).to.include({ type: 'download', variant: 'update' });
+    });
+
+    it('offers only Activate when the platform manages an inactive Premium', () => {
+      const info = upgradeInfoModule.getUpgradeInfo({
+        ...eligible,
+        premiumManagedByPlatform: true,
+        premiumInstalled: true,
+        premiumActive: false,
+        premiumActivationUrl: 'https://example.com/activate',
+      });
+
+      expect(info.title).to.equal('Activate MailPoet Premium');
+      expect(info.info).to.equal(
+        'MailPoet Premium is installed. Activate it to turn on your Premium features.',
+      );
+      expect(info.action).to.include({
+        type: 'download',
+        variant: 'install',
+        startStep: 3,
+        activateOnly: true,
+        activationUrl: 'https://example.com/activate',
+      });
+    });
+
+    it('asks the site admin to activate when the platform manages Premium and the user cannot activate', () => {
+      const managedNoPermission = {
+        ...eligible,
+        premiumManagedByPlatform: true,
+        premiumInstallBlocker: 'no_permission',
+      };
+      const inactive = upgradeInfoModule.getUpgradeInfo({
+        ...managedNoPermission,
+        premiumInstalled: true,
+        premiumActive: false,
+        premiumOutOfDate: true,
+      });
+      const missing = upgradeInfoModule.getUpgradeInfo({
+        ...managedNoPermission,
+        premiumInstalled: false,
+        premiumActive: false,
+      });
+      const active = upgradeInfoModule.getUpgradeInfo({
+        ...managedNoPermission,
+        premiumInstalled: true,
+        premiumActive: true,
+        premiumOutOfDate: true,
+      });
+
+      expect(inactive.title).to.equal('Ask your site admin');
+      expect(inactive.info).to.equal(
+        'MailPoet Premium is installed, but your WordPress account can’t activate plugins. Ask a site administrator to activate it.',
+      );
+      expect(inactive.action).to.deep.equal({
+        type: 'ask',
+        who: 'admin',
+        reason: 'activate',
+      });
+      expect(missing.action).to.include({ type: 'download', startStep: 1 });
+      expect(active.action).to.deep.equal({ type: 'reload' });
+    });
+
+    it('never asks for an update when the platform manages Premium', () => {
+      const inactive = upgradeInfoModule.getUpgradeInfo({
+        ...eligible,
+        premiumManagedByPlatform: true,
+        premiumInstalled: true,
+        premiumActive: false,
+        premiumOutOfDate: true,
+      });
+      const active = upgradeInfoModule.getUpgradeInfo({
+        ...eligible,
+        premiumManagedByPlatform: true,
+        premiumInstalled: true,
+        premiumActive: true,
+        premiumOutOfDate: true,
+      });
+
+      expect(inactive.action).to.include({ type: 'download', startStep: 3 });
+      expect(active.action).to.deep.equal({ type: 'reload' });
     });
 
     it('reloads the page when Premium is already active', () => {
@@ -633,18 +737,83 @@ describe('Premium download steps', function premiumDownloadSteps() {
     ]);
   });
 
-  it('keeps the zip steps and one status check per focus when the form reports WordPress.com', async () => {
-    formIsDotcom = true;
-    await renderSteps(downloadAction());
-    await focusWindow();
+  it('shows the zip steps in the modal on WordPress.com without a link', async () => {
+    await render(
+      React.createElement(modalModule.PremiumModal, {
+        data: { ...eligible, isDotcom: true, premiumInstalled: false },
+        onRequestClose: () => undefined,
+      }),
+    );
 
+    expect(findByText('h1', 'Install MailPoet Premium')).to.not.equal(
+      undefined,
+    );
     expect(findByText('button', 'Add MailPoet Premium')).to.equal(undefined);
     expect(
       document.querySelector('.mailpoet-premium-download-form'),
     ).to.not.equal(null);
+    expect(ajaxActions).to.include('getDownloadForm');
+  });
+
+  const renderManagedInactiveModal = async () => {
+    status.premium_plugin_installed = true;
+    status.premium_plugin_out_of_date = true;
+    await render(
+      React.createElement(modalModule.PremiumModal, {
+        data: {
+          ...eligible,
+          premiumManagedByPlatform: true,
+          premiumInstalled: true,
+          premiumActive: false,
+          premiumOutOfDate: true,
+        },
+        onRequestClose: () => undefined,
+      }),
+    );
+  };
+
+  it('shows only Activate in the modal when the platform manages Premium', async () => {
+    await renderManagedInactiveModal();
+
+    expect(document.querySelector('h1').textContent).to.equal(
+      'Activate MailPoet Premium',
+    );
     expect(
-      ajaxActions.filter((action) => action === 'getStatus'),
-    ).to.have.length(2);
+      document.querySelector('.mailpoet-premium-modal-intro').textContent,
+    ).to.contain(
+      'MailPoet Premium is installed. Activate it to turn on your Premium features.',
+    );
+    expect(document.body.textContent).to.not.contain('three steps');
+    expect(stepStates()).to.deep.equal([]);
+    expect(document.querySelector('.mailpoet-premium-download-form')).to.equal(
+      null,
+    );
+    expect(document.querySelector('a[href*="plugin-install.php"]')).to.equal(
+      null,
+    );
+    expect(document.body.textContent).to.not.contain('Download again');
+    expect(ajaxActions).to.deep.equal(['getStatus']);
+
+    const activate = findByText('a', 'Activate MailPoet Premium');
+    expect(activate.getAttribute('href')).to.equal(
+      'https://example.com/wp-admin/plugins.php?action=activate&fresh=1',
+    );
+    expect(activate.hasAttribute('target')).to.equal(false);
+    await click(activate);
+    expect(trackedEvents).to.deep.equal(['Premium activate clicked']);
+  });
+
+  it('opens the managed Activate in a new tab outside MailPoet Settings', async () => {
+    currentPage = 'mailpoet-newsletters';
+    await renderManagedInactiveModal();
+
+    const activate = document.querySelector<HTMLElement>(
+      'a[href="https://example.com/wp-admin/plugins.php?action=activate&fresh=1"]',
+    );
+    expect(activate.getAttribute('target')).to.equal('_blank');
+    expect(activate.textContent).to.equal(
+      'Activate MailPoet Premium (opens in a new tab)',
+    );
   });
 
   it('skips the download request when a blocked user starts at Activate', async () => {
@@ -675,43 +844,6 @@ describe('Premium download steps', function premiumDownloadSteps() {
     expect(activate.textContent).to.equal(
       'Activate MailPoet Premium (opens in a new tab)',
     );
-  });
-
-  it('opens the WordPress.com Activate in a new tab outside MailPoet Settings', async () => {
-    currentPage = undefined;
-    await render(
-      React.createElement(stepsModule.PremiumDotcomInstall, {
-        action: {
-          type: 'dotcom',
-          installed: true,
-          activationUrl: 'https://example.com/activate',
-          onStatus: () => undefined,
-        },
-      }),
-    );
-
-    const activate = document.querySelector<HTMLElement>(
-      'a[href="https://example.com/activate"]',
-    );
-    expect(activate.getAttribute('target')).to.equal('_blank');
-    expect(activate.getAttribute('rel')).to.equal('noopener noreferrer');
-  });
-
-  it('opens the WordPress.com Activate in the same tab on MailPoet Settings', async () => {
-    await render(
-      React.createElement(stepsModule.PremiumDotcomInstall, {
-        action: {
-          type: 'dotcom',
-          installed: true,
-          activationUrl: 'https://example.com/activate',
-          onStatus: () => undefined,
-        },
-      }),
-    );
-
-    expect(
-      findByText('a', 'Activate MailPoet Premium').hasAttribute('target'),
-    ).to.equal(false);
   });
 
   it('shows a same-tab Activate link on MailPoet Settings once the status check finds Premium installed', async () => {
@@ -932,25 +1064,12 @@ describe('Premium download steps', function premiumDownloadSteps() {
     );
   });
 
-  it('offers only the platform install on WordPress.com, without the zip steps', async () => {
-    await render(
-      React.createElement(stepsModule.PremiumDotcomInstall, {
-        action: {
-          type: 'dotcom',
-          installed: false,
-          activationUrl: 'https://example.com/activate',
-          onStatus: () => undefined,
-        },
-      }),
-    );
+  it('never requests the installPlugin action from the Premium steps', async () => {
+    await renderSteps(downloadAction());
+    await submitDownloadForm();
+    await focusWindow();
 
-    expect(document.querySelector('form')).to.equal(null);
-    expect(document.body.textContent).to.not.contain('upload');
-    expect(ajaxActions).to.not.include('getDownloadForm');
-
-    await click(findByText('button', 'Add MailPoet Premium'));
-
-    expect(ajaxActions).to.include('installPlugin');
+    expect(ajaxActions).to.not.include('installPlugin');
   });
 
   it('reloads the current tab from the Premium is active modal', async () => {

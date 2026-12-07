@@ -34,6 +34,7 @@ const baseMailpoet = {
   premiumPluginOutOfDate: false,
   premiumInstallBlocker: null as string | null,
   isDotcom: false,
+  premiumManagedByPlatform: false,
   pluginPartialKey: 'abc',
   currentWpUserEmail: 'a@example.com',
   MailPoetComUrlFactory: {
@@ -339,13 +340,27 @@ describe('Premium entry points', function premiumEntryPoints() {
       expect(buttonLabels()).to.include('Ask your developer or host');
     });
 
-    it('keeps the provided action for an out of date Premium on WordPress.com', async () => {
-      mailpoet.isDotcom = true;
+    it('keeps the provided action for an out of date Premium the platform manages', async () => {
+      mailpoet.premiumManagedByPlatform = true;
       mailpoet.isPremiumPluginInstalled = true;
       mailpoet.premiumActive = true;
       mailpoet.premiumPluginOutOfDate = true;
       await renderBanner();
       expect(buttonLabels()).to.deep.equal(['Provided action']);
+    });
+
+    it('offers the update for an out of date Premium on WordPress.com without a link', async () => {
+      mailpoet.isDotcom = true;
+      mailpoet.isPremiumPluginInstalled = true;
+      mailpoet.premiumActive = true;
+      mailpoet.premiumPluginVersion = '5.38.2';
+      mailpoet.premiumPluginOutOfDate = true;
+      await renderBanner();
+      expect(buttonLabels()).to.include('Update MailPoet Premium');
+      expect(buttonLabels()).to.not.include('Provided action');
+      expect(document.body.textContent).to.contain(
+        'MailPoet Premium needs an update to work with this version of MailPoet.',
+      );
     });
 
     it('asks the site admin when the user cannot install plugins', async () => {
@@ -381,10 +396,32 @@ describe('Premium entry points', function premiumEntryPoints() {
       expect(buttonLabels()).to.deep.equal(['Ask your site admin']);
     });
 
-    it('uses the WordPress.com label on WordPress.com', async () => {
+    it('uses the Activate label when the platform manages an inactive Premium', async () => {
+      mailpoet.premiumManagedByPlatform = true;
+      mailpoet.isPremiumPluginInstalled = true;
+      mailpoet.premiumPluginOutOfDate = true;
+      await renderBanner();
+      expect(buttonLabels()).to.deep.equal([
+        'Activate MailPoet Premium plugin',
+      ]);
+    });
+
+    it('asks the site admin when the platform manages Premium and the user cannot activate it', async () => {
+      mailpoet.premiumManagedByPlatform = true;
+      mailpoet.isPremiumPluginInstalled = true;
+      mailpoet.premiumInstallBlocker = 'no_permission';
+      await renderBanner();
+      expect(buttonLabels()).to.deep.equal(['Ask your site admin']);
+
+      await clickFirstButton();
+      expect(hasModalTitle('Ask your site admin')).to.equal(true);
+    });
+
+    it('uses the normal install label on WordPress.com without a link', async () => {
       mailpoet.isDotcom = true;
       await renderBanner();
-      expect(buttonLabels()).to.include('Add MailPoet Premium');
+      expect(buttonLabels()).to.include('Install MailPoet Premium');
+      expect(buttonLabels()).to.not.include('Add MailPoet Premium');
     });
   });
 
@@ -401,6 +438,39 @@ describe('Premium entry points', function premiumEntryPoints() {
       mailpoet.premiumInstallBlocker = 'no_permission';
       await renderOrdersUpgrade();
       expect(buttonLabels()).to.include('Ask your site admin');
+
+      await clickFirstButton();
+      expect(hasModalTitle('Ask your site admin')).to.equal(true);
+    });
+
+    it('offers only Activate when the platform manages an inactive Premium', async () => {
+      mailpoet.premiumManagedByPlatform = true;
+      mailpoet.isPremiumPluginInstalled = true;
+      await renderOrdersUpgrade();
+      expect(document.body.textContent).to.contain(
+        'MailPoet Premium is installed. Activate it to turn on your Premium features.',
+      );
+      expect(document.body.textContent).to.not.contain('three steps');
+      expect(buttonLabels()).to.deep.equal(['Activate MailPoet Premium']);
+
+      await clickFirstButton();
+      expect(hasModalTitle('Activate MailPoet Premium')).to.equal(true);
+      expect(hasModalTitle('Install MailPoet Premium')).to.equal(false);
+      expect(
+        document.querySelector('.mailpoet-premium-download-form'),
+      ).to.equal(null);
+      expect(buttonLabels()).to.include('Activate MailPoet Premium');
+    });
+
+    it('asks the site admin when the platform manages Premium and the user cannot activate it', async () => {
+      mailpoet.premiumManagedByPlatform = true;
+      mailpoet.isPremiumPluginInstalled = true;
+      mailpoet.premiumInstallBlocker = 'no_permission';
+      await renderOrdersUpgrade();
+      expect(document.body.textContent).to.contain(
+        'MailPoet Premium is installed, but your WordPress account can’t activate plugins.',
+      );
+      expect(buttonLabels()).to.deep.equal(['Ask your site admin']);
 
       await clickFirstButton();
       expect(hasModalTitle('Ask your site admin')).to.equal(true);
