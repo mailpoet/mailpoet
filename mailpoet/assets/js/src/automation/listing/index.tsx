@@ -51,6 +51,7 @@ const DEFAULT_VIEW: View = {
   showTitle: true,
   showDescription: true,
   layout: {
+    density: 'comfortable',
     styles: {
       subscribers: { minWidth: '360px' },
       status: { width: '120px' },
@@ -579,7 +580,8 @@ export function AutomationListing(): JSX.Element {
       {
         id: 'duplicate',
         label: __('Duplicate', 'mailpoet'),
-        supportsBulk: true,
+        isPrimary: true,
+        supportsBulk: false,
         isEligible: (item) =>
           !item.isLegacy && item.status !== AutomationStatus.TRASH,
         callback: (targets) => {
@@ -589,7 +591,8 @@ export function AutomationListing(): JSX.Element {
       {
         id: 'trash',
         label: _x('Trash', 'verb', 'mailpoet'),
-        supportsBulk: true,
+        isPrimary: true,
+        supportsBulk: false,
         isEligible: (item) => item.status !== AutomationStatus.TRASH,
         callback: (targets) => {
           const actionTargets = getAutomationActionTargets('trash', targets);
@@ -601,7 +604,8 @@ export function AutomationListing(): JSX.Element {
       {
         id: 'restore',
         label: __('Restore', 'mailpoet'),
-        supportsBulk: true,
+        isPrimary: true,
+        supportsBulk: false,
         isEligible: (item) => item.status === AutomationStatus.TRASH,
         callback: (targets) => {
           void runAutomationAction('restore', targets);
@@ -610,7 +614,8 @@ export function AutomationListing(): JSX.Element {
       {
         id: 'delete',
         label: __('Delete permanently', 'mailpoet'),
-        supportsBulk: true,
+        isPrimary: true,
+        supportsBulk: false,
         isEligible: (item) => item.status === AutomationStatus.TRASH,
         callback: (targets) => {
           const actionTargets = getAutomationActionTargets('delete', targets);
