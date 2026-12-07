@@ -22,24 +22,24 @@ const {
   hasValidPremiumKey,
   isPremiumPluginInstalled,
   premiumPluginOutOfDate,
-  isDotcom,
+  premiumManagedByPlatform,
   pluginPartialKey,
 } = MailPoet;
 
 const anyValidKey = hasValidApiKey || hasValidPremiumKey;
 
-// An out of date Premium still counts as active, so check the version too. WordPress.com updates it itself.
+// An out of date Premium still counts as active, so check the version too. The platform updates a symlinked Premium itself.
 const premiumNeedsAction =
   !isPremiumPluginInstalled ||
   !premiumActive ||
-  (premiumPluginOutOfDate && !isDotcom);
+  (premiumPluginOutOfDate && !premiumManagedByPlatform);
 
 const getPremiumCtaLabel = (): string => {
   const { action, cta } = getUpgradeInfo();
   const isActivateStep =
     typeof action !== 'string' &&
-    ((action.type === 'download' && action.startStep === 3) ||
-      (action.type === 'dotcom' && action.installed));
+    action.type === 'download' &&
+    action.startStep === 3;
   // Premium's acceptance tests look for this trunk label.
   return isActivateStep
     ? __('Activate MailPoet Premium plugin', 'mailpoet')
@@ -79,7 +79,9 @@ export function PremiumBannerWithUpgrade({
 
   if (hasValidPremiumKey && premiumNeedsAction) {
     bannerMessage = getBannerMessage(
-      isPremiumPluginInstalled && premiumPluginOutOfDate && !isDotcom
+      isPremiumPluginInstalled &&
+        premiumPluginOutOfDate &&
+        !premiumManagedByPlatform
         ? __(
             'MailPoet Premium needs an update to work with this version of MailPoet.',
             'mailpoet',

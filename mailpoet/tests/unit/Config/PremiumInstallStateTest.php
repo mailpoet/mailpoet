@@ -3,13 +3,37 @@
 namespace MailPoet\Config;
 
 use MailPoet\WP\Functions as WPFunctions;
-use MailPoet\WPCOM\DotcomHelperFunctions;
 
 class PremiumInstallStateTest extends \MailPoetUnitTest {
-  public function testBlockerIsNullOnDotcom(): void {
-    $state = $this->createState(['isDotcom' => true, 'fileMods' => false, 'canInstall' => false]);
+  /**
+   * @dataProvider managedByPlatformBlockerProvider
+   */
+  public function testBlockerWhenManagedByPlatformOnlyChecksActivation(array $setup, ?string $expected): void {
+    $state = $this->createState(['managed' => true, 'fileMods' => false, 'canInstall' => false] + $setup);
 
-    verify($state->getInstallBlocker())->null();
+    verify($state->getInstallBlocker())->same($expected);
+  }
+
+  public static function managedByPlatformBlockerProvider(): array {
+    return [
+      'not installed' => [[], null],
+      'out of date and active' => [['premiumVersion' => '5.38.0', 'active' => true, 'canActivate' => false], null],
+      'inactive, user can activate' => [['premiumVersion' => '5.47.0', 'active' => false], null],
+      'inactive, user cannot activate' => [['premiumVersion' => '5.47.0', 'active' => false, 'canActivate' => false], 'no_permission'],
+      'out of date and inactive, user cannot activate' => [['premiumVersion' => '5.38.0', 'active' => false, 'canActivate' => false], 'no_permission'],
+    ];
+  }
+
+  public function testItIsManagedByPlatformWhenThePremiumFolderIsALink(): void {
+    $state = $this->createState(['managed' => true]);
+
+    verify($state->isPremiumManagedByPlatform())->true();
+  }
+
+  public function testItIsNotManagedByPlatformWhenThePremiumFolderIsNotALink(): void {
+    $state = $this->createState(['managed' => false]);
+
+    verify($state->isPremiumManagedByPlatform())->false();
   }
 
   public function testBlockerIsHostBlockedWhenFileModsOffEvenWithoutCapability(): void {
@@ -52,12 +76,6 @@ class PremiumInstallStateTest extends \MailPoetUnitTest {
     $state = $this->createState(['premiumVersion' => '5.38.0', 'active' => true, 'canInstall' => false]);
 
     verify($state->getInstallBlocker())->same('no_permission');
-  }
-
-  public function testBlockerIsNullOnDotcomWhenUserCannotActivate(): void {
-    $state = $this->createState(['isDotcom' => true, 'premiumVersion' => '5.47.0', 'active' => false, 'canActivate' => false]);
-
-    verify($state->getInstallBlocker())->null();
   }
 
   public function testItReadsInstalledPremiumVersionFromThePluginHeader(): void {
@@ -110,9 +128,26 @@ class PremiumInstallStateTest extends \MailPoetUnitTest {
         return ['mailpoet-premium.php' => ['Version' => $setup['premiumVersion']]];
       },
     ]);
-    $dotcom = $this->makeEmpty(DotcomHelperFunctions::class, [
-      'isDotcom' => $setup['isDotcom'] ?? false,
-    ]);
-    return new PremiumInstallState($wp, $dotcom, $freeVersion);
+    $managed = $setup['managed'] ?? false;
+    return new class($wp, $freeVersion, $managed) extends PremiumInstallState {
+      private bool $managed;
+
+      public function __construct(
+        WPFunctions $wp,
+        string $freeVersion,
+        bool $managed
+      ) {
+        parent::__construct($wp, $freeVersion);
+        $this->managed = $managed;
+      }
+
+      protected function getPremiumPluginDir(): string {
+        return '/plugins/mailpoet-premium';
+      }
+
+      protected function isLink(string $path): bool {
+        return $this->managed && $path === '/plugins/mailpoet-premium';
+      }
+    };
   }
 }

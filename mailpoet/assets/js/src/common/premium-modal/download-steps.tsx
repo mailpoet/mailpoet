@@ -11,7 +11,6 @@ import {
   premiumSupportUrl,
 } from './download-copy';
 import {
-  PremiumDotcomAction,
   PremiumDownloadAction,
   premiumInstallEvents,
   PremiumPluginStatus,
@@ -22,7 +21,6 @@ type DownloadForm = {
   api_key: string;
   upload_url: string;
   plugins_url: string;
-  is_dotcom: boolean;
 };
 
 type FormState =
@@ -174,58 +172,27 @@ function HelpFooter(): JSX.Element {
   );
 }
 
-type DotcomProps = {
-  action: PremiumDotcomAction;
+type Props = {
+  action: PremiumDownloadAction;
+  onUpdateDone?: () => void;
 };
 
-export function PremiumDotcomInstall({ action }: DotcomProps): JSX.Element {
-  const copy = getPremiumDownloadCopy();
-  const [linking, setLinking] = useState(false);
-  const [linkFailed, setLinkFailed] = useState(false);
-  const checkStatus = usePremiumStatus(action.onStatus);
-
-  const linkOnDotcom = useCallback(async () => {
-    setLinking(true);
-    setLinkFailed(false);
-    try {
-      await requestPremiumApi('installPlugin');
-      await checkStatus();
-    } catch (_) {
-      setLinkFailed(true);
-    }
-    setLinking(false);
-  }, [checkStatus]);
+export function PremiumActivateOnly({
+  action,
+}: {
+  action: PremiumDownloadAction;
+}): JSX.Element {
+  usePremiumStatus(action.onStatus);
 
   return (
     <div className="mailpoet-premium-download-steps">
-      {linkFailed && (
-        <p className="mailpoet-premium-modal-error" role="alert">
-          {withSupportLink(copy.dotcomError)}
-        </p>
-      )}
       <div className="mailpoet-premium-modal-footer">
-        {action.installed ? (
-          <ActivateButton href={action.activationUrl} />
-        ) : (
-          <Button
-            variant="primary"
-            isBusy={linking}
-            disabled={linking}
-            onClick={linkOnDotcom}
-          >
-            {linkFailed ? copy.retry : copy.installOnDotcom}
-          </Button>
-        )}
+        <ActivateButton href={action.activationUrl} />
       </div>
       <HelpFooter />
     </div>
   );
 }
-
-type Props = {
-  action: PremiumDownloadAction;
-  onUpdateDone?: () => void;
-};
 
 export function PremiumDownloadSteps({
   action,

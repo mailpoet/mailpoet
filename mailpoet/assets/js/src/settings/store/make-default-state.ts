@@ -14,11 +14,11 @@ export function getValidKeyPremiumStatus(
   pluginActive: boolean,
   premiumInstalled: boolean,
 ): PremiumStatus {
-  // WordPress.com updates Premium itself, so it never shows the update state.
+  // The platform updates a symlinked Premium itself, so it never shows the update state.
   if (
     premiumInstalled &&
     MailPoet.premiumPluginOutOfDate &&
-    !MailPoet.isDotcom
+    !MailPoet.premiumManagedByPlatform
   ) {
     return PremiumStatus.VALID_PREMIUM_PLUGIN_OUT_OF_DATE;
   }

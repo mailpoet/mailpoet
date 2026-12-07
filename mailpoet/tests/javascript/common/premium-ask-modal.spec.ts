@@ -155,7 +155,7 @@ const installModuleMocks = () => {
           premiumPluginVersion: null,
           premiumPluginOutOfDate: false,
           premiumInstallBlocker: null,
-          isDotcom: false,
+          premiumManagedByPlatform: false,
           MailPoetComUrlFactory: {
             getPurchasePlanUrl: () => 'https://account.mailpoet.com/',
             getUpgradeUrl: () => 'https://account.mailpoet.com/upgrade',
@@ -187,7 +187,7 @@ const blockedData = (
   hasValidPremiumKey: true,
   hasValidApiKey: true,
   subscribersLimitReached: false,
-  isDotcom: false,
+  premiumManagedByPlatform: false,
   premiumInstalled: outOfDate,
   premiumActive: outOfDate,
   premiumOutOfDate: outOfDate,

@@ -11,7 +11,7 @@ import { Button, Modal } from '@wordpress/components';
 import { __ } from '@wordpress/i18n';
 import { MailPoet } from 'mailpoet';
 import { PremiumAskForInstall } from './ask-for-install';
-import { PremiumDotcomInstall, PremiumDownloadSteps } from './download-steps';
+import { PremiumActivateOnly, PremiumDownloadSteps } from './download-steps';
 import {
   Data,
   premiumFeaturesEnabled,
@@ -72,6 +72,9 @@ function PremiumModalAction({
 
   switch (action.type) {
     case 'download':
+      if (action.activateOnly) {
+        return <PremiumActivateOnly action={action} />;
+      }
       return (
         <PremiumDownloadSteps
           key={action.variant}
@@ -79,8 +82,6 @@ function PremiumModalAction({
           onUpdateDone={onUpdateDone}
         />
       );
-    case 'dotcom':
-      return <PremiumDotcomInstall action={action} />;
     case 'ask':
       return (
         <PremiumAskForInstall
