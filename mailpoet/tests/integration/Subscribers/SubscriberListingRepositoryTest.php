@@ -174,6 +174,10 @@ class SubscriberListingRepositoryTest extends \MailPoetTest {
     $this->entityManager->flush();
     verify($this->repository->hasSubscribersInSeveralLists($all))->true();
     verify($this->repository->hasSubscribersInSeveralLists(new ListingDefinition('all', [], 'subscriber-listing-repository-' . self::$subscriberEmailSequence . '@')))->false();
+    // "Without a list" shows people with no list, so the column has nothing to show.
+    verify($this->repository->hasSubscribersInSeveralLists(new ListingDefinition('all', ['segment_in' => [SubscriberListingRepository::FILTER_WITHOUT_LIST]])))->false();
+    // Filtering by a list keeps the column visible even when only that list appears.
+    verify($this->repository->hasSubscribersInSeveralLists(new ListingDefinition('all', ['segment_in' => [$newsletter->getId()]])))->true();
   }
 
   public function testFilterOptionCountsUseTheLocaleThousandsSeparator() {

@@ -1,6 +1,7 @@
 import {
   applyFieldsChange,
   getHiddenEmptyFieldIds,
+  hasActiveFilter,
 } from '../../../../assets/js/src/common/dataviews/empty-fields';
 
 describe('DataViews columns hidden while empty', () => {
@@ -48,5 +49,20 @@ describe('DataViews columns hidden while empty', () => {
       shownFieldIds: ['tags'],
     });
     expect(result).to.deep.equal({ fields: ['status'], shownFieldIds: [] });
+  });
+
+  it('treats a list filter as active unless it holds only ignored values', () => {
+    const filter = (value: unknown) => [
+      { field: 'segments', operator: 'isAny' as const, value },
+    ];
+    expect(
+      hasActiveFilter(filter(['without-list']), 'segments', ['without-list']),
+    ).to.equal(false);
+    expect(
+      hasActiveFilter(filter(['without-list', '3']), 'segments', [
+        'without-list',
+      ]),
+    ).to.equal(true);
+    expect(hasActiveFilter(filter([]), 'segments')).to.equal(false);
   });
 });
