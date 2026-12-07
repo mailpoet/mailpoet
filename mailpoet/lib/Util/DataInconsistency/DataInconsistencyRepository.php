@@ -242,7 +242,7 @@ class DataInconsistencyRepository {
   /**
    * Walks the table in batches of existing ids so each DELETE stays short on large
    * sites; the id range itself can be far larger than the row count.
-   * List counts include these rows, so the cached counts are dropped afterwards.
+   * List counts include these rows, so the cached counts are dropped as rows go.
    */
   public function cleanupOrphanedSubscriptions(int $batchSize = self::DELETE_ROWS_LIMIT): int {
     $subscriberTable = $this->entityManager->getClassMetadata(SubscriberEntity::class)->getTableName();
@@ -261,18 +261,19 @@ class DataInconsistencyRepository {
       if (!is_numeric($batchEndId)) {
         break;
       }
-      $deletedCount += (int)$connection->executeStatement("
+      $batchDeletedCount = (int)$connection->executeStatement("
         DELETE ss FROM $subscriberSegmentTable ss
         LEFT JOIN $segmentTable seg ON seg.`id` = ss.`segment_id`
         LEFT JOIN $subscriberTable sub ON sub.`id` = ss.`subscriber_id`
         WHERE ss.`id` > :lastId AND ss.`id` <= :batchEndId
         AND (seg.`id` IS NULL OR sub.`id` IS NULL)
       ", ['lastId' => $lastId, 'batchEndId' => (int)$batchEndId], ['lastId' => ParameterType::INTEGER, 'batchEndId' => ParameterType::INTEGER]);
+      // Cleared per batch, so a later failure can't leave the corrected counts cached high.
+      if ($batchDeletedCount > 0) {
+        $this->transientCache->invalidateItems(TransientCache::SUBSCRIBERS_STATISTICS_COUNT_KEY);
+      }
+      $deletedCount += $batchDeletedCount;
       $lastId = (int)$batchEndId;
-    }
-
-    if ($deletedCount > 0) {
-      $this->transientCache->invalidateItems(TransientCache::SUBSCRIBERS_STATISTICS_COUNT_KEY);
     }
     return $deletedCount;
   }
