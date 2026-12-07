@@ -47,15 +47,7 @@ const DEFAULT_VIEW: View = {
   perPage: 20,
   page: 1,
   sort: { field: 'name', direction: 'asc' },
-  fields: [
-    'label',
-    'type',
-    'required',
-    'subscribers_count',
-    'forms_count',
-    'dynamic_segments_count',
-    'created_at',
-  ],
+  fields: ['label', 'type', 'subscribers_count', 'forms_count'],
   titleField: 'name',
   showTitle: true,
 };

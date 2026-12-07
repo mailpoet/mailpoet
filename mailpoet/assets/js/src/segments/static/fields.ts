@@ -103,6 +103,7 @@ export const segmentFields: Field<SegmentListingItem>[] = [
     label: __('Description', 'mailpoet'),
     enableSorting: false,
     enableGlobalSearch: false,
+    enableHiding: false,
   },
   ...engagementScoreFields,
   {

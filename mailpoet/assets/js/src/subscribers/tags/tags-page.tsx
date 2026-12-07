@@ -35,9 +35,11 @@ const DEFAULT_VIEW: View = {
   perPage: 20,
   page: 1,
   sort: { field: 'name', direction: 'asc' },
-  fields: ['description', 'subscribers_count', 'created_at'],
+  fields: ['subscribers_count'],
   titleField: 'name',
+  descriptionField: 'description',
   showTitle: true,
+  showDescription: true,
 };
 
 // Column set is fixed; the subscriber-count filter is appended dynamically once
