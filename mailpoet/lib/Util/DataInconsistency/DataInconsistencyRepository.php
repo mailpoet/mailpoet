@@ -2,6 +2,7 @@
 
 namespace MailPoet\Util\DataInconsistency;
 
+use MailPoet\Cache\TransientCache;
 use MailPoet\Cron\Workers\SendingQueue\SendingQueue;
 use MailPoet\Entities\CustomFieldEntity;
 use MailPoet\Entities\NewsletterEntity;
@@ -27,10 +28,14 @@ class DataInconsistencyRepository {
 
   private EntityManager $entityManager;
 
+  private TransientCache $transientCache;
+
   public function __construct(
-    EntityManager $entityManager
+    EntityManager $entityManager,
+    TransientCache $transientCache
   ) {
     $this->entityManager = $entityManager;
+    $this->transientCache = $transientCache;
   }
 
   public function getOrphanedSendingTasksCount(): int {
@@ -234,16 +239,36 @@ class DataInconsistencyRepository {
     return $deletedQueuesCount;
   }
 
+  /**
+   * Walks the table in id ranges so each DELETE stays short on large sites.
+   * List counts include these rows, so the cached counts are dropped afterwards.
+   */
   public function cleanupOrphanedSubscriptions(): int {
     $subscriberTable = $this->entityManager->getClassMetadata(SubscriberEntity::class)->getTableName();
     $segmentTable = $this->entityManager->getClassMetadata(SegmentEntity::class)->getTableName();
     $subscriberSegmentTable = $this->entityManager->getClassMetadata(SubscriberSegmentEntity::class)->getTableName();
-    return (int)$this->entityManager->getConnection()->executeStatement("
-      DELETE ss FROM $subscriberSegmentTable ss
-      LEFT JOIN $segmentTable seg ON seg.`id` = ss.`segment_id`
-      LEFT JOIN $subscriberTable sub ON sub.`id` = ss.`subscriber_id`
-      WHERE seg.`id` IS NULL OR sub.`id` IS NULL
-    ");
+    $connection = $this->entityManager->getConnection();
+    /** @var array{min_id: string|null, max_id: string|null}|false $range */
+    $range = $connection->executeQuery("SELECT MIN(id) AS min_id, MAX(id) AS max_id FROM $subscriberSegmentTable")->fetchAssociative();
+    if (!$range || $range['min_id'] === null || $range['max_id'] === null) {
+      return 0;
+    }
+
+    $deletedCount = 0;
+    for ($fromId = (int)$range['min_id']; $fromId <= (int)$range['max_id']; $fromId += self::DELETE_ROWS_LIMIT) {
+      $deletedCount += (int)$connection->executeStatement("
+        DELETE ss FROM $subscriberSegmentTable ss
+        LEFT JOIN $segmentTable seg ON seg.`id` = ss.`segment_id`
+        LEFT JOIN $subscriberTable sub ON sub.`id` = ss.`subscriber_id`
+        WHERE ss.`id` BETWEEN :fromId AND :toId
+        AND (seg.`id` IS NULL OR sub.`id` IS NULL)
+      ", ['fromId' => $fromId, 'toId' => $fromId + self::DELETE_ROWS_LIMIT - 1], ['fromId' => ParameterType::INTEGER, 'toId' => ParameterType::INTEGER]);
+    }
+
+    if ($deletedCount > 0) {
+      $this->transientCache->invalidateItems(TransientCache::SUBSCRIBERS_STATISTICS_COUNT_KEY);
+    }
+    return $deletedCount;
   }
 
   public function cleanupOrphanedSubscriberCustomFields(): int {
