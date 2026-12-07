@@ -266,29 +266,7 @@ class SubscribersRepository extends Repository {
 
     $count = 0;
     $this->entityManager->transactional(function (EntityManager $entityManager) use ($ids, &$count) {
-      // Delete subscriber segments
-      $this->removeSubscribersFromAllSegments($ids);
-
-      // Delete subscriber custom fields
-      $subscriberCustomFieldTable = $entityManager->getClassMetadata(SubscriberCustomFieldEntity::class)->getTableName();
-      $subscriberTable = $entityManager->getClassMetadata(SubscriberEntity::class)->getTableName();
-      $entityManager->getConnection()->executeStatement("
-         DELETE scs FROM $subscriberCustomFieldTable scs
-         JOIN $subscriberTable s ON s.`id` = scs.`subscriber_id`
-         WHERE scs.`subscriber_id` IN (:ids)
-         AND s.`is_woocommerce_user` = false
-         AND s.`wp_user_id` IS NULL
-      ", ['ids' => $ids], ['ids' => ArrayParameterType::INTEGER]);
-
-      // Delete subscriber tags
-      $subscriberTagTable = $entityManager->getClassMetadata(SubscriberTagEntity::class)->getTableName();
-      $entityManager->getConnection()->executeStatement("
-         DELETE st FROM $subscriberTagTable st
-         JOIN $subscriberTable s ON s.`id` = st.`subscriber_id`
-         WHERE st.`subscriber_id` IN (:ids)
-         AND s.`is_woocommerce_user` = false
-         AND s.`wp_user_id` IS NULL
-      ", ['ids' => $ids], ['ids' => ArrayParameterType::INTEGER]);
+      $this->removeSubscribersRelatedRows($ids);
 
       $queryBuilder = $entityManager->createQueryBuilder();
       $count = $queryBuilder->delete(SubscriberEntity::class, 's')
@@ -649,8 +627,6 @@ class SubscribersRepository extends Repository {
     $deletedIds = [];
     $this->entityManager->transactional(function (EntityManager $entityManager) use ($cutoff, $limit, &$deletedIds) {
       $subscriberTable = $entityManager->getClassMetadata(SubscriberEntity::class)->getTableName();
-      $subscriberCustomFieldTable = $entityManager->getClassMetadata(SubscriberCustomFieldEntity::class)->getTableName();
-      $subscriberTagTable = $entityManager->getClassMetadata(SubscriberTagEntity::class)->getTableName();
 
       $confirmationDateIds = $this->findUnconfirmedSubscriberIdsForCleanup(
         $subscriberTable,
@@ -727,17 +703,7 @@ class SubscribersRepository extends Repository {
         return;
       }
 
-      $this->removeSubscribersFromAllSegments($deletedIds);
-
-      $entityManager->getConnection()->executeStatement("
-         DELETE scs FROM $subscriberCustomFieldTable scs
-         WHERE scs.`subscriber_id` IN (:ids)
-      ", ['ids' => $deletedIds], ['ids' => ArrayParameterType::INTEGER]);
-
-      $entityManager->getConnection()->executeStatement("
-         DELETE st FROM $subscriberTagTable st
-         WHERE st.`subscriber_id` IN (:ids)
-      ", ['ids' => $deletedIds], ['ids' => ArrayParameterType::INTEGER]);
+      $this->removeSubscribersRelatedRows($deletedIds);
 
       $deletedCount = (int)$entityManager->getConnection()->executeStatement(
         "DELETE FROM $subscriberTable
@@ -1260,8 +1226,9 @@ class SubscribersRepository extends Repository {
     $this->entityManager->wrapInTransaction(function () use ($segmentId, $subscribersTable, $subscriberSegmentsTable, $segmentsTable, $deletedAt, $wpdb, &$affectedIds): void {
       // Hard-delete broken subscribers in the WP-Users segment when they have no
       // email, or when they have no WP user ID and no other list to belong to.
-      $this->entityManager->getConnection()->executeStatement(
-        "DELETE s
+      // Their related rows go first: a membership left behind still counts on the list.
+      $brokenIds = $this->entityManager->getConnection()->executeQuery(
+        "SELECT DISTINCT s.id
          FROM {$subscribersTable} s
          INNER JOIN {$subscriberSegmentsTable} ss ON s.id = ss.subscriber_id
          WHERE ss.segment_id = :segmentId
@@ -1287,7 +1254,16 @@ class SubscribersRepository extends Repository {
           'segmentId' => ParameterType::INTEGER,
           'wpType' => ParameterType::STRING,
         ]
-      );
+      )->fetchFirstColumn();
+      $brokenIds = array_map(fn($id): int => $this->toInt($id), $brokenIds);
+      if ($brokenIds !== []) {
+        $this->removeSubscribersRelatedRows($brokenIds);
+        $this->entityManager->getConnection()->executeStatement(
+          "DELETE FROM {$subscribersTable} WHERE id IN (:ids)",
+          ['ids' => $brokenIds],
+          ['ids' => ArrayParameterType::INTEGER]
+        );
+      }
 
       // Trash subscribers whose WP user is gone, who are only on the WP-Users list,
       // and who are not WC customers — they have nowhere left to belong, but we keep
