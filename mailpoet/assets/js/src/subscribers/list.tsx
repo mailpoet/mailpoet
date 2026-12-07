@@ -122,7 +122,6 @@ const DEFAULT_VIEW: View = {
     'segments',
     'tags',
     ...(mailpoetTrackingEnabled ? ['statistics'] : []),
-    'last_subscribed_at',
     'created_at',
   ],
   titleField: 'email',

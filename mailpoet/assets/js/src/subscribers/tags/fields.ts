@@ -21,8 +21,10 @@ const baseListFields: Field<Tag>[] = [
     type: 'text',
     enableSorting: false,
     enableGlobalSearch: false,
+    enableHiding: false,
     filterBy: false,
-    render: ({ item }) => createElement('span', null, item.description || '—'),
+    render: ({ item }) =>
+      item.description ? createElement('span', null, item.description) : null,
   },
   {
     id: 'subscribers_count',

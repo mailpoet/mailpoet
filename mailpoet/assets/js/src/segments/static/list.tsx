@@ -47,19 +47,16 @@ const DEFAULT_VIEW: View = {
   page: 1,
   sort: { field: 'name', direction: 'asc' },
   fields: [
-    'description',
+    'subscribed',
+    'unsubscribed',
     ...(MailPoet.trackingConfig.emailTrackingEnabled
       ? ['average_engagement_score']
       : []),
-    'subscribed',
-    'unconfirmed',
-    'unsubscribed',
-    'inactive',
-    'bounced',
-    'created_at',
   ],
   titleField: 'name',
+  descriptionField: 'description',
   showTitle: true,
+  showDescription: true,
 };
 
 function isWPUsersSegment(segment: SegmentListingItem): boolean {

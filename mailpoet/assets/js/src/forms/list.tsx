@@ -31,7 +31,7 @@ const DEFAULT_VIEW: View = {
   perPage: 20,
   page: 1,
   sort: { field: 'updated_at', direction: 'desc' },
-  fields: ['segments', 'type', 'status', 'created_at', 'updated_at'],
+  fields: ['segments', 'type', 'status', 'updated_at'],
   titleField: 'name',
   showTitle: true,
 };
