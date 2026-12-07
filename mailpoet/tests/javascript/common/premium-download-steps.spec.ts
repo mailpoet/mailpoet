@@ -85,6 +85,7 @@ let downloadFormErrors: string[] = [];
 let formIsDotcom = false;
 let status: PremiumPluginStatus;
 let currentPage: string | undefined;
+let mailpoetCapabilities: Record<string, { isRestricted: boolean }> = {};
 
 const patchedGlobals = [
   'window',
@@ -247,7 +248,9 @@ const installModuleMocks = () => {
             getPurchasePlanUrl: () => 'https://account.mailpoet.com/',
             getUpgradeUrl: () => 'https://account.mailpoet.com/upgrade',
           },
-          capabilities: {},
+          get capabilities() {
+            return mailpoetCapabilities;
+          },
           trackEvent: (name: string) => trackedEvents.push(name),
           Ajax: {
             post: ({ action }: { action: string }) => {
@@ -387,6 +390,7 @@ describe('Premium download steps', function premiumDownloadSteps() {
     downloadFormErrors = [];
     formIsDotcom = false;
     currentPage = 'mailpoet-settings';
+    mailpoetCapabilities = {};
     status = {
       premium_plugin_installed: false,
       premium_plugin_active: false,
@@ -1003,6 +1007,28 @@ describe('Premium download steps', function premiumDownloadSteps() {
     expect(findByText('a', 'Activate MailPoet Premium')).to.not.equal(
       undefined,
     );
+  });
+
+  it('offers the reload when another tab activated Premium, even with capabilities restricted at page load', async () => {
+    mailpoetCapabilities = { detailedAnalytics: { isRestricted: true } };
+    status.premium_plugin_installed = true;
+    status.premium_plugin_active = true;
+    await render(
+      React.createElement(modalModule.PremiumModal, {
+        data: {
+          ...eligible,
+          premiumInstalled: true,
+          premiumActive: false,
+          capabilities: { detailedAnalytics: true },
+        },
+        onRequestClose: () => undefined,
+      }),
+    );
+
+    expect(findByText('h1', 'MailPoet Premium is active')).to.not.equal(
+      undefined,
+    );
+    expect(findByText('button', 'Reload the page')).to.not.equal(undefined);
   });
 
   it('switches the modal to Premium is active when another tab activated it', async () => {

@@ -329,6 +329,7 @@ export const useUpgradeInfo = (
   // The status check runs while the modal is open, so the info follows what it finds.
   const [info, setInfo] = useState(() => {
     let current = data;
+    const loadedInactive = !(data.premiumActive ?? MailPoet.premiumActive);
     const handlers: PremiumStatusHandlers = {
       onStatus: (status) => {
         current = {
@@ -339,7 +340,16 @@ export const useUpgradeInfo = (
           premiumVersion: status.premium_plugin_version,
           premiumOutOfDate: status.premium_plugin_out_of_date,
         };
-        setInfo(getUpgradeInfo(current, utmParams, handlers));
+        // The page's capabilities were read while Premium was off, so they would wrongly ask for a plan upgrade.
+        const activatedSinceLoad =
+          loadedInactive && status.premium_plugin_active;
+        setInfo(
+          getUpgradeInfo(
+            activatedSinceLoad ? { ...current, capabilities: {} } : current,
+            utmParams,
+            handlers,
+          ),
+        );
       },
       onForbidden: () => {
         current = { ...current, premiumInstallBlocker: 'no_permission' };
