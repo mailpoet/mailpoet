@@ -17,6 +17,8 @@ class EditorPageRendererTest extends \MailPoetTest {
   public function _before() {
     parent::_before();
     $this->originalGet = $_GET;
+    // MailPoetTest::restoreGlobals() leaves this as [] after earlier tests, and core's script loader calls a method on it.
+    $GLOBALS['wp_rest_server'] = null;
   }
 
   public function _after() {
