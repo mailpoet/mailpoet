@@ -11,7 +11,7 @@ import {
 } from 'settings/store/types';
 import { updateKeyActivationState } from './key-activation';
 import { markSettingsSaved, setSetting, setSettings } from './settings';
-import { getMssStatus } from '../make-default-state';
+import { getMssStatus, getValidKeyPremiumStatus } from '../make-default-state';
 
 export function* verifyMssKey(
   key: string,
@@ -124,12 +124,7 @@ export function* verifyPremiumKey(key: string) {
   const pluginActive = res.meta.premium_plugin_active;
   const premiumInstalled = res.meta.premium_plugin_installed;
 
-  let status = premiumInstalled
-    ? PremiumStatus.VALID_PREMIUM_PLUGIN_NOT_ACTIVE
-    : PremiumStatus.VALID_PREMIUM_PLUGIN_NOT_INSTALLED;
-  if (pluginActive) {
-    status = PremiumStatus.VALID_PREMIUM_PLUGIN_ACTIVE;
-  }
+  const status = getValidKeyPremiumStatus(!!pluginActive, !!premiumInstalled);
 
   const fields: Partial<KeyActivationState> = {
     premiumMessage: null,
