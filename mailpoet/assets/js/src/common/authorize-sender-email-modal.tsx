@@ -141,7 +141,7 @@ function AuthorizeSenderEmailModal({
         setCreateEmailApiResponse(response);
         setShowLoader(response);
         if (response) {
-          // if pending or already authorized perform the check ahead
+          // already authorized, or a new email was sent: check right away
           executeAction();
 
           // start polling on success response
