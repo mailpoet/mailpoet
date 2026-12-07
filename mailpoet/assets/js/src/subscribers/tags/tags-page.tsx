@@ -264,7 +264,7 @@ export function TagsPage() {
         id: 'delete',
         label: __('Delete', 'mailpoet'),
         isPrimary: false,
-        supportsBulk: true,
+        supportsBulk: false,
         callback: (selected) => {
           void handleDelete(selected.map((tag) => tag.id));
         },

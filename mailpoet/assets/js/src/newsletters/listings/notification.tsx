@@ -387,6 +387,7 @@ function NewsletterListNotificationComponent() {
       type="notification"
       baseUrl="notification"
       fields={fields}
+      supportsBulkActions={false}
       defaultFields={['settings', 'history', 'status', 'updated_at']}
       defaultSort={{ field: 'updated_at', direction: 'desc' }}
       itemActions={itemActions}

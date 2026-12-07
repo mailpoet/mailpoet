@@ -477,7 +477,7 @@ export function DynamicSegmentList(): JSX.Element {
       {
         id: 'trash',
         label: __('Move to trash', 'mailpoet'),
-        supportsBulk: true,
+        supportsBulk: false,
         isEligible: (item) => !item.deleted_at,
         callback: (targets) => {
           setPendingAction({ action: 'trash', selected: targets });
@@ -486,7 +486,7 @@ export function DynamicSegmentList(): JSX.Element {
       {
         id: 'restore',
         label: __('Restore', 'mailpoet'),
-        supportsBulk: true,
+        supportsBulk: false,
         isEligible: (item) => !!item.deleted_at,
         callback: (targets) => {
           setPendingAction({ action: 'restore', selected: targets });
@@ -495,7 +495,7 @@ export function DynamicSegmentList(): JSX.Element {
       {
         id: 'delete',
         label: __('Delete permanently', 'mailpoet'),
-        supportsBulk: true,
+        supportsBulk: false,
         isEligible: (item) => !!item.deleted_at,
         callback: (targets) => {
           setPendingAction({ action: 'delete', selected: targets });
