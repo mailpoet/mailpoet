@@ -59,7 +59,7 @@ abstract class AbstractListingEndpoint extends Endpoint {
       'meta' => [
         'count' => $count,
         'pages' => $pages,
-      ] + $this->getExtraMeta($definition),
+      ] + $this->getExtraMeta($this->withoutSearch($definition)),
       'filters' => $repository->getFilters($definition),
       'groups' => $countAndGroups['groups'],
     ]);
@@ -78,6 +78,25 @@ abstract class AbstractListingEndpoint extends Endpoint {
       'count' => $repository->getCount($definition),
       'groups' => $repository->getGroups($definition),
     ];
+  }
+
+  /**
+   * Columns shouldn't come and go while someone types a search, and a person
+   * looked up by search should still show what the column holds, so the
+   * extra meta covers the group and filters only.
+   */
+  private function withoutSearch(ListingDefinition $definition): ListingDefinition {
+    return new ListingDefinition(
+      $definition->getGroup(),
+      $definition->getFilters(),
+      null,
+      $definition->getParameters(),
+      $definition->getSortBy(),
+      $definition->getSortOrder(),
+      $definition->getOffset(),
+      $definition->getLimit(),
+      $definition->getSelection()
+    );
   }
 
   /**
