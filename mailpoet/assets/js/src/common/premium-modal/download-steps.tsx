@@ -207,9 +207,13 @@ export function PremiumDotcomInstall({ action }: DotcomProps): JSX.Element {
 
 type Props = {
   action: PremiumDownloadAction;
+  onUpdateDone?: () => void;
 };
 
-export function PremiumDownloadSteps({ action }: Props): JSX.Element {
+export function PremiumDownloadSteps({
+  action,
+  onUpdateDone,
+}: Props): JSX.Element {
   const copy = getPremiumDownloadCopy();
   const isUpdate = action.variant === 'update';
   const { canDownload } = action;
@@ -270,6 +274,14 @@ export function PremiumDownloadSteps({ action }: Props): JSX.Element {
   const activationUrl =
     status?.premium_plugin_activation_url ?? action.activationUrl;
   const showReload = isUpdate && uploaded && !!status?.premium_plugin_active;
+  const updateDone = isUpdate && uploaded;
+  const onUpdateDoneRef = useRef(onUpdateDone);
+  onUpdateDoneRef.current = onUpdateDone;
+  useEffect(() => {
+    if (updateDone) {
+      onUpdateDoneRef.current?.();
+    }
+  }, [updateDone]);
 
   const uploadLink = (label: string, variant: 'primary' | 'link') =>
     form && (
