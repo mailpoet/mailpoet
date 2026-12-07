@@ -1,0 +1,112 @@
+.mailpoet-premium-modal-footer {
+  display: flex;
+  gap: 12px;
+  justify-content: flex-end;
+  margin-top: 16px;
+  padding-top: 12px;
+}
+
+.mailpoet-premium-download-form {
+  align-items: flex-start;
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+}
+
+.mailpoet-premium-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  list-style: none;
+  margin: 16px 0;
+  padding: 0;
+
+  p {
+    margin: 0 0 8px;
+  }
+}
+
+.mailpoet-premium-step {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: 20px 1fr;
+  margin: 0;
+}
+
+.mailpoet-premium-step__marker {
+  align-items: center;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  display: inline-flex;
+  font-size: 11px;
+  height: 18px;
+  justify-content: center;
+  width: 18px;
+
+  svg {
+    fill: currentColor;
+  }
+}
+
+.mailpoet-premium-step__title {
+  font-weight: 600;
+}
+
+.mailpoet-premium-step--current .mailpoet-premium-step__marker {
+  background: #1e1e1e;
+  border-color: #1e1e1e;
+  color: #fff;
+}
+
+.mailpoet-premium-step--done .mailpoet-premium-step__title {
+  font-weight: normal;
+}
+
+.mailpoet-premium-step--todo {
+  color: #757575;
+
+  .mailpoet-premium-step__title {
+    font-weight: normal;
+  }
+}
+
+.mailpoet-premium-modal-error {
+  border-inline-start: 4px solid #cc1818;
+  margin: 0 0 8px;
+  padding: 8px 12px;
+}
+
+.mailpoet-premium-modal-error__actions {
+  align-items: center;
+  display: flex;
+  gap: 12px;
+}
+
+.mailpoet-premium-ask {
+  margin-top: 16px;
+}
+
+.mailpoet-premium-ask__label {
+  display: block;
+  font-size: 11px;
+  font-weight: 500;
+  margin-bottom: 8px;
+  text-transform: uppercase;
+}
+
+.mailpoet-premium-ask__message {
+  box-sizing: border-box;
+  width: 100%;
+}
+
+.mailpoet-premium-ask__help {
+  color: #757575;
+  font-size: 12px;
+  margin: 8px 0 0;
+}
+
+.mailpoet-premium-modal-help {
+  border-top: 1px solid #e0e0e0;
+  margin: 16px -32px 0;
+  padding: 16px 32px 0;
+}

@@ -97,6 +97,9 @@ export const MailPoet = {
   Iframe: MailPoetIframe,
   isPremiumPluginInstalled: window.mailpoet_premium_plugin_installed,
   premiumPluginActivationUrl: window.mailpoet_premium_plugin_activation_url,
+  premiumInstallBlocker: window.mailpoet_premium_install_blocker,
+  premiumPluginVersion: window.mailpoet_premium_plugin_version,
+  premiumPluginOutOfDate: window.mailpoet_premium_plugin_out_of_date,
   pluginPartialKey: window.mailpoet_plugin_partial_key,
   emailVolumeLimit: window.mailpoet_email_volume_limit,
   emailVolumeLimitReached: window.mailpoet_email_volume_limit_reached,
@@ -113,6 +116,7 @@ export const MailPoet = {
   tags: window.mailpoet_tags,
   cdnUrl: window.mailpoet_cdn_url,
   mainPageSlug: window.mailpoet_main_page_slug,
+  currentPage: window.mailpoet_current_page,
   transactionalEmailsEnabled: window.mailpoet_send_transactional_emails,
   transactionalEmailsOptInNoticeDismissed:
     window.mailpoet_transactional_emails_opt_in_notice_dismissed,

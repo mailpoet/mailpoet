@@ -213,6 +213,9 @@ interface Window {
   mailpoet_display_detailed_stats: boolean;
   mailpoet_premium_plugin_installed: boolean;
   mailpoet_premium_plugin_activation_url: string;
+  mailpoet_premium_install_blocker: 'no_permission' | 'host_blocked' | null;
+  mailpoet_premium_plugin_version: string | null;
+  mailpoet_premium_plugin_out_of_date: boolean;
   mailpoet_plugin_partial_key: string;
   mailpoet_email_volume_limit: string;
   mailpoet_email_volume_limit_reached: boolean;
@@ -266,6 +269,7 @@ interface Window {
   mailpoet_cdn_url: string;
   mailpoet_is_email_editor: boolean;
   mailpoet_main_page_slug: string;
+  mailpoet_current_page?: string;
   finish_wizard_url: string;
   admin_email: string;
   wizard_sender_illustration_url: string;
