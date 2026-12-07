@@ -129,6 +129,21 @@ describe('DataViews preferences', () => {
     ).to.deep.equal(defaultView);
   });
 
+  it('keeps default layout settings that a saved layout does not set', () => {
+    setPreferences({ layout: { styles: { status: { width: '200px' } } } });
+
+    expect(
+      getDataViewsPreference(
+        'subscribers',
+        { ...defaultView, layout: { density: 'comfortable' } },
+        fields,
+      ).layout,
+    ).to.deep.equal({
+      density: 'comfortable',
+      styles: { status: { width: '200px' } },
+    });
+  });
+
   it('drops a saved column that the view now shows below the title', () => {
     setPreferences({ fields: ['status', 'created_at'] });
 

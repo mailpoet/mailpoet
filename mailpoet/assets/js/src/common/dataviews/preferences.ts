@@ -165,7 +165,9 @@ export function getDataViewsPreference<T>(
   }
 
   if (isRecord(persistedView.layout)) {
-    view.layout = persistedView.layout;
+    // Merge over the default so a setting added later (e.g. a new density)
+    // still reaches people whose saved layout predates it.
+    view.layout = { ...defaultView.layout, ...persistedView.layout };
   }
 
   const titleField = getFieldPreference(
