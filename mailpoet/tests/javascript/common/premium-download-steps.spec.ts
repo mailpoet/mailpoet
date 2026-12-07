@@ -806,6 +806,45 @@ describe('Premium download steps', function premiumDownloadSteps() {
     expect(pluginsLink()).to.equal(null);
   });
 
+  it('keeps the update steps open when the old Premium was deleted', async () => {
+    status.premium_plugin_installed = true;
+    status.premium_plugin_active = true;
+    status.premium_plugin_out_of_date = true;
+    await render(
+      React.createElement(modalModule.PremiumModal, {
+        data: {
+          ...eligible,
+          premiumInstalled: true,
+          premiumActive: true,
+          premiumOutOfDate: true,
+          premiumVersion: '5.38.2',
+        },
+        onRequestClose: () => undefined,
+      }),
+    );
+    await submitDownloadForm();
+
+    status.premium_plugin_installed = false;
+    status.premium_plugin_active = false;
+    status.premium_plugin_out_of_date = false;
+    await focusWindow();
+
+    expect(stepStates()).to.deep.equal([
+      'Step 1, done',
+      'Step 2, current step',
+      'Step 3, not started',
+    ]);
+    expect(document.body.textContent).to.not.contain(
+      'Activate MailPoet Premium',
+    );
+    expect(document.body.textContent).to.contain('is older than MailPoet');
+    expect(
+      document.querySelector(
+        'a[href="https://example.com/wp-admin/plugins.php"]',
+      ),
+    ).to.not.equal(null);
+  });
+
   it('does not link the install steps to the Plugins screen', async () => {
     await renderSteps(downloadAction());
 

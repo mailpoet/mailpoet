@@ -277,8 +277,10 @@ export function PremiumDownloadSteps({
   });
 
   const form = formState.status === 'ready' ? formState.form : undefined;
+  // A deleted Premium also reports "not out of date", so the update counts only when Premium is there.
   const uploaded = isUpdate
-    ? status?.premium_plugin_out_of_date === false
+    ? status?.premium_plugin_installed === true &&
+      status.premium_plugin_out_of_date === false
     : action.startStep === 3 || !!status?.premium_plugin_installed;
   const step1: StepState = downloaded || uploaded ? 'done' : 'current';
   let step2: StepState = 'todo';
