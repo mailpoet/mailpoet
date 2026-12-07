@@ -129,6 +129,18 @@ describe('DataViews preferences', () => {
     ).to.deep.equal(defaultView);
   });
 
+  it('drops a saved column that the view now shows below the title', () => {
+    setPreferences({ fields: ['status', 'created_at'] });
+
+    expect(
+      getDataViewsPreference(
+        'subscribers',
+        { ...defaultView, descriptionField: 'status', showDescription: true },
+        fields,
+      ).fields,
+    ).to.deep.equal(['created_at']);
+  });
+
   it('keeps a title field that cannot be hidden visible despite a saved hidden title', () => {
     setPreferences({ showTitle: false });
     const lockedTitleFields = fields.map((field) =>
