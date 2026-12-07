@@ -10,6 +10,7 @@ use MailPoet\Entities\SegmentEntity;
 use MailPoet\Entities\SendingQueueEntity;
 use MailPoet\Entities\SubscriberCustomFieldEntity;
 use MailPoet\Entities\SubscriberEntity;
+use MailPoet\Entities\SubscriberSegmentEntity;
 use MailPoet\Entities\SubscriberTagEntity;
 use MailPoet\Entities\TagEntity;
 use MailPoet\Test\DataFactories\CustomField;
@@ -158,8 +159,10 @@ class DataInconsistencyRepositoryTest extends \MailPoetTest {
 
     // Expect 3 because both subscribers were associated to the deleted segment + deleted subscriber to segment we kept
     verify($this->repository->getOrphanedSubscriptionsCount())->equals(3);
-    $this->repository->cleanupOrphanedSubscriptions();
+    // A batch of one row makes the cleanup walk past the first batch.
+    verify($this->repository->cleanupOrphanedSubscriptions(1))->equals(3);
     verify($this->repository->getOrphanedSubscriptionsCount())->equals(0);
+    verify($this->entityManager->getRepository(SubscriberSegmentEntity::class)->count([]))->equals(1);
 
     $this->entityManager->detach($subscriberToKeep);
     $subscriberToKeep = $this->entityManager->find(SubscriberEntity::class, $subscriberToKeep->getId());

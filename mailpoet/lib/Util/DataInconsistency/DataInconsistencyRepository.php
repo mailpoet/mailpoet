@@ -240,29 +240,35 @@ class DataInconsistencyRepository {
   }
 
   /**
-   * Walks the table in id ranges so each DELETE stays short on large sites.
+   * Walks the table in batches of existing ids so each DELETE stays short on large
+   * sites; the id range itself can be far larger than the row count.
    * List counts include these rows, so the cached counts are dropped afterwards.
    */
-  public function cleanupOrphanedSubscriptions(): int {
+  public function cleanupOrphanedSubscriptions(int $batchSize = self::DELETE_ROWS_LIMIT): int {
     $subscriberTable = $this->entityManager->getClassMetadata(SubscriberEntity::class)->getTableName();
     $segmentTable = $this->entityManager->getClassMetadata(SegmentEntity::class)->getTableName();
     $subscriberSegmentTable = $this->entityManager->getClassMetadata(SubscriberSegmentEntity::class)->getTableName();
     $connection = $this->entityManager->getConnection();
-    /** @var array{min_id: string|null, max_id: string|null}|false $range */
-    $range = $connection->executeQuery("SELECT MIN(id) AS min_id, MAX(id) AS max_id FROM $subscriberSegmentTable")->fetchAssociative();
-    if (!$range || $range['min_id'] === null || $range['max_id'] === null) {
-      return 0;
-    }
 
     $deletedCount = 0;
-    for ($fromId = (int)$range['min_id']; $fromId <= (int)$range['max_id']; $fromId += self::DELETE_ROWS_LIMIT) {
+    $lastId = 0;
+    while (true) {
+      $batchEndId = $connection->executeQuery(
+        "SELECT MAX(id) FROM (SELECT id FROM $subscriberSegmentTable WHERE id > :lastId ORDER BY id LIMIT :batchSize) batch",
+        ['lastId' => $lastId, 'batchSize' => $batchSize],
+        ['lastId' => ParameterType::INTEGER, 'batchSize' => ParameterType::INTEGER]
+      )->fetchOne();
+      if (!is_numeric($batchEndId)) {
+        break;
+      }
       $deletedCount += (int)$connection->executeStatement("
         DELETE ss FROM $subscriberSegmentTable ss
         LEFT JOIN $segmentTable seg ON seg.`id` = ss.`segment_id`
         LEFT JOIN $subscriberTable sub ON sub.`id` = ss.`subscriber_id`
-        WHERE ss.`id` BETWEEN :fromId AND :toId
+        WHERE ss.`id` > :lastId AND ss.`id` <= :batchEndId
         AND (seg.`id` IS NULL OR sub.`id` IS NULL)
-      ", ['fromId' => $fromId, 'toId' => $fromId + self::DELETE_ROWS_LIMIT - 1], ['fromId' => ParameterType::INTEGER, 'toId' => ParameterType::INTEGER]);
+      ", ['lastId' => $lastId, 'batchEndId' => (int)$batchEndId], ['lastId' => ParameterType::INTEGER, 'batchEndId' => ParameterType::INTEGER]);
+      $lastId = (int)$batchEndId;
     }
 
     if ($deletedCount > 0) {
