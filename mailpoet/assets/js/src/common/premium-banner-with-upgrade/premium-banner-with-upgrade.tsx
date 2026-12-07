@@ -5,6 +5,7 @@ import { PremiumRequired } from 'common/premium-required/premium-required';
 import { Button } from 'common/button/button';
 import ReactStringReplace from 'react-string-replace';
 import { PremiumMessageWithModal } from 'common/premium-key/key-messages';
+import { getUpgradeInfo } from 'common/premium-modal/upgrade-info';
 
 type Props = {
   message: ReactNode;
@@ -20,10 +21,30 @@ const {
   hasValidApiKey,
   hasValidPremiumKey,
   isPremiumPluginInstalled,
+  premiumPluginOutOfDate,
+  isDotcom,
   pluginPartialKey,
 } = MailPoet;
 
 const anyValidKey = hasValidApiKey || hasValidPremiumKey;
+
+// An out of date Premium still counts as active, so check the version too. WordPress.com updates it itself.
+const premiumNeedsAction =
+  !isPremiumPluginInstalled ||
+  !premiumActive ||
+  (premiumPluginOutOfDate && !isDotcom);
+
+const getPremiumCtaLabel = (): string => {
+  const { action, cta } = getUpgradeInfo();
+  const isActivateStep =
+    typeof action !== 'string' &&
+    ((action.type === 'download' && action.startStep === 3) ||
+      (action.type === 'dotcom' && action.installed));
+  // Premium's acceptance tests look for this trunk label.
+  return isActivateStep
+    ? __('Activate MailPoet Premium plugin', 'mailpoet')
+    : cta;
+};
 
 const getBannerMessage = (message: string) => (
   <p>
@@ -56,17 +77,20 @@ export function PremiumBannerWithUpgrade({
 
   let title: string = __('This is a Premium feature', 'mailpoet');
 
-  if (hasValidPremiumKey && (!isPremiumPluginInstalled || !premiumActive)) {
+  if (hasValidPremiumKey && premiumNeedsAction) {
     bannerMessage = getBannerMessage(
-      __(
-        'Your current MailPoet plan includes advanced features, but they require the MailPoet Premium plugin to be installed and activated.',
-        'mailpoet',
-      ),
+      isPremiumPluginInstalled && premiumPluginOutOfDate && !isDotcom
+        ? __(
+            'MailPoet Premium needs an update to work with this version of MailPoet.',
+            'mailpoet',
+          )
+        : __(
+            'Your current MailPoet plan includes advanced features, but they require the MailPoet Premium plugin to be installed and activated.',
+            'mailpoet',
+          ),
     );
 
-    ctaButton = isPremiumPluginInstalled
-      ? getPremiumCtaButton(__('Activate MailPoet Premium plugin', 'mailpoet'))
-      : getPremiumCtaButton(__('Download MailPoet Premium plugin', 'mailpoet'));
+    ctaButton = getPremiumCtaButton(getPremiumCtaLabel());
   } else if (subscribersLimitReached) {
     bannerMessage = getBannerMessage(
       __(

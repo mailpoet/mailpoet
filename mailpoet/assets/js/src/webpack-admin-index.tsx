@@ -22,5 +22,6 @@ import 'sending-paused-notices-resume-button'; // side effect - executes on doc 
 import 'sending-paused-notices-authorize-email'; // side effect - renders ReactDOM to document
 import 'held-campaigns-notice-app'; // side effect - renders ReactDOM to document
 import 'review-status-notice'; // side effect - tracks the shown review status once the DOM is ready
+import 'premium-notice-modal'; // side effect - adds a click listener for the Premium notice button
 import 'landingpage/landingpage'; // side effect - renders ReactDOM to document
 import 'wizard/track-wizard-loaded-via-woocommerce';

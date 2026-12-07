@@ -10,14 +10,17 @@ import { normalizeSettings } from './normalize-settings';
 
 declare let window: SettingsWindow;
 
-function getPremiumStatus(keyValid, premiumInstalled, data): PremiumStatus {
-  const pluginActive = !!MailPoet.premiumVersion;
-  if (!keyValid) {
-    return data.premium?.premium_key_state?.state === 'valid_underprivileged' &&
-      data.mta.mailpoet_api_key_state.access_restriction !==
-        'insufficient_privileges'
-      ? PremiumStatus.VALID_UNDERPRIVILEGED
-      : PremiumStatus.INVALID;
+export function getValidKeyPremiumStatus(
+  pluginActive: boolean,
+  premiumInstalled: boolean,
+): PremiumStatus {
+  // WordPress.com updates Premium itself, so it never shows the update state.
+  if (
+    premiumInstalled &&
+    MailPoet.premiumPluginOutOfDate &&
+    !MailPoet.isDotcom
+  ) {
+    return PremiumStatus.VALID_PREMIUM_PLUGIN_OUT_OF_DATE;
   }
   if (pluginActive) {
     return PremiumStatus.VALID_PREMIUM_PLUGIN_ACTIVE;
@@ -25,6 +28,24 @@ function getPremiumStatus(keyValid, premiumInstalled, data): PremiumStatus {
   return premiumInstalled
     ? PremiumStatus.VALID_PREMIUM_PLUGIN_NOT_ACTIVE
     : PremiumStatus.VALID_PREMIUM_PLUGIN_NOT_INSTALLED;
+}
+
+export function getPremiumStatus(
+  keyValid,
+  premiumInstalled,
+  data,
+): PremiumStatus {
+  if (!keyValid) {
+    return data.premium?.premium_key_state?.state === 'valid_underprivileged' &&
+      data.mta.mailpoet_api_key_state.access_restriction !==
+        'insufficient_privileges'
+      ? PremiumStatus.VALID_UNDERPRIVILEGED
+      : PremiumStatus.INVALID;
+  }
+  return getValidKeyPremiumStatus(
+    !!MailPoet.premiumVersion,
+    !!premiumInstalled,
+  );
 }
 
 export function getMssStatus(keyValid, data): MssStatus {
