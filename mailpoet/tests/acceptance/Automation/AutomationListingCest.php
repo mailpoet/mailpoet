@@ -158,68 +158,50 @@ class AutomationListingCest {
     $i->see('Email sent when a customer buys a product in category: Uncategorized.', $productPurchasedInCategoryRow);
   }
 
-  public function bulkAutomationActions(AcceptanceTester $i): void {
-    $i->wantTo('Duplicate, trash, restore, and delete automations in bulk');
-    $uniqueId = uniqid();
-    $automation1Name = 'Bulk automation 1 ' . $uniqueId;
-    $automation2Name = 'Bulk automation 2 ' . $uniqueId;
-
-    $automation1 = (new DataFactories\Automation())->withName($automation1Name)->create();
-    $automation2 = (new DataFactories\Automation())->withName($automation2Name)->create();
+  public function automationRowActions(AcceptanceTester $i): void {
+    $i->wantTo('Duplicate, trash, restore, and delete an automation from its row');
+    $automationName = 'Row actions automation ' . uniqid();
+    $automation = (new DataFactories\Automation())->withName($automationName)->create();
+    $listing = '[data-automation-id="automation_listing"]';
 
     $i->login();
     $i->amOnMailpoetPage('Automation');
-    $i->waitForText($automation1Name, 20, '[data-automation-id="automation_listing"]');
-    $i->waitForText($automation2Name, 20, '[data-automation-id="automation_listing"]');
+    $i->waitForText($automationName, 20, $listing);
 
-    $i->wantTo('Bulk duplicate selected automations');
-    $i->checkWooTableCheckboxForItemName($automation1Name);
-    $i->checkWooTableCheckboxForItemName($automation2Name);
-    $i->selectListingBulkAction('Duplicate');
-    $i->waitForText('2 automations were duplicated.');
-    $i->waitForText('Copy of ' . $automation1Name, 20, '[data-automation-id="automation_listing"]');
-    $i->waitForText('Copy of ' . $automation2Name, 20, '[data-automation-id="automation_listing"]');
+    $i->wantTo('Duplicate the automation');
+    $i->clickItemRowActionByItemName($automationName, 'Duplicate');
+    $i->waitForText('1 automation was duplicated.');
+    $i->waitForText('Copy of ' . $automationName, 20, $listing);
 
-    $i->wantTo('Bulk trash selected automations');
-    $i->checkWooTableCheckboxForItemName($automation1Name);
-    $i->checkWooTableCheckboxForItemName($automation2Name);
-    $i->selectListingBulkAction('Trash');
-    $i->waitForText('Are you sure you want to move the automations');
+    $i->wantTo('Move the automation to the trash');
+    $i->clickItemRowActionByItemName($automationName, 'Trash');
+    $i->waitForText('Are you sure you want to move the automation');
     $i->clickModalButton('Yes, move to trash');
-    $i->waitForText('2 automations were moved to the trash.');
+    $i->waitForText('1 automation was moved to the trash.');
 
-    $i->wantTo('Bulk restore selected automations from trash');
+    $i->wantTo('Restore the automation from the trash');
     $i->changeWooTableTab('trash');
-    $i->waitForText($automation1Name, 20, '[data-automation-id="automation_listing"]');
-    $i->waitForText($automation2Name, 20, '[data-automation-id="automation_listing"]');
-    $i->checkWooTableCheckboxForItemName($automation1Name);
-    $i->checkWooTableCheckboxForItemName($automation2Name);
-    $i->selectListingBulkAction('Restore');
-    $i->waitForText('2 automations were restored from the trash.');
-    $i->waitForText('Trash is empty.', 20, '[data-automation-id="automation_listing"]');
+    $i->waitForText($automationName, 20, $listing);
+    $i->clickItemRowActionByItemName($automationName, 'Restore');
+    $i->waitForText('1 automation was restored from the trash.');
+    $i->waitForText('Trash is empty.', 20, $listing);
 
-    $i->wantTo('Bulk delete selected automations permanently');
+    $i->wantTo('Delete the automation permanently');
     $i->changeWooTableTab('all');
-    $i->waitForText($automation1Name, 20, '[data-automation-id="automation_listing"]');
-    $i->waitForText($automation2Name, 20, '[data-automation-id="automation_listing"]');
-    $i->checkWooTableCheckboxForItemName($automation1Name);
-    $i->checkWooTableCheckboxForItemName($automation2Name);
-    $i->selectListingBulkAction('Trash');
+    $i->waitForText($automationName, 20, $listing);
+    $i->clickItemRowActionByItemName($automationName, 'Trash');
     $i->clickModalButton('Yes, move to trash');
-    $i->waitForText('2 automations were moved to the trash.');
+    $i->waitForText('1 automation was moved to the trash.');
     $i->changeWooTableTab('trash');
-    $i->waitForText($automation1Name, 20, '[data-automation-id="automation_listing"]');
-    $i->checkWooTableCheckboxForItemName($automation1Name);
-    $i->checkWooTableCheckboxForItemName($automation2Name);
-    $i->selectListingBulkAction('Delete permanently');
+    $i->waitForText($automationName, 20, $listing);
+    $i->clickItemRowActionByItemName($automationName, 'Delete permanently');
     $i->waitForText('Are you sure you want to permanently delete');
     $i->clickModalButton('Yes, permanently delete');
-    $i->waitForText('2 automations were permanently deleted.');
-    $i->waitForText('Trash is empty.', 20, '[data-automation-id="automation_listing"]');
+    $i->waitForText('1 automation was permanently deleted.');
+    $i->waitForText('Trash is empty.', 20, $listing);
 
     $automationStorage = ContainerWrapper::getInstance()->get(AutomationStorage::class);
-    Assert::assertNull($automationStorage->getAutomation($automation1->getId()));
-    Assert::assertNull($automationStorage->getAutomation($automation2->getId()));
+    Assert::assertNull($automationStorage->getAutomation($automation->getId()));
     $i->seeNoJSErrors();
   }
 

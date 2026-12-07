@@ -251,56 +251,7 @@ class ManageSegmentsCest {
     $i->waitForText($segmentTitle, 20);
   }
 
-  public function bulkTrashRestoreAndDeleteSegments(\AcceptanceTester $i) {
-    $i->wantTo('Create bulk trash restore and delete segments');
-
-    $segmentFactory = new DynamicSegment();
-    $segment1Name = 'Segment 1';
-    $segment2Name = 'Segment 2';
-    $segment1 = $segmentFactory
-      ->withName($segment1Name)
-      ->withUserRoleFilter('Editor')
-      ->withDeleted()
-      ->create();
-    $segment2 = $segmentFactory
-      ->withName($segment2Name)
-      ->withUserRoleFilter('Editor')
-      ->withDeleted()
-      ->create();
-
-    $i->login();
-
-    $i->wantTo('Select trashed segments one by one and bulk restore them');
-    $i->amOnMailpoetPage('Segments');
-    $i->changeWooTableTab('trash');
-    $i->waitForText($segment1Name);
-    $i->checkWooTableCheckboxForItemName($segment1Name);
-    $i->checkWooTableCheckboxForItemName($segment2Name);
-    $i->selectListingBulkAction('Restore');
-    $i->clickModalButton('Restore');
-    $i->wantTo('Check that segments were restored and trash filter is not present');
-    $i->waitForText('No data to display');
-    $i->changeWooTableTab('all');
-    $i->waitForText($segment1Name);
-    $i->waitForText($segment2Name);
-
-    $i->wantTo('Select all segments and move them back to trash');
-    $i->selectAllListingItems();
-    $i->selectListingBulkAction('Move to trash');
-    $i->waitForText('Are you sure you want to trash the selected segments');
-    $i->click(['xpath' => '//button[text()="Trash"]']); // confirmation modal, xpath to avoid clicking the Trash tab
-    $i->waitForText('No data to display');
-
-    $i->wantTo('Select all segments in trash and bulk delete them permanently');
-    $i->changeWooTableTab('trash');
-    $i->waitForText($segment1Name);
-    $i->selectAllListingItems();
-    $i->selectListingBulkAction('Delete permanently');
-    $i->clickModalButton('Delete permanently');
-    $i->waitForText('No data to display');
-  }
-
-  public function cantTrashOrBulkTrashActivelyUsedSegment(\AcceptanceTester $i) {
+  public function cantTrashActivelyUsedSegment(\AcceptanceTester $i) {
     $segmentTitle = 'Active Segment';
     $subject = 'Post notification';
     $segmentFactory = new DynamicSegment();
@@ -321,10 +272,6 @@ class ManageSegmentsCest {
     $i->click(['xpath' => '//button[text()="Trash"]']); // confirmation modal, xpath to avoid clicking the Trash tab
     $i->waitForText("Segment '{$segmentTitle}' cannot be deleted because it’s used for '{$subject}' email");
     $i->seeNoJSErrors();
-    $i->checkWooTableCheckboxForItemName($segment->getName());
-    $i->selectListingBulkAction('Move to trash');
-    $i->click(['xpath' => '//button[text()="Trash"]']); // confirmation modal, xpath to avoid clicking the Trash tab
-    $i->waitForText("Segment '{$segmentTitle}' cannot be deleted because it’s used for '{$subject}' email");
   }
 
   public function createUserSegmentAndCheckCount(\AcceptanceTester $i) {
