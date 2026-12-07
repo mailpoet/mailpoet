@@ -185,7 +185,6 @@
     "jsdom": "^24.1.0",
     "json-loader": "^0.5.7",
     "mocha": "^10.8.2",
-    "phplint": "^2.0.5",
     "postcss-cli": "^12.0.0",
     "postcss-scss": "^4.0.9",
     "prismjs": "^1.30.0",
