@@ -106,6 +106,10 @@ class NewslettersListingEndpoint extends AbstractListingEndpoint {
     return $this->newsletterListingRepository;
   }
 
+  protected function getExtraMeta(ListingDefinition $definition): array {
+    return ['has_several_lists' => $this->newsletterListingRepository->hasNewslettersInSeveralLists($definition)];
+  }
+
   protected function buildItems(array $rows, ListingDefinition $definition): array {
     $items = $this->newslettersResponseBuilder->buildForListing($rows);
     $filteredItems = [];

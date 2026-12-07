@@ -121,6 +121,63 @@ class SubscriberListingRepository extends ListingRepository {
     return $this->toInt($query->executeQuery()->fetchOne());
   }
 
+  /**
+   * Whether any subscriber in the filtered listing (every page) has a tag.
+   * Stops at the first match; sites without tags skip the listing query.
+   */
+  public function hasTaggedSubscribers(ListingDefinition $definition): bool {
+    $subscriberTagsTable = $this->entityManager->getClassMetadata(SubscriberTagEntity::class)->getTableName();
+    $connection = $this->entityManager->getConnection();
+    if ($connection->executeQuery("SELECT 1 FROM $subscriberTagsTable LIMIT 1")->fetchOne() === false) {
+      return false;
+    }
+    $query = $this->createFilteredSubscribersQuery($definition);
+    $query->join('s', $subscriberTagsTable, 'mpt', 'mpt.subscriber_id = s.id');
+    return $query->executeQuery()->fetchOne() !== false;
+  }
+
+  /**
+   * Whether the filtered listing (every page) is subscribed to more than one
+   * list, counting only what the Lists column shows: subscribed memberships of
+   * lists that are not deleted. One query per list, each able to start from the
+   * list's memberships (segment_id index), stopping at the second list found.
+   */
+  public function hasSubscribersInSeveralLists(ListingDefinition $definition): bool {
+    $segmentsTable = $this->entityManager->getClassMetadata(SegmentEntity::class)->getTableName();
+    $subscriberSegmentsTable = $this->entityManager->getClassMetadata(SubscriberSegmentEntity::class)->getTableName();
+    $listIds = $this->entityManager->getConnection()->createQueryBuilder()
+      ->select('id')
+      ->from($segmentsTable)
+      ->where('deleted_at IS NULL')
+      ->andWhere('type IN (:types)')
+      ->setParameter('types', [SegmentEntity::TYPE_DEFAULT, SegmentEntity::TYPE_WP_USERS, SegmentEntity::TYPE_WC_USERS, SegmentEntity::TYPE_WC_MEMBERSHIPS], ArrayParameterType::STRING)
+      ->executeQuery()
+      ->fetchFirstColumn();
+    if (count($listIds) < 2) {
+      return false;
+    }
+
+    $listsFound = 0;
+    foreach ($listIds as $listId) {
+      $query = $this->createFilteredSubscribersQuery($definition);
+      $query->join('s', $subscriberSegmentsTable, 'mps', 'mps.subscriber_id = s.id AND mps.segment_id = :column_list_id AND mps.status = :column_list_status')
+        ->setParameter('column_list_id', $this->toInt($listId), ParameterType::INTEGER)
+        ->setParameter('column_list_status', SubscriberEntity::STATUS_SUBSCRIBED);
+      if ($query->executeQuery()->fetchOne() !== false && ++$listsFound > 1) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private function createFilteredSubscribersQuery(ListingDefinition $definition): DBALQueryBuilder {
+    $this->definition = $definition;
+    $this->normalizedFilters = [];
+    $query = $this->createDbalSubscribersQuery('1');
+    $this->applyDbalListingConstraints($query, $definition, false);
+    return $query->setMaxResults(1);
+  }
+
   public function getActionableIds(ListingDefinition $definition): array {
     $this->definition = $definition;
     $this->normalizedFilters = [];

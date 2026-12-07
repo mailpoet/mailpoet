@@ -131,6 +131,51 @@ class SubscriberListingRepositoryTest extends \MailPoetTest {
     verify($filters['tag'][1]['label'])->equals('My Tag (1)');
   }
 
+  public function testItTellsWhetherAnySubscriberInTheFilteredResultHasATag() {
+    $list = $this->segmentRepository->createOrUpdate('Newsletter');
+    $all = new ListingDefinition('all');
+    $inList = new ListingDefinition('all', ['segment_in' => [$list->getId()]]);
+
+    (new SubscriberFactory())->withSegments([$list])->create();
+    verify($this->repository->hasTaggedSubscribers($all))->false();
+
+    $tag = (new Tag())->withName('VIP')->create();
+    (new SubscriberFactory())->withTags([$tag])->create();
+    verify($this->repository->hasTaggedSubscribers($all))->true();
+    verify($this->repository->hasTaggedSubscribers($inList))->false();
+
+    (new SubscriberFactory())->withSegments([$list])->withTags([$tag])->create();
+    verify($this->repository->hasTaggedSubscribers($inList))->true();
+  }
+
+  public function testItTellsWhetherTheFilteredResultIsSubscribedToSeveralLists() {
+    $newsletter = $this->segmentRepository->createOrUpdate('Newsletter');
+    $offers = $this->segmentRepository->createOrUpdate('Offers');
+    $deletedList = $this->segmentRepository->createOrUpdate('Old list');
+    $deletedList->setDeletedAt(new \DateTimeImmutable());
+    $all = new ListingDefinition('all');
+
+    $subscriber = $this->createSubscriberEntity();
+    $this->createSubscriberSegmentEntity($newsletter, $subscriber);
+    $this->createSubscriberSegmentEntity($deletedList, $subscriber);
+    $unsubscribedFromOffers = $this->createSubscriberEntity();
+    $this->createSubscriberSegmentEntity($offers, $unsubscribedFromOffers)->setStatus(SubscriberEntity::STATUS_UNSUBSCRIBED);
+    $trashed = $this->createSubscriberEntity();
+    $trashed->setDeletedAt(new \DateTimeImmutable());
+    $this->createSubscriberSegmentEntity($offers, $trashed);
+    $this->entityManager->flush();
+
+    // The Lists column shows only lists a subscriber is subscribed to, never deleted ones.
+    verify($this->repository->hasSubscribersInSeveralLists($all))->false();
+    verify($this->repository->hasSubscribersInSeveralLists(new ListingDefinition('trash')))->false();
+
+    $inOffers = $this->createSubscriberEntity();
+    $this->createSubscriberSegmentEntity($offers, $inOffers);
+    $this->entityManager->flush();
+    verify($this->repository->hasSubscribersInSeveralLists($all))->true();
+    verify($this->repository->hasSubscribersInSeveralLists(new ListingDefinition('all', [], 'subscriber-listing-repository-' . self::$subscriberEmailSequence . '@')))->false();
+  }
+
   public function testFilterOptionCountsUseTheLocaleThousandsSeparator() {
     $this->originalThousandsSeparator = $this->setThousandsSeparator('.');
     $segment = $this->segmentRepository->createOrUpdate('Big List');

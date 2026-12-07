@@ -59,7 +59,7 @@ abstract class AbstractListingEndpoint extends Endpoint {
       'meta' => [
         'count' => $count,
         'pages' => $pages,
-      ],
+      ] + $this->getExtraMeta($definition),
       'filters' => $repository->getFilters($definition),
       'groups' => $countAndGroups['groups'],
     ]);
@@ -78,6 +78,16 @@ abstract class AbstractListingEndpoint extends Endpoint {
       'count' => $repository->getCount($definition),
       'groups' => $repository->getGroups($definition),
     ];
+  }
+
+  /**
+   * Extra `meta` keys about the whole filtered result, not only the current
+   * page, e.g. whether a column has any content to show.
+   *
+   * @return array<string, mixed>
+   */
+  protected function getExtraMeta(ListingDefinition $definition): array {
+    return [];
   }
 
   public static function getRequestSchema(): array {
