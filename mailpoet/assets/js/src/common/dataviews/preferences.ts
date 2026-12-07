@@ -165,8 +165,9 @@ export function getDataViewsPreference<T>(
   }
 
   if (isRecord(persistedView.layout)) {
-    // Merge over the default so a setting added later (e.g. a new density)
-    // still reaches people whose saved layout predates it.
+    // Merge over the default so a top-level setting added later (e.g. a new
+    // density) still reaches people whose saved layout predates it. A saved
+    // `styles` object still replaces the default one as a whole.
     view.layout = { ...defaultView.layout, ...persistedView.layout };
   }
 
