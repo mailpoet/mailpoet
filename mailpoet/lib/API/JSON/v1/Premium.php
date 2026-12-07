@@ -95,14 +95,29 @@ class Premium extends APIEndpoint {
       return $this->error(__('Premium key is not valid.', 'mailpoet'));
     }
 
+    // A repeat click after a lost status check must not fail on the link the first click made.
+    if ($this->isPremiumLinkedToDotcomCopy()) {
+      return $this->successResponse();
+    }
+
     try {
-      if (symlink(self::DOTCOM_SYMLINK_PATH, WP_PLUGIN_DIR . '/' . self::PREMIUM_PLUGIN_SLUG) === true) {
+      if (symlink(self::DOTCOM_SYMLINK_PATH, $this->getPremiumPluginDir()) === true) {
         return $this->successResponse();
       }
     } catch (\Throwable $e) {
       // Handled below like any other failed link.
     }
     return $this->error(__('Error when installing MailPoet Premium plugin.', 'mailpoet'));
+  }
+
+  // Protected, not public: every public method on an endpoint is an AJAX action.
+  protected function isPremiumLinkedToDotcomCopy(): bool {
+    $dir = $this->getPremiumPluginDir();
+    return is_link($dir) && readlink($dir) === self::DOTCOM_SYMLINK_PATH;
+  }
+
+  private function getPremiumPluginDir(): string {
+    return WP_PLUGIN_DIR . '/' . self::PREMIUM_PLUGIN_SLUG;
   }
 
   private function forbidden() {
