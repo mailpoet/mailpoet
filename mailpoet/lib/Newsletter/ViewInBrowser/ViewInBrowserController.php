@@ -99,6 +99,10 @@ class ViewInBrowserController {
       throw new \InvalidArgumentException("Subscriber did not receive the newsletter yet");
     }
 
+    if ($this->shareVisibility->isLimitedToRecipients($newsletter) && !$this->canViewLimitedNewsletter($newsletter, $queue, $subscriber)) {
+      throw new \InvalidArgumentException('Email is only available to its recipients');
+    }
+
     // other types store one recipient's rendered body per queue
     if ($queue && !in_array($newsletter->getType(), self::SHARED_QUEUE_BODY_TYPES, true) && !$this->canViewRecipientQueue($queue, $subscriber)) {
       $queue = null;
@@ -116,6 +120,14 @@ class ViewInBrowserController {
       return $this->shareMetadataBuilder->injectShareToolbar($html, $newsletter, $publicUrl, $publicUrl);
     }
     return $html;
+  }
+
+  private function canViewLimitedNewsletter(NewsletterEntity $newsletter, ?SendingQueueEntity $queue, SubscriberEntity $subscriber): bool {
+    $queue = $queue ?? $newsletter->getLatestQueue();
+    if (!$queue) {
+      return $this->wp->currentUserCan(AccessControl::PERMISSION_MANAGE_EMAILS);
+    }
+    return $this->canViewRecipientQueue($queue, $subscriber);
   }
 
   private function canViewRecipientQueue(SendingQueueEntity $queue, SubscriberEntity $subscriber): bool {

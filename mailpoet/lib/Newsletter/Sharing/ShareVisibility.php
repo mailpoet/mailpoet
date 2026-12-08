@@ -41,6 +41,16 @@ class ShareVisibility {
       && (bool)$newsletter->getHash();
   }
 
+  /**
+   * Standard emails that went out and are private or trashed may be viewed
+   * only by their recipients and by users who manage emails.
+   */
+  public function isLimitedToRecipients(NewsletterEntity $newsletter): bool {
+    return $newsletter->getType() === NewsletterEntity::TYPE_STANDARD
+      && !in_array($newsletter->getStatus(), [NewsletterEntity::STATUS_DRAFT, NewsletterEntity::STATUS_SCHEDULED], true)
+      && ($newsletter->getDeletedAt() !== null || $this->getEffectiveVisibility($newsletter) === self::VISIBILITY_PRIVATE);
+  }
+
   public function getUnavailableReason(NewsletterEntity $newsletter): string {
     if ($newsletter->getDeletedAt() !== null) {
       return __('Deleted emails cannot be shared.', 'mailpoet');
