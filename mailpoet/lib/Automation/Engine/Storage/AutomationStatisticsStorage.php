@@ -47,23 +47,22 @@ class AutomationStatisticsStorage {
   }
 
   /**
-   * The runs still in progress, without the email statistics getAutomationStatisticsForAutomations() adds.
+   * The run counts of the automation listing, without the email statistics getAutomationStatisticsForAutomations() adds.
    *
    * @param int[] $automationIds
-   * @return array<int, int> Automation ID => number of running runs, 0 included.
+   * @return array<int, array{entered: int, in_progress: int}> Automation ID => counts, 0 included.
    */
-  public function getInProgressCounts(array $automationIds): array {
+  public function getRunCounts(array $automationIds): array {
     if (empty($automationIds)) {
       return [];
     }
-    global $wpdb;
-    $results = (array)$wpdb->get_results(
-      $this->getStatsQuery($automationIds, null, null, null, AutomationRun::STATUS_RUNNING), // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- The query was already prepared.
-      ARRAY_A
-    );
-    $counts = array_fill_keys($automationIds, 0);
-    foreach ($results as $row) {
-      $counts[(int)$row['id']] = (int)$row['count'];
+    $data = $this->getStatistics($automationIds);
+    $counts = [];
+    foreach ($automationIds as $id) {
+      $counts[$id] = [
+        'entered' => (int)($data[$id]['total'] ?? 0),
+        'in_progress' => (int)($data[$id]['running'] ?? 0),
+      ];
     }
     return $counts;
   }

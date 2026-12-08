@@ -55,7 +55,7 @@ class ListAutomationsAbility implements Ability {
   public function getRegistrationArgs(): array {
     return [
       'label' => __('List MailPoet automations', 'mailpoet'),
-      'description' => __('MailPoet automations that are not in the trash, newest first, with their status, triggers and in_progress. Status draft is shown as Inactive in MailPoet; deactivating takes no new subscribers but lets those in it finish. in_progress is the Processing number of the automation listing: subscribers going through the automation now, counted once per run. A trigger name is null when its plugin is inactive. Contains no steps, email content or subscriber data.', 'mailpoet'),
+      'description' => __('MailPoet automations that are not in the trash, newest first, with their status, triggers and the Entered, Processing and Exited numbers of the automation listing as entered, in_progress and exited, counted once per run. Status draft is shown as Inactive in MailPoet; deactivating takes no new subscribers but lets those in it finish. A trigger name is null when its plugin is inactive. Contains no steps, email content or subscriber data.', 'mailpoet'),
       'input_schema' => [
         'type' => 'object',
         'properties' => [
@@ -85,14 +85,16 @@ class ListAutomationsAbility implements Ability {
   public function execute($input = null): array {
     $limit = (int)($input['limit'] ?? self::DEFAULT_LIMIT);
     $automations = $this->automationStorage->getAutomations(self::STATUSES, 'id', 'DESC', 1, $limit);
-    $inProgress = $this->statisticsStorage->getInProgressCounts(
+    $runCounts = $this->statisticsStorage->getRunCounts(
       array_map(function (Automation $automation): int {
         return $automation->getId();
       }, $automations)
     );
 
     return [
-      'automations' => array_map(function (Automation $automation) use ($inProgress): array {
+      'automations' => array_map(function (Automation $automation) use ($runCounts): array {
+        $entered = $runCounts[$automation->getId()]['entered'] ?? 0;
+        $inProgress = $runCounts[$automation->getId()]['in_progress'] ?? 0;
         return [
           'id' => $automation->getId(),
           'name' => $automation->getName(),
@@ -104,7 +106,9 @@ class ListAutomationsAbility implements Ability {
               'name' => $trigger ? $trigger->getName() : null,
             ];
           }, $automation->getTriggers())),
-          'in_progress' => $inProgress[$automation->getId()] ?? 0,
+          'entered' => $entered,
+          'in_progress' => $inProgress,
+          'exited' => $entered - $inProgress,
         ];
       }, $automations),
       'total' => $this->automationStorage->getAutomationCount(self::STATUSES),
@@ -136,7 +140,9 @@ class ListAutomationsAbility implements Ability {
                   ],
                 ],
               ],
+              'entered' => ['type' => 'integer'],
               'in_progress' => ['type' => 'integer'],
+              'exited' => ['type' => 'integer'],
             ],
           ],
         ],
