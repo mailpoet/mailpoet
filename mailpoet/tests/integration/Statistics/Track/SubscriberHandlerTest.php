@@ -36,6 +36,12 @@ class SubscriberHandlerTest extends \MailPoetTest {
     $this->subscriberHandler->identifyByEmail($subscriber->getEmail());
   }
 
+  public function testItSetsCookieForInactiveSubscriber(): void {
+    $subscriber = $this->createSubscriber(SubscriberEntity::STATUS_INACTIVE);
+    $this->subscriberCookie->expects($this->once())->method('setSubscriberId')->with($subscriber->getId());
+    $this->subscriberHandler->identifyByEmail($subscriber->getEmail());
+  }
+
   public function testItDoesNotSetCookieForUnconfirmedSubscriber(): void {
     $subscriber = $this->createSubscriber(SubscriberEntity::STATUS_UNCONFIRMED);
     $this->subscriberCookie->expects($this->never())->method('setSubscriberId');
