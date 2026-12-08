@@ -93,6 +93,38 @@ class WooCommerceSubscriptionTest extends \MailPoetTest {
     $this->tester->deleteWordPressUser($toBeFoundEmail);
   }
 
+  public function testVariationsMatchOnlyTheirOwnSubscriptions(): void {
+    $parent = new \WC_Product_Variable_Subscription();
+    $parent->set_name('Membership');
+    $parentId = $parent->save();
+    $this->products[] = $parentId;
+    $variationIds = [];
+    foreach (['Annual', 'Monthly'] as $plan) {
+      $variation = new \WC_Product_Subscription_Variation();
+      $variation->set_parent_id($parentId);
+      $variation->set_attributes(['plan' => $plan]);
+      $variationIds[$plan] = $variation->save();
+      $this->products[] = $variationIds[$plan];
+    }
+    $annualEmail = 'annual@example.com';
+    $monthlyEmail = 'monthly@example.com';
+    $this->subscriptionsFactory->createSubscription($this->tester->createWordPressUser($annualEmail, 'subscriber'), $variationIds['Annual']);
+    $this->subscriptionsFactory->createSubscription($this->tester->createWordPressUser($monthlyEmail, 'subscriber'), $variationIds['Monthly']);
+
+    $match = function (string $operator, array $ids): array {
+      $filterData = $this->getSegmentFilterData($operator, $ids);
+      return $this->tester->getSubscriberEmailsMatchingDynamicFilter($filterData, $this->wooCommerceSubscriptionFilter);
+    };
+    $this->assertEqualsCanonicalizing([$annualEmail], $match(DynamicSegmentFilterData::OPERATOR_ANY, [$variationIds['Annual']]));
+    $this->assertEqualsCanonicalizing([$annualEmail, $monthlyEmail], $match(DynamicSegmentFilterData::OPERATOR_ANY, [$parentId]));
+    $this->assertEqualsCanonicalizing([$annualEmail], $match(DynamicSegmentFilterData::OPERATOR_ALL, [$parentId, $variationIds['Annual']]));
+    $this->assertNotContains($annualEmail, $match(DynamicSegmentFilterData::OPERATOR_NONE, [$variationIds['Annual']]));
+    $this->assertContains($monthlyEmail, $match(DynamicSegmentFilterData::OPERATOR_NONE, [$variationIds['Annual']]));
+
+    $this->tester->deleteWordPressUser($annualEmail);
+    $this->tester->deleteWordPressUser($monthlyEmail);
+  }
+
   private function createProduct(string $name): int {
     $productData = [
       'post_type' => 'product',

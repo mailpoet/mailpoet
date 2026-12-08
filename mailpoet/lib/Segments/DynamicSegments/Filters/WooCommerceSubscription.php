@@ -130,13 +130,17 @@ class WooCommerceSubscription implements Filter {
     );
   }
 
+  /**
+   * Joins both the product and the variation ID of each item, so a filter can
+   * select a whole product or one of its variations.
+   */
   private function applyOrderItemmetaJoin(QueryBuilder $queryBuilder): QueryBuilder {
     global $wpdb;
     return $queryBuilder->innerJoin(
       'items',
       $wpdb->prefix . 'woocommerce_order_itemmeta',
       'itemmeta',
-      "itemmeta.order_item_id=items.order_item_id AND itemmeta.meta_key='_product_id'"
+      "itemmeta.order_item_id=items.order_item_id AND itemmeta.meta_key IN ('_product_id', '_variation_id')"
     );
   }
 
