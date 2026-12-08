@@ -80,7 +80,7 @@ class Functions {
   }
 
   /**
-   * @param bool|array{string, string} $crop
+   * @param bool|array{'center'|'left'|'right', 'bottom'|'center'|'top'} $crop
    */
   public function addImageSize($name, $width = 0, $height = 0, $crop = false) {
     return add_image_size($name, $width, $height, $crop);

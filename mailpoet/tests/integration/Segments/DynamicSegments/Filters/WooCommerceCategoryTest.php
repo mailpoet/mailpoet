@@ -318,7 +318,7 @@ class WooCommerceCategoryTest extends \MailPoetTest {
       $result = wp_insert_term(
         $name,
         'product_cat',
-        ['parent' => $categoryParentId]
+        ['parent' => max(0, $categoryParentId)]
       );
 
       if (is_wp_error($result)) {
