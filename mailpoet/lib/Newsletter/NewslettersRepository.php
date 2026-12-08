@@ -17,6 +17,7 @@ use MailPoet\Entities\SendingQueueEntity;
 use MailPoet\Logging\LoggerFactory;
 use MailPoet\Newsletter\Sending\NewsletterReplayMetadata;
 use MailPoet\Newsletter\Sending\ScheduledTasksRepository;
+use MailPoet\Newsletter\Sharing\ShareVisibility;
 use MailPoet\Util\Helpers;
 use MailPoetVendor\Carbon\Carbon;
 use MailPoetVendor\Doctrine\DBAL\ArrayParameterType;
@@ -30,11 +31,15 @@ use MailPoetVendor\Doctrine\ORM\Query\Expr\Join;
 class NewslettersRepository extends Repository {
   private LoggerFactory $loggerFactory;
 
+  private ShareVisibility $shareVisibility;
+
   public function __construct(
-    EntityManager $entityManager
+    EntityManager $entityManager,
+    ShareVisibility $shareVisibility
   ) {
     parent::__construct($entityManager);
     $this->loggerFactory = LoggerFactory::getInstance();
+    $this->shareVisibility = $shareVisibility;
   }
 
   protected function getEntityClassName() {
@@ -348,6 +353,28 @@ class NewslettersRepository extends Repository {
       ->setParameter('standardNewsletterType', NewsletterEntity::TYPE_STANDARD)
       ->setParameter('excludeFromArchive', '1')
       ->setParameter('excludeFromArchiveOptionName', NewsletterOptionFieldEntity::NAME_EXCLUDE_FROM_ARCHIVE);
+
+    // Private standard emails stay out of the archive. An email without its own
+    // visibility follows the site default, so the check depends on that default.
+    $shareVisibilitySubQuery = $this->entityManager
+      ->createQueryBuilder()
+      ->select('1')
+      ->from(NewsletterOptionEntity::class, 'shareOption')
+      ->innerJoin('shareOption.optionField', 'shareOptionField')
+      ->where('shareOption.newsletter = n')
+      ->andWhere('shareOption.value = :shareVisibility')
+      ->andWhere('shareOptionField.name = :shareVisibilityOptionName')
+      ->getDQL();
+    $isPrivateByDefault = $this->shareVisibility->getDefaultVisibility() === ShareVisibility::VISIBILITY_PRIVATE;
+    $hasShareVisibility = $queryBuilder->expr()->exists($shareVisibilitySubQuery);
+
+    $queryBuilder
+      ->andWhere($queryBuilder->expr()->orX(
+        'n.type != :standardNewsletterType',
+        $isPrivateByDefault ? $hasShareVisibility : $queryBuilder->expr()->not($hasShareVisibility)
+      ))
+      ->setParameter('shareVisibility', $isPrivateByDefault ? ShareVisibility::VISIBILITY_PUBLIC : ShareVisibility::VISIBILITY_PRIVATE)
+      ->setParameter('shareVisibilityOptionName', NewsletterOptionFieldEntity::NAME_SHARE_VISIBILITY);
 
     $segmentIds = $params['segmentIds'] ?? [];
     if (!empty($segmentIds)) {

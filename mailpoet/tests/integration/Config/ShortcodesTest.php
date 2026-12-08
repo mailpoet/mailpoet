@@ -77,7 +77,7 @@ class ShortcodesTest extends \MailPoetTest {
     verify($link)->stringNotContainsString('endpoint=view_in_browser');
   }
 
-  public function testArchiveListsPublicAndPrivateEmails(): void {
+  public function testArchiveListsPublicButNotPrivateEmails(): void {
     (new NewsletterFactory())
       ->withSubject('Public newsletter')
       ->withSentStatus()
@@ -95,7 +95,7 @@ class ShortcodesTest extends \MailPoetTest {
     $result = do_shortcode('[mailpoet_archive]');
 
     verify($result)->stringContainsString('Public newsletter');
-    verify($result)->stringContainsString('Private newsletter');
+    verify($result)->stringNotContainsString('Private newsletter');
   }
 
   public function testRenderArchiveSubjectLinksNotificationHistoryToViewInBrowser(): void {
@@ -142,13 +142,10 @@ class ShortcodesTest extends \MailPoetTest {
 
   public function testArchiveLinksDoNotCarrySubscriberOfUnconfirmedWpUserLink(): void {
     $newsletter = (new NewsletterFactory())
-      ->withSubject('Private subject')
-      ->withType(NewsletterEntity::TYPE_STANDARD)
+      ->withSubject('Post notification subject')
+      ->withPostNotificationHistoryType()
       ->withSentStatus()
       ->withSendingQueue()
-      ->withOptions([
-        NewsletterOptionFieldEntity::NAME_SHARE_VISIBILITY => ShareVisibility::VISIBILITY_PRIVATE,
-      ])
       ->create();
     $queue = $newsletter->getLatestQueue();
     $this->assertInstanceOf(SendingQueueEntity::class, $queue);

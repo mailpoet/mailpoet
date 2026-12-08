@@ -13,6 +13,8 @@ use MailPoet\Entities\SegmentEntity;
 use MailPoet\Entities\SendingQueueEntity;
 use MailPoet\Entities\SubscriberEntity;
 use MailPoet\Newsletter\Sending\NewsletterReplayMetadata;
+use MailPoet\Newsletter\Sharing\ShareVisibility;
+use MailPoet\Settings\SettingsController;
 use MailPoet\Test\DataFactories\Newsletter as NewsletterFactory;
 use MailPoet\Test\DataFactories\ScheduledTask as ScheduledTaskFactory;
 use MailPoet\Test\DataFactories\SendingQueue as SendingQueueFactory;
@@ -282,6 +284,48 @@ class NewsletterRepositoryTest extends \MailPoetTest {
     $this->assertContains($visibleOption->getId(), $resultIds);
     $this->assertNotContains($excludedOption->getId(), $resultIds);
     $this->assertContains($notificationHistory->getId(), $resultIds);
+  }
+
+  /**
+   * @dataProvider privateArchiveProvider
+   */
+  public function testItExcludesPrivateStandardNewslettersFromArchive(string $defaultVisibility, array $expectedSubjects): void {
+    $this->diContainer->get(SettingsController::class)->set(ShareVisibility::SETTING_DEFAULT_VISIBILITY, $defaultVisibility);
+    $emails = [
+      'No option' => [],
+      'Default' => [NewsletterOptionFieldEntity::NAME_SHARE_VISIBILITY => ShareVisibility::VISIBILITY_DEFAULT],
+      'Public' => [NewsletterOptionFieldEntity::NAME_SHARE_VISIBILITY => ShareVisibility::VISIBILITY_PUBLIC],
+      'Private' => [NewsletterOptionFieldEntity::NAME_SHARE_VISIBILITY => ShareVisibility::VISIBILITY_PRIVATE],
+    ];
+    foreach ($emails as $subject => $options) {
+      (new NewsletterFactory())
+        ->withOptions($options)
+        ->withSendingQueue()
+        ->withSentStatus()
+        ->withSubject($subject)
+        ->create();
+    }
+    (new NewsletterFactory())
+      ->withType(NewsletterEntity::TYPE_NOTIFICATION_HISTORY)
+      ->withOptions([NewsletterOptionFieldEntity::NAME_SHARE_VISIBILITY => ShareVisibility::VISIBILITY_PRIVATE])
+      ->withSendingQueue()
+      ->withSentStatus()
+      ->withSubject('Notification history')
+      ->create();
+
+    $subjects = array_map(function(NewsletterEntity $newsletter): string {
+      return (string)$newsletter->getSubject();
+    }, $this->repository->getArchives());
+    sort($subjects);
+
+    $this->assertSame($expectedSubjects, $subjects);
+  }
+
+  public static function privateArchiveProvider(): array {
+    return [
+      'site default public' => [ShareVisibility::VISIBILITY_PUBLIC, ['Default', 'No option', 'Notification history', 'Public']],
+      'site default private' => [ShareVisibility::VISIBILITY_PRIVATE, ['Notification history', 'Public']],
+    ];
   }
 
   public function testItFiltersArchiveOptOutBeforeSegmentFilterAndLimit(): void {
