@@ -2,8 +2,10 @@
 
 namespace MailPoet\Newsletter\Embed;
 
+use MailPoet\Entities\NewsletterOptionFieldEntity;
 use MailPoet\Entities\SendingQueueEntity;
 use MailPoet\Newsletter\Sending\SendingQueuesRepository;
+use MailPoet\Newsletter\Sharing\ShareVisibility;
 use MailPoet\Newsletter\Url as NewsletterUrl;
 use MailPoet\Router\Router;
 use MailPoet\Test\DataFactories\Newsletter as NewsletterFactory;
@@ -108,6 +110,11 @@ class NewsletterEmbedServiceTest extends \MailPoetTest {
     $withoutQueue = (new NewsletterFactory())
       ->withSentStatus()
       ->create();
+    $private = (new NewsletterFactory())
+      ->withOptions([NewsletterOptionFieldEntity::NAME_SHARE_VISIBILITY => ShareVisibility::VISIBILITY_PRIVATE])
+      ->withSentStatus()
+      ->withSendingQueue()
+      ->create();
 
     $this->assertStringContainsString('<iframe', $this->service->render(['newsletterId' => $eligibleNotificationHistory->getId()]));
     $this->assertSame('', $this->service->render(['newsletterId' => $draft->getId()]));
@@ -115,6 +122,7 @@ class NewsletterEmbedServiceTest extends \MailPoetTest {
     $this->assertSame('', $this->service->render(['newsletterId' => $deleted->getId()]));
     $this->assertSame('', $this->service->render(['newsletterId' => $withoutCompletedQueue->getId()]));
     $this->assertSame('', $this->service->render(['newsletterId' => $withoutQueue->getId()]));
+    $this->assertSame('', $this->service->render(['newsletterId' => $private->getId()]));
     $this->assertSame('', $this->service->render(['newsletterId' => 0]));
   }
 
@@ -155,11 +163,18 @@ class NewsletterEmbedServiceTest extends \MailPoetTest {
       ->withDraftStatus()
       ->withSendingQueue(['processed_at' => new Carbon('2024-03-01 10:00:00')])
       ->create();
+    $private = (new NewsletterFactory())
+      ->withSubject('Private campaign')
+      ->withOptions([NewsletterOptionFieldEntity::NAME_SHARE_VISIBILITY => ShareVisibility::VISIBILITY_PRIVATE])
+      ->withSentStatus()
+      ->withSendingQueue(['processed_at' => new Carbon('2024-03-02 10:00:00')])
+      ->create();
 
     $items = $this->service->getSelectorItems('', 10);
     $this->assertGreaterThanOrEqual(2, count($items));
     $ids = array_column($items, 'id');
     $this->assertContains($new->getId(), $ids);
+    $this->assertNotContains($private->getId(), $ids);
     $oldIndex = array_search($old->getId(), $ids, true);
     $newIndex = array_search($new->getId(), $ids, true);
     $this->assertIsInt($oldIndex);
