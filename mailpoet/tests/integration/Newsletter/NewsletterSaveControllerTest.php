@@ -605,6 +605,20 @@ class NewsletterSaveControllerTest extends \MailPoetTest {
     verify($newsletter->isSentToAllSubscribers())->true();
   }
 
+  public function testItCreatesBlockEditorCampaignWithListsForThoseLists(): void {
+    $segment = (new SegmentFactory())->create();
+
+    $newsletter = $this->saveController->save([
+      'subject' => 'Block editor campaign',
+      'type' => NewsletterEntity::TYPE_STANDARD,
+      'new_editor' => true,
+      'segments' => [['id' => $segment->getId()]],
+    ]);
+
+    verify($newsletter->isSentToAllSubscribers())->false();
+    verify($newsletter->getSegmentIds())->equals([$segment->getId()]);
+  }
+
   public function testSavingListsStopsSendingToAllSubscribers(): void {
     $newsletter = $this->saveController->save([
       'subject' => 'Block editor campaign',
