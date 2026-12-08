@@ -52,14 +52,18 @@
   }
 
   .components-modal__children-container {
+    display: flex;
     flex: 1;
+    flex-direction: column;
+    gap: 16px;
     min-height: 0;
   }
 
   iframe {
     border: 0;
     display: block;
-    height: 100%;
+    flex: 1;
+    min-height: 0;
     width: 100%;
   }
 }
