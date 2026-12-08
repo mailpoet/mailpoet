@@ -184,6 +184,25 @@ describe('Premium activated tracking', () => {
       expect(clock.countTimers()).to.equal(0);
     });
 
+    it('sends at the first tick after the limit when timers are delayed', () => {
+      const win = markedWindow(false);
+
+      trackingModule.trackPremiumActivatedFromUrl(win);
+      clock.tick(200);
+      const delayedNow = performance.now() + 6000;
+      const nowStub = sinon.stub(performance, 'now').returns(delayedNow);
+      try {
+        expect(trackedEvents).to.deep.equal([]);
+
+        clock.tick(100);
+
+        expect(trackedEvents).to.deep.equal(['Premium activated']);
+        expect(clock.countTimers()).to.equal(0);
+      } finally {
+        nowStub.restore();
+      }
+    });
+
     it('sends and flushes Tracks at once when the page is left during the wait', () => {
       const win = markedWindow(false);
       let sentBeforeFlush: string[] = [];
