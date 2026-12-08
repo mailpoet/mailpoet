@@ -359,9 +359,30 @@ class NewslettersRepository extends Repository {
 
     $segmentIds = $params['segmentIds'] ?? [];
     if (!empty($segmentIds)) {
-      $queryBuilder->innerJoin(NewsletterSegmentEntity::class, 'ns', Join::WITH, 'ns.newsletter = n.id')
+      // An "all subscribers" campaign has no lists, but it went to every list.
+      $inSegmentsSubQuery = $this->entityManager
+        ->createQueryBuilder()
+        ->select('1')
+        ->from(NewsletterSegmentEntity::class, 'ns')
+        ->where('ns.newsletter = n')
         ->andWhere('ns.segment IN (:segmentIds)')
-        ->setParameter('segmentIds', $segmentIds);
+        ->getDQL();
+      $allSubscribersSubQuery = $this->entityManager
+        ->createQueryBuilder()
+        ->select('1')
+        ->from(NewsletterOptionEntity::class, 'allSubscribersOption')
+        ->innerJoin('allSubscribersOption.optionField', 'allSubscribersOptionField')
+        ->where('allSubscribersOption.newsletter = n')
+        ->andWhere("allSubscribersOption.value = '1'")
+        ->andWhere('allSubscribersOptionField.name = :allSubscribersOptionName')
+        ->getDQL();
+      $queryBuilder
+        ->andWhere($queryBuilder->expr()->orX(
+          $queryBuilder->expr()->exists($inSegmentsSubQuery),
+          $queryBuilder->expr()->exists($allSubscribersSubQuery)
+        ))
+        ->setParameter('segmentIds', $segmentIds)
+        ->setParameter('allSubscribersOptionName', NewsletterOptionFieldEntity::NAME_SEND_TO_ALL_SUBSCRIBERS);
     }
 
     $startDate = $params['startDate'] ?? null;
@@ -521,6 +542,8 @@ class NewslettersRepository extends Repository {
     $queueTable = $this->entityManager->getClassMetadata(SendingQueueEntity::class)->getTableName();
     $taskTable = $this->entityManager->getClassMetadata(ScheduledTaskEntity::class)->getTableName();
     $newsletterSegmentTable = $this->entityManager->getClassMetadata(NewsletterSegmentEntity::class)->getTableName();
+    $optionTable = $this->entityManager->getClassMetadata(NewsletterOptionEntity::class)->getTableName();
+    $optionFieldTable = $this->entityManager->getClassMetadata(NewsletterOptionFieldEntity::class)->getTableName();
 
     $rows = $this->entityManager->getConnection()->executeQuery(
       "
@@ -528,7 +551,6 @@ class NewslettersRepository extends Repository {
       FROM {$newsletterTable} n
       INNER JOIN {$queueTable} sq ON sq.newsletter_id = n.id
       INNER JOIN {$taskTable} st ON st.id = sq.task_id
-      INNER JOIN {$newsletterSegmentTable} ns ON ns.newsletter_id = n.id
       WHERE n.type = :type
         AND n.status = :newsletterStatus
         AND n.deleted_at IS NULL
@@ -536,7 +558,15 @@ class NewslettersRepository extends Repository {
         AND st.type = :taskType
         AND st.processed_at IS NOT NULL
         AND sq.count_processed > 0
-        AND ns.segment_id = :segmentId
+        AND (
+          EXISTS (SELECT 1 FROM {$newsletterSegmentTable} ns WHERE ns.newsletter_id = n.id AND ns.segment_id = :segmentId)
+          -- An all subscribers campaign has no lists, but it went to every list.
+          OR EXISTS (
+            SELECT 1 FROM {$optionTable} o
+            INNER JOIN {$optionFieldTable} f ON f.id = o.option_field_id
+            WHERE o.newsletter_id = n.id AND f.name = :allSubscribersOptionName AND o.value = '1'
+          )
+        )
         -- Skip replay queues/tasks so we pick the original standard send as the replay source,
         -- not a previous replay (whose processed_at could otherwise win the ORDER BY).
         AND (sq.meta IS NULL OR sq.meta NOT LIKE :latestNewsletterReplayMeta)
@@ -550,6 +580,7 @@ class NewslettersRepository extends Repository {
         'taskStatus' => ScheduledTaskEntity::STATUS_COMPLETED,
         'taskType' => 'sending',
         'segmentId' => $segmentId,
+        'allSubscribersOptionName' => NewsletterOptionFieldEntity::NAME_SEND_TO_ALL_SUBSCRIBERS,
         'latestNewsletterReplayMeta' => NewsletterReplayMetadata::getMetaLikePattern(),
         'limit' => $overfetchLimit,
       ],
