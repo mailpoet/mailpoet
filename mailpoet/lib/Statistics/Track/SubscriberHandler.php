@@ -53,7 +53,9 @@ class SubscriberHandler {
     }
 
     $subscriber = $this->subscribersRepository->findOneBy(['email' => $email]);
-    if ($subscriber && $subscriber->getStatus() === SubscriberEntity::STATUS_SUBSCRIBED) {
+    // Inactive subscribers confirmed before, a site visit makes them subscribed again
+    $eligibleStatuses = [SubscriberEntity::STATUS_SUBSCRIBED, SubscriberEntity::STATUS_INACTIVE];
+    if ($subscriber && in_array($subscriber->getStatus(), $eligibleStatuses, true)) {
       $this->setCookieBySubscriber($subscriber);
     } else {
       // Someone else may have used this browser before, their cookie must not stay
