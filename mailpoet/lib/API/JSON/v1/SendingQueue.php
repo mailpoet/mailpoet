@@ -219,10 +219,8 @@ class SendingQueue extends APIEndpoint {
         $scheduledTask->setStatus(ScheduledTaskEntity::STATUS_SCHEDULED);
         $scheduledTask->setScheduledAt(new Carbon($newsletter->getOptionValue('scheduledAt')));
       } else {
-        $segments = $newsletter->getSegmentIds();
-
         $this->scheduledTasksRepository->refresh($scheduledTask);
-        $this->subscribersFinder->addSubscribersToTaskFromSegments($scheduledTask, $segments, $newsletter->getFilterSegmentId());
+        $this->subscribersFinder->addSubscribersToTaskForNewsletter($scheduledTask, $newsletter);
         $subscribersCount = $scheduledTask->getSubscribers()->count();
 
         if (!$subscribersCount) {

@@ -315,8 +315,7 @@ class Scheduler {
   public function processScheduledStandardNewsletter(NewsletterEntity $newsletter, ScheduledTaskEntity $task) {
     $queue = $task->getSendingQueue();
     if (!$queue || !$this->timeZoneCampaignScheduler->isTimeZoneQueue($queue)) {
-      $segments = $newsletter->getSegmentIds();
-      $this->subscribersFinder->addSubscribersToTaskFromSegments($task, $segments, $newsletter->getFilterSegmentId());
+      $this->subscribersFinder->addSubscribersToTaskForNewsletter($task, $newsletter);
     }
 
     $task->setStatus(null);

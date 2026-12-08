@@ -19,6 +19,7 @@ use MailPoet\DI\ContainerWrapper;
 use MailPoet\Entities\LogEntity;
 use MailPoet\Entities\NewsletterEntity;
 use MailPoet\Entities\NewsletterLinkEntity;
+use MailPoet\Entities\NewsletterOptionFieldEntity;
 use MailPoet\Entities\NewsletterSegmentEntity;
 use MailPoet\Entities\ScheduledTaskEntity;
 use MailPoet\Entities\ScheduledTaskSubscriberEntity;
@@ -63,6 +64,7 @@ use MailPoet\Subscribers\SubscribersRepository;
 use MailPoet\Subscribers\TrackingConsentController;
 use MailPoet\Subscription\SubscriptionUrlFactory;
 use MailPoet\Test\DataFactories\Newsletter as NewsletterFactory;
+use MailPoet\Test\DataFactories\NewsletterOption as NewsletterOptionFactory;
 use MailPoet\Test\DataFactories\ScheduledTask as ScheduledTaskFactory;
 use MailPoet\Test\DataFactories\Segment as SegmentFactory;
 use MailPoet\Test\DataFactories\Subscriber as SubscriberFactory;
@@ -1713,6 +1715,25 @@ class SendingQueueTest extends \MailPoetTest {
     $scheduledTask = $this->scheduledTasksRepository->findOneBySendingQueue($this->sendingQueue);
     $this->assertInstanceOf(ScheduledTaskEntity::class, $scheduledTask);
     verify($scheduledTask->getStatus())->equals(SendingQueueEntity::STATUS_COMPLETED);
+  }
+
+  public function testItDoesNotSendToAllSubscribersRecipientWhoUnsubscribedFromEveryList(): void {
+    $this->newsletter->getNewsletterSegments()->clear();
+    (new NewsletterOptionFactory())->create($this->newsletter, NewsletterOptionFieldEntity::NAME_SEND_TO_ALL_SUBSCRIBERS, '1');
+    $subscriberSegment = $this->subscriber->getSubscriberSegments()->first();
+    $this->assertInstanceOf(SubscriberSegmentEntity::class, $subscriberSegment);
+    $subscriberSegment->setStatus(SubscriberEntity::STATUS_UNSUBSCRIBED);
+    $this->entityManager->flush();
+    $this->sendingQueueWorker->mailerTask = $this->construct(
+      MailerTask::class,
+      [$this->diContainer->get(MailerFactory::class)],
+      ['send' => Expected::never()]
+    );
+
+    $this->sendingQueueWorker->process();
+
+    $this->sendingQueuesRepository->refresh($this->sendingQueue);
+    verify($this->sendingQueue->getCountTotal())->equals(0);
   }
 
   public function testItDoesNotSendToInactiveSubscribers() {
