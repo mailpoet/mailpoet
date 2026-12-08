@@ -59,6 +59,7 @@ export type NewsLetter = {
     afterTimeNumber: number | string;
     afterTimeType: string;
     filterSegmentId?: string;
+    sendToAllSubscribers?: string;
     excludeFromArchive?: string | number | boolean | null;
   };
   parent_id: null | string;
