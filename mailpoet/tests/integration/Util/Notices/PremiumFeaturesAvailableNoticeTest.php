@@ -170,9 +170,8 @@ class PremiumFeaturesAvailableNoticeTest extends \MailPoetTest {
     $output = $this->renderNotice($notice);
 
     verify($output)->stringContainsString('MailPoet Premium is installed, but your WordPress account can’t activate plugins. Ask a site administrator to activate it.');
-    verify($output)->stringContainsString(
-      '<button type="button" class="button mailpoet-premium-notice-open-modal">Ask your site admin</button>'
-    );
+    $this->assertHtmlHasTag($output, 'button', ['type' => 'button', 'class' => 'button mailpoet-premium-notice-open-modal']);
+    verify($output)->stringContainsString('>Ask your site admin</button>');
     verify($output)->stringNotContainsString('Activate MailPoet Premium plugin');
   }
 
