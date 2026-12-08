@@ -521,6 +521,11 @@ class NewsletterEntity {
     return null;
   }
 
+  public function isSentToAllSubscribers(): bool {
+    return $this->getType() === self::TYPE_STANDARD
+      && $this->getOptionValue(NewsletterOptionFieldEntity::NAME_SEND_TO_ALL_SUBSCRIBERS) === '1';
+  }
+
   /**
    * @return ArrayCollection<int, SendingQueueEntity>
    */

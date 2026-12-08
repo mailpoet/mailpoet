@@ -534,6 +534,10 @@ class Populator {
         'name' => NewsletterOptionFieldEntity::NAME_SHARE_VISIBILITY,
         'newsletter_type' => NewsletterEntity::TYPE_STANDARD,
       ],
+      [
+        'name' => NewsletterOptionFieldEntity::NAME_SEND_TO_ALL_SUBSCRIBERS,
+        'newsletter_type' => NewsletterEntity::TYPE_STANDARD,
+      ],
     ];
 
     // 1. Load all existing option fields from the database.

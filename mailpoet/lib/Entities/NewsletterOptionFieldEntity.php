@@ -38,6 +38,7 @@ class NewsletterOptionFieldEntity {
   public const NAME_FILTER_SEGMENT_ID = 'filterSegmentId';
   public const NAME_SHARE_VISIBILITY = 'shareVisibility';
   public const NAME_EXCLUDE_FROM_ARCHIVE = 'excludeFromArchive';
+  public const NAME_SEND_TO_ALL_SUBSCRIBERS = 'sendToAllSubscribers';
 
   use AutoincrementedIdTrait;
   use CreatedAtTrait;
