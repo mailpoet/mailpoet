@@ -12,6 +12,13 @@ cd "$(dirname "$0")/../mailpoet"
 download() {
   for attempt in 1 2 3; do
     "$@" && return
+    # Once the token's hourly API limit is used up, retrying can't help.
+    reset=$(gh api rate_limit --jq '.resources.core | select(.remaining == 0) | .reset' 2>/dev/null || true)
+    if [[ -n "$reset" ]]; then
+      reset_time=$(date -u -d "@$reset" '+%H:%M UTC' 2>/dev/null || date -u -r "$reset" '+%H:%M UTC')
+      echo "::error::The GitHub token used up its hourly API limit, which resets at $reset_time. Re-run the failed jobs after that."
+      return 1
+    fi
     if [[ $attempt -lt 3 ]]; then
       echo "Download failed, trying again in 30 seconds."
       sleep 30
