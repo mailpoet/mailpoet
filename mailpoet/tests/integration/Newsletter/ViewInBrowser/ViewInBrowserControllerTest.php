@@ -17,6 +17,7 @@ use MailPoet\Newsletter\Sending\SendingQueuesRepository;
 use MailPoet\Newsletter\Sharing\ShareMetadataBuilder;
 use MailPoet\Newsletter\Sharing\ShareVisibility;
 use MailPoet\Newsletter\Url;
+use MailPoet\Settings\SettingsController;
 use MailPoet\Subscribers\LinkTokens;
 use MailPoet\Subscribers\SubscribersRepository;
 use MailPoet\Test\DataFactories\Newsletter;
@@ -397,6 +398,57 @@ class ViewInBrowserControllerTest extends \MailPoetTest {
 
     verify($result)->stringNotContainsString('data-mailpoet-share-host');
     verify($result)->stringNotContainsString('data-mailpoet-share-replace-state');
+  }
+
+  /**
+   * @dataProvider limitedAccessProvider
+   */
+  public function testItLimitsPrivateAndTrashedSentEmailsToRecipientsAndManagers(string $status, string $visibility, bool $trashed, string $viewer, bool $allowed): void {
+    $newsletter = $this->newslettersRepository->findOneById($this->browserPreviewData['newsletter_id']);
+    $this->assertInstanceOf(NewsletterEntity::class, $newsletter);
+    $newsletter->setStatus($status);
+    if ($trashed) {
+      $newsletter->setDeletedAt(new \DateTimeImmutable());
+    }
+    (new NewsletterOption())->create($newsletter, NewsletterOptionFieldEntity::NAME_SHARE_VISIBILITY, $visibility);
+    $this->entityManager->flush();
+    if ($visibility === ShareVisibility::VISIBILITY_DEFAULT) {
+      $this->diContainer->get(SettingsController::class)->set(ShareVisibility::SETTING_DEFAULT_VISIBILITY, ShareVisibility::VISIBILITY_PRIVATE);
+    }
+
+    $data = $this->browserPreviewData;
+    if ($viewer !== 'recipient') {
+      // the link the archive and admin previews use: no subscriber, preview mode
+      $data['subscriber_id'] = false;
+      $data['subscriber_token'] = false;
+      $data['preview'] = true;
+    }
+    $wp = $this->make(WPFunctions::class, [
+      'currentUserCan' => function ($capability) use ($viewer) {
+        return $capability === AccessControl::PERMISSION_MANAGE_EMAILS && $viewer === 'manager';
+      },
+    ]);
+    wp_set_current_user(0);
+    $controller = $this->createController($this->make(ViewInBrowserRenderer::class, ['render' => 'rendered']), $wp);
+
+    if ($allowed) {
+      verify($controller->view($data))->same('rendered');
+    } else {
+      $this->expectViewThrowsExceptionWithMessage($controller, $data, 'Email is only available to its recipients');
+    }
+  }
+
+  public static function limitedAccessProvider(): array {
+    return [
+      'private sent email, anonymous' => [NewsletterEntity::STATUS_SENT, ShareVisibility::VISIBILITY_PRIVATE, false, 'anonymous', false],
+      'private sent email, recipient' => [NewsletterEntity::STATUS_SENT, ShareVisibility::VISIBILITY_PRIVATE, false, 'recipient', true],
+      'private sent email, manager' => [NewsletterEntity::STATUS_SENT, ShareVisibility::VISIBILITY_PRIVATE, false, 'manager', true],
+      'sent email private by site default, anonymous' => [NewsletterEntity::STATUS_SENT, ShareVisibility::VISIBILITY_DEFAULT, false, 'anonymous', false],
+      'private email stopped mid-send, anonymous' => [NewsletterEntity::STATUS_CORRUPT, ShareVisibility::VISIBILITY_PRIVATE, false, 'anonymous', false],
+      'trashed public sent email, anonymous' => [NewsletterEntity::STATUS_SENT, ShareVisibility::VISIBILITY_PUBLIC, true, 'anonymous', false],
+      'public sent email, anonymous' => [NewsletterEntity::STATUS_SENT, ShareVisibility::VISIBILITY_PUBLIC, false, 'anonymous', true],
+      'private draft, anonymous' => [NewsletterEntity::STATUS_DRAFT, ShareVisibility::VISIBILITY_PRIVATE, false, 'anonymous', true],
+    ];
   }
 
   public function testItCanHideEmbedBackground() {
