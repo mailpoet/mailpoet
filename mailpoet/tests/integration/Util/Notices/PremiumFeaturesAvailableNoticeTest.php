@@ -47,9 +47,8 @@ class PremiumFeaturesAvailableNoticeTest extends \MailPoetTest {
     $output = $this->renderNotice($this->createNotice($installed, $active, $outOfDate, $blocker));
 
     verify($output)->stringContainsString($expectedText);
-    verify($output)->stringContainsString(
-      '<button type="button" class="button mailpoet-premium-notice-open-modal">' . $expectedButton . '</button>'
-    );
+    $this->assertHtmlHasTag($output, 'button', ['type' => 'button', 'class' => 'button mailpoet-premium-notice-open-modal']);
+    verify($output)->stringContainsString('>' . $expectedButton . '</button>');
     verify($output)->stringNotContainsString(self::PREMIUM_KEY);
     verify($output)->stringNotContainsString('<form');
     verify($output)->stringNotContainsString('api_key');
