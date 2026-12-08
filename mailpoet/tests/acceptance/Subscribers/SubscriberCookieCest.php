@@ -25,10 +25,8 @@ class SubscriberCookieCest {
   public function setSubscriberCookieOnSignup(AcceptanceTester $i) {
     $i->wantTo('Set subscriber cookie on signup');
 
-    // The cookie is set only for confirmed subscribers, so sign-up confirmation is off
     (new Settings())
       ->withSubscribeOnRegisterEnabled()
-      ->withConfirmationEmailDisabled()
       ->withCaptchaType(CaptchaConstants::TYPE_DISABLED)
       ->withTransactionEmailsViaMailPoet();
 
@@ -80,8 +78,6 @@ class SubscriberCookieCest {
   public function setSubscriberCookieOnLogin(AcceptanceTester $i) {
     $i->wantTo('Set subscriber cookie on login');
 
-    // The cookie is set only for confirmed subscribers, so sign-up confirmation is off
-    (new Settings())->withConfirmationEmailDisabled();
     $email = 'test-user@example.com';
     (new User())->createUser('test-user', 'subscriber', $email);
 
@@ -101,8 +97,8 @@ class SubscriberCookieCest {
   /**
    * @group woo
    */
-  public function setSubscriberCookieOnSubscriptionConfirmationAfterWooCheckout(AcceptanceTester $i) {
-    $i->wantTo('Set subscriber cookie on subscription confirmation after WooCommerce checkout');
+  public function setSubscriberCookieOnWooCheckoutAndSubscriptionConfirmation(AcceptanceTester $i) {
+    $i->wantTo('Set subscriber cookie on WooCommerce checkout and subscription confirmation');
 
     $i->activateWooCommerce();
     $product = (new WooCommerceProduct($i))->create();
@@ -112,10 +108,12 @@ class SubscriberCookieCest {
     $email = 'test-user@example.com';
     $i->orderProductWithoutRegistration($product, $email);
 
-    // subscriber cookie should not be set after order checkout, the subscriber isn't confirmed yet
-    $i->cantSeeCookie(self::SUBSCRIBER_COOKIE_NAME);
+    // subscriber cookie should be set after order checkout
+    $this->checkSubscriberCookie($i, $email);
 
     // click on subscription confirmation link
+    $i->resetCookie(self::SUBSCRIBER_COOKIE_NAME);
+    $i->cantSeeCookie(self::SUBSCRIBER_COOKIE_NAME);
     $i->checkEmailWasReceived('Confirm your subscription to MP Dev');
     $i->click(Locator::contains('span.subject', 'Confirm your subscription to MP Dev'));
     $i->switchToIframe('#preview-html');

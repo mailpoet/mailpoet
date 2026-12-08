@@ -57,10 +57,6 @@ class SubscriberCookie {
     );
   }
 
-  public function unsetSubscriberId(): void {
-    $this->cookies->delete(self::COOKIE_NAME);
-  }
-
   public function getCookieData(int $subscriberId): array {
     return [
       'subscriber_id' => $subscriberId,
