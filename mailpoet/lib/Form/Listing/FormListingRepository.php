@@ -23,16 +23,14 @@ class FormListingRepository extends ListingRepository {
   /**
    * Whether the filtered forms (every page) add people to more than one list,
    * counting only what the Lists column shows: lists that are not deleted.
-   * Sites have few forms, so their settings are read in PHP.
+   * Sites have few forms, so only their settings are loaded and read in PHP.
    */
   public function hasFormsInSeveralLists(ListingDefinition $definition): bool {
-    $forms = $this->createFilteredQueryBuilder($definition)->select('f')->getQuery()->getResult();
+    $forms = $this->createFilteredQueryBuilder($definition)->select('f.settings')->getQuery()->getArrayResult();
     $listIds = [];
     foreach ($forms as $form) {
-      if (!$form instanceof FormEntity) {
-        continue;
-      }
-      $segments = $form->getSettings()['segments'] ?? [];
+      $settings = is_array($form) && is_array($form['settings'] ?? null) ? $form['settings'] : [];
+      $segments = $settings['segments'] ?? [];
       foreach (is_array($segments) ? $segments : [] as $segmentId) {
         if (is_numeric($segmentId)) {
           $listIds[(int)$segmentId] = true;
