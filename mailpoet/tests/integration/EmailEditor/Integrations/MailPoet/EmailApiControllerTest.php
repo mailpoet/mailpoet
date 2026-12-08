@@ -779,6 +779,34 @@ class EmailApiControllerTest extends \MailPoetTest {
     verify($schema['properties']['reply_to_address']['type'])->equals('string');
   }
 
+  public function testItSavesSendToAllSubscribersAndClearsSegments(): void {
+    $wpPostId = 17;
+    $segment = (new SegmentFactory())->create();
+    $newsletter = (new NewsletterFactory())
+      ->withWpPostId($wpPostId)
+      ->withSegments([$segment])
+      ->create();
+    $save = function(bool $sendToAll) use ($newsletter, $segment, $wpPostId): array {
+      $this->emailApiController->saveEmailData([
+        'id' => $newsletter->getId(),
+        'subject' => 'Test Subject',
+        'preheader' => 'Test Preheader',
+        'send_to_all_subscribers' => $sendToAll,
+        'segment_ids' => [$segment->getId()],
+      ], new \WP_Post((object)['ID' => $wpPostId]));
+      $this->entityManager->clear();
+      return $this->emailApiController->getEmailData(['id' => $wpPostId]);
+    };
+
+    $emailData = $save(true);
+    verify($emailData['send_to_all_subscribers'])->true();
+    verify($emailData['segment_ids'])->equals([]);
+
+    $emailData = $save(false);
+    verify($emailData['send_to_all_subscribers'])->false();
+    verify($emailData['segment_ids'])->equals([$segment->getId()]);
+  }
+
   public function testItUpdatesSegmentIds(): void {
     $wpPostId = 11;
     $newsletter = (new NewsletterFactory())

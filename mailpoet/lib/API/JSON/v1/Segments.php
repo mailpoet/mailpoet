@@ -19,6 +19,7 @@ use MailPoet\Newsletter\Segment\NewsletterSegmentRepository;
 use MailPoet\Segments\SegmentSaveController;
 use MailPoet\Segments\SegmentsRepository;
 use MailPoet\Segments\SegmentSubscribersRepository;
+use MailPoet\Segments\SubscribersFinder;
 use MailPoet\Segments\WP;
 use MailPoet\Subscribers\SubscribersRepository;
 use Throwable;
@@ -52,6 +53,8 @@ class Segments extends APIEndpoint {
   /** @var FormsRepository */
   private $formsRepository;
 
+  private SubscribersFinder $subscribersFinder;
+
   /** @var SegmentSubscribersRepository */
   private $segmentSubscribersRepository;
 
@@ -64,8 +67,10 @@ class Segments extends APIEndpoint {
     WP $wpSegment,
     NewsletterSegmentRepository $newsletterSegmentRepository,
     CronWorkerScheduler $cronWorkerScheduler,
-    FormsRepository $formsRepository
+    FormsRepository $formsRepository,
+    SubscribersFinder $subscribersFinder
   ) {
+    $this->subscribersFinder = $subscribersFinder;
     $this->segmentsRepository = $segmentsRepository;
     $this->segmentsResponseBuilder = $segmentsResponseBuilder;
     $this->segmentSavecontroller = $segmentSavecontroller;
@@ -253,6 +258,15 @@ class Segments extends APIEndpoint {
   }
 
   public function subscriberCount($data = []) {
+    if (!empty($data['allSubscribers'])) {
+      try {
+        return $this->successResponse(['count' => $this->subscribersFinder->getAllSubscribersCount()]);
+      } catch (Throwable $e) {
+        return $this->errorResponse([
+          APIError::UNKNOWN => __('The recipient count could not be calculated.', 'mailpoet'),
+        ], [], Response::STATUS_UNKNOWN);
+      }
+    }
     $segmentIds = $data['segmentIds'] ?? [];
     if (empty($segmentIds)) {
       return $this->errorResponse([
