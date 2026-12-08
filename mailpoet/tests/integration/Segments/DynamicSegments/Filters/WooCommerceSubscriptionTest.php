@@ -125,6 +125,19 @@ class WooCommerceSubscriptionTest extends \MailPoetTest {
     $this->tester->deleteWordPressUser($monthlyEmail);
   }
 
+  public function testAllOfIsNotMetByTwoSubscriptionsToTheSameProduct(): void {
+    $otherProductId = $this->createProduct('Another newsletter');
+    $email = 'twice@example.com';
+    $userId = $this->tester->createWordPressUser($email, 'subscriber');
+    $this->subscriptionsFactory->createSubscription($userId, $this->products[0]);
+    $this->subscriptionsFactory->createSubscription($userId, $this->products[0]);
+
+    $filterData = $this->getSegmentFilterData(DynamicSegmentFilterData::OPERATOR_ALL, [$this->products[0], $otherProductId]);
+    $emails = $this->tester->getSubscriberEmailsMatchingDynamicFilter($filterData, $this->wooCommerceSubscriptionFilter);
+    $this->assertNotContains($email, $emails);
+    $this->tester->deleteWordPressUser($email);
+  }
+
   private function createProduct(string $name): int {
     $productData = [
       'post_type' => 'product',
