@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Action, Field } from '@wordpress/dataviews';
 
 import { MailPoet } from 'mailpoet';
-import { FilterSegmentTag, SegmentTags } from 'common/tag/tags';
+import { FilterSegmentTag, SegmentTags, StringTags } from 'common/tag/tags';
 import { ErrorBoundary, withBoundary } from 'common';
 import type { NewsLetter } from 'common/newsletter';
 import { createEmailPreset, SaveAsPresetForm } from 'common/email-presets';
@@ -176,6 +176,12 @@ function buildFields(
       ...segmentsFieldBase,
       render: ({ item }) => (
         <ErrorBoundary>
+          {asNewsLetter(item).options?.sendToAllSubscribers === '1' && (
+            <StringTags
+              strings={[__('All subscribers', 'mailpoet')]}
+              dimension="large"
+            />
+          )}
           <SegmentTags
             segments={
               item.segments as unknown as { id: string; name: string }[]
