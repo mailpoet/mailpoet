@@ -196,11 +196,13 @@ class CreateNewsletterDraftAbility implements Ability {
   }
 
   private function getInputSchema(): array {
+    $properties = $this->drafts->getInputProperties();
+    $properties['list_ids']['description'] .= ' ' . __('Without lists, the draft goes to all subscribers.', 'mailpoet');
     return [
       'type' => 'object',
       'required' => ['subject', 'blocks'],
       'additionalProperties' => false,
-      'properties' => array_merge($this->drafts->getInputProperties(), [
+      'properties' => array_merge($properties, [
         'client_reference' => [
           'type' => 'string',
           'minLength' => 1,
