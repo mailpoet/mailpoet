@@ -3,7 +3,7 @@ Contributors: mailpoet, woocommerce, automattic
 Tags: email marketing, post notification, woocommerce emails, email automation, newsletter
 Requires at least: 7.1
 Tested up to: 7.2
-Stable tag: 5.47.0
+Stable tag: 5.48.0
 Requires PHP: 7.4
 License: GPLv3
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
@@ -227,15 +227,44 @@ Check our [Knowledge Base](https://kb.mailpoet.com) or contact us through our [s
 
 == Changelog ==
 
-= 5.47.0 - 2026-11-30 =
-* Added: Send multiple To, CC and BCC recipients of WordPress emails through the MailPoet Sending Service;
-* Added: Option to schedule a newsletter for the same local time in each subscriber’s time zone, available on paid plans;
-* Improved: Screen readers now announce the number of subscribers after a status tab, filter or search change on the Subscribers page;
-* Improved: While your MailPoet Sending Service plan is in review, the notice shows whether we’re waiting for you or reviewing your plan;
-* Changed: Existing subscribers who sign up for more lists now confirm by email before they are added;
-* Fixed: Subscriber counts on the Subscribers page not updating after trashing, restoring, deleting, unsubscribing, moving or editing subscribers on sites with more than 2,000 subscribers;
-* Fixed: Subscribers page status tabs and Status filter showing site totals when filtered by a list;
-* Fixed: Trash count on the Subscribers page showing 0 when filtered by a segment that has trashed subscribers;
-* Fixed: Post notifications skipping posts published with an earlier date, such as posts by email with a time offset.
+= 5.48.0 - 2026-12-08 =
+* Added: Super Sending option in Settings > Send With to send to large lists faster with MailPoet Sending Service;
+* Added: Anonymous usage data for AI agent abilities, sent only when sharing usage data is turned on;
+* Updated: Bump the minimum required WordPress version to 7.1 and tested up to version to 7.2;
+* Improved: Wording of the messages about held post notification emails, so they are easier to understand and translate;
+* Improved: Stability of segment recipient counts;
+* Improved: Link handling in post content added to emails and in emails viewed in the browser;
+* Improved: Display and saving of checkbox field labels;
+* Improved: Stability of the subscription management and CAPTCHA pages;
+* Improved: Spam protection on subscription and registration forms;
+* Improved: Linking of WordPress accounts to subscribers when the account’s email address isn’t confirmed yet;
+* Improved: Handling of post and product content in post notifications and Latest Content emails;
+* Improved: Email templates are easier to find in the new email editor, with an Edit template option in the email and in the sidebar;
+* Improved: Compatibility of the new email editor with WordPress 7.2;
+* Changed: AI agents get newsletter revenue rounded to the store's price decimals;
+* Changed: Sites that share anonymous data now also share Super Sending usage and sending problems;
+* Changed: You now download MailPoet Premium and upload it yourself, with step-by-step help in MailPoet, and people who can’t install plugins see who to ask;
+* Changed: Background images in the new email editor are offered only on Group, Columns, Column and Quote blocks, and block options that have no effect in emails are hidden;
+* Changed: MailPoet Premium on WordPress.com sites that don't get it from their plan is now added by downloading and uploading it, like on other sites;
+* Fixed: WordPress emails with several To, CC or BCC recipients reached only the first To address when sent with SMTP, Amazon SES, SendGrid or PHP Mail;
+* Fixed: Texts that could not be translated: the abandoned cart trigger search words, a help text in the WooCommerce settings, and two error messages;
+* Fixed: Some admin texts, such as the email template types, stayed in English on translated sites;
+* Fixed: Handling of a subscription form or subscription page that receives a list where a single value is expected;
+* Fixed: The sending plan and Premium license notices showed an end date that had already passed when a renewal payment failed, instead of asking to update the payment details;
+* Fixed: Email stats page loading the email again and again when the link has an ID such as 01;
+* Fixed: Fix the premium lock icon on template cards;
+* Fixed: Images in posts added to emails losing URL parameters after "&";
+* Fixed: Emails arriving cut short, without their footer, when a post title, subscriber name or list name contained certain text;
+* Fixed: Form data in wp-admin is now limited to what the form block needs;
+* Fixed: CAPTCHA on registration forms when WordPress is installed in a subfolder;
+* Fixed: Sign-up failing on a cached page after a form's date field changed;
+* Fixed: WooCommerce orders now keep a subscriber's existing name and set the name only for subscribers who have none;
+* Fixed: Asking again for a sender authorization email after the link expired not sending a new email;
+* Fixed: WooCommerce Customers list could not be combined with other lists in the block email editor;
+* Fixed: Emails made in the new email editor rendering too wide when they had large images, wide columns, Media & Text blocks, tables or long lines of code;
+* Fixed: Spacing in emails made in the new email editor: missing space between paragraphs from the Classic editor, Custom HTML blocks and shortcodes, and blank gaps left by blocks that show nothing;
+* Fixed: More differences between the new email editor and sent emails, such as background image sizes on Group and Column blocks, cropped Gallery images, theme colors that email clients cannot show, and hidden or sale products in product collections;
+* Fixed: Personalization tags showing HTML code in subjects, preheaders and plain-text emails, preheader text after a “<” going missing, and some tag categories being hidden in the new email editor;
+* Fixed: Emails made in the new email editor failing to render with some third-party blocks, such as a Calendly embed.
 
 [See the changelog for all versions.](https://github.com/mailpoet/mailpoet/blob/trunk/mailpoet/changelog.txt)
