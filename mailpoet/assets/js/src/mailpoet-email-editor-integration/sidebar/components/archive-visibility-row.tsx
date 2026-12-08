@@ -53,7 +53,7 @@ export function ArchiveVisibilityRow() {
           )}
           label={__('Show this newsletter in the archive', 'mailpoet')}
           help={__(
-            'Shown on pages using the MailPoet archive shortcode. Private emails are never shown.',
+            'Shown on pages using the MailPoet archive shortcode. Private standard emails are never shown.',
             'mailpoet',
           )}
           onChange={updateShowInArchive}

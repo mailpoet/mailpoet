@@ -418,7 +418,7 @@ function ArchiveVisibility({
       <span className="mailpoet-form-toggle-text">{label}</span>
       <p id={helperTextId} className="mailpoet-form-field-description">
         {__(
-          'Shown on pages using the MailPoet archive shortcode. Private emails are never shown.',
+          'Shown on pages using the MailPoet archive shortcode. Private standard emails are never shown.',
           'mailpoet',
         )}
       </p>
