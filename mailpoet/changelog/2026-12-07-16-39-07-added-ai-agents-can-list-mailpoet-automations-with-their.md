@@ -2,4 +2,4 @@
 
 # Description
 
-AI agents can list MailPoet automations with their status, trigger and the number of subscribers in progress
+AI agents can list MailPoet automations with their status, trigger and subscriber numbers
