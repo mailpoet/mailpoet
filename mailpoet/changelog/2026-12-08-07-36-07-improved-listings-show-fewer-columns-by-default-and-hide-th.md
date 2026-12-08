@@ -2,4 +2,4 @@
 
 # Description
 
-Listings show fewer columns by default and hide the Tags and Lists columns while they are empty
+Listings show fewer columns by default, hide the Tags and Lists columns while they are empty, and drop row checkboxes where lists are short
