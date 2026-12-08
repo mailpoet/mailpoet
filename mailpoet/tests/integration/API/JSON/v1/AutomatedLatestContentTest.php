@@ -112,7 +112,7 @@ class AutomatedLatestContentTest extends \MailPoetTest {
 
   private function createCategory(string $name, ?int $parentId = null): array {
     $args = [];
-    if ($parentId) {
+    if ($parentId > 0) {
       $args['parent'] = $parentId;
     }
     $term = wp_insert_term($name, 'category', $args);
