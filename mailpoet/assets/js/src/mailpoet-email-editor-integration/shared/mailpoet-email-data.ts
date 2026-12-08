@@ -16,5 +16,6 @@ export type MailPoetEmailData = {
   scheduled_local_time?: string | null;
   utm_campaign?: string;
   segment_ids?: number[];
+  send_to_all_subscribers?: boolean;
   show_in_archive?: boolean;
 };
