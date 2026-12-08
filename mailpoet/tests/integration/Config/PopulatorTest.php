@@ -14,7 +14,7 @@ use MailPoetTest;
 use MailPoetVendor\Doctrine\ORM\Query;
 
 class PopulatorTest extends MailPoetTest {
-  private const OPTION_FIELD_COUNT = 36;
+  private const OPTION_FIELD_COUNT = 37;
   private const TEMPLATE_COUNT = 77;
 
   public function testItInsertsOptionFields(): void {
