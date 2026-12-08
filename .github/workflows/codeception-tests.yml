@@ -77,6 +77,11 @@ on:
 
 permissions: {}
 
+# Run steps with pipefail. A reusable workflow doesn’t get the caller’s defaults.
+defaults:
+  run:
+    shell: bash
+
 jobs:
   # Downloads the paid plugins once and shares them with every part. When each
   # part downloaded them, a busy hour of runs used up the token’s hourly API
@@ -89,24 +94,12 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read
+    outputs:
+      shared: ${{ steps.download.outputs.encrypted }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-
-      # The same plugin versions as the codeception-tests action picks.
-      - name: 'Pick the plugin versions'
-        env:
-          OLDEST: ${{ inputs.oldest }}
-          WOO_CORE_VERSION: ${{ inputs.woo_core_version }}
-        run: |
-          if [[ "$OLDEST" == true ]]; then
-            for key in woo_core_version woo_subscriptions_version woo_memberships_version automate_woo_version; do
-              echo "${key^^}=$(yq ".$key // \"\"" tests_env/oldest-versions.yml)"
-            done | tee -a "$GITHUB_ENV"
-          else
-            echo "WOO_CORE_VERSION=$WOO_CORE_VERSION" | tee -a "$GITHUB_ENV"
-          fi
 
       - uses: ./.github/actions/restore-build
 
@@ -114,6 +107,8 @@ jobs:
         id: download
         env:
           GH_TOKEN: ${{ secrets.WP_GITHUB_WOOCOMMERCE_TOKEN }}
+          OLDEST: ${{ inputs.oldest }}
+          WOO_CORE_VERSION: ${{ inputs.woo_core_version }}
         run: |
           if [[ -z "$GH_TOKEN" ]]; then
             echo "No token, so the parts run without the paid plugins."
@@ -137,8 +132,9 @@ jobs:
   test:
     name: 'Part ${{ matrix.part }}'
     needs: plugins
-    # Without the plugins job, a part downloads the plugins itself.
-    if: ${{ !cancelled() && !inputs.skip }}
+    # When the plugins job is skipped, a part downloads the plugins itself. When
+    # it failed, the parts would only repeat its downloads, so they don’t run.
+    if: ${{ !cancelled() && !inputs.skip && needs.plugins.result != 'failure' }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
@@ -174,5 +170,5 @@ jobs:
           woo_core_version: ${{ inputs.woo_core_version }}
           gutenberg_version: ${{ inputs.gutenberg_version }}
           wp_github_woocommerce_token: ${{ secrets.WP_GITHUB_WOOCOMMERCE_TOKEN }}
-          plugins_artifact: ${{ needs.plugins.result == 'success' && format('test-plugins-{0}-{1}', inputs.suite, inputs.name) || '' }}
+          plugins_artifact: ${{ needs.plugins.outputs.shared == 'true' && format('test-plugins-{0}-{1}', inputs.suite, inputs.name) || '' }}
           wp_test_env: ${{ secrets.WP_TEST_ENV }}
