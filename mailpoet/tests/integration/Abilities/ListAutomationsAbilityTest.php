@@ -6,6 +6,7 @@ use MailPoet\Abilities\AbilitiesRegistrar;
 use MailPoet\Automation\Engine\Data\Automation;
 use MailPoet\Automation\Engine\Data\AutomationRun;
 use MailPoet\Automation\Engine\Data\Step;
+use MailPoet\Automation\Engine\Storage\AutomationStorage;
 use MailPoet\Test\DataFactories\Automation as AutomationFactory;
 use MailPoet\Test\DataFactories\AutomationRun as AutomationRunFactory;
 
@@ -101,6 +102,21 @@ class ListAutomationsAbilityTest extends \MailPoetTest {
     $this->assertIsArray($result['automations']);
     verify(array_column($result['automations'], 'name'))->equals(['Order follow-up']);
     verify($result['total'])->equals(3);
+  }
+
+  public function testItReturnsAnEmptyListWithoutAutomations(): void {
+    $this->diContainer->get(AutomationStorage::class)->truncate();
+    $queries = [];
+    add_filter('query', function (string $query) use (&$queries): string {
+      $queries[] = $query;
+      return $query;
+    });
+
+    $result = $this->getAbility()->execute();
+
+    verify($result)->equals(['automations' => [], 'total' => 0]);
+    // No automation IDs to count runs for, so no runs query with an empty IN ().
+    verify(implode("\n", $queries))->stringNotContainsString('mailpoet_automation_runs');
   }
 
   public function testItRejectsLimitsAboveFifty(): void {

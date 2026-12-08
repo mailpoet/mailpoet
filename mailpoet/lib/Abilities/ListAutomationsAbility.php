@@ -54,8 +54,9 @@ class ListAutomationsAbility implements Ability {
 
   public function getRegistrationArgs(): array {
     return [
+      /* translators: "List" is a verb here: show the automations. */
       'label' => __('List MailPoet automations', 'mailpoet'),
-      'description' => __('MailPoet automations that are not in the trash, newest first, with their status, triggers and the Entered, Processing and Exited numbers of the automation listing as entered, in_progress and exited, counted once per run. Status draft is shown as Inactive in MailPoet; deactivating takes no new subscribers but lets those in it finish. A trigger name is null when its plugin is inactive. Contains no steps, email content or subscriber data.', 'mailpoet'),
+      'description' => __('MailPoet automations that are not in the trash, newest first, with status, triggers and the Entered, Processing and Exited numbers of the automation listing as entered, in_progress and exited, counted once per run. Status draft is shown as Inactive; deactivating takes no new subscribers but lets those in it finish. A trigger name is null when its plugin is inactive. Leaves out the older welcome and WooCommerce automatic emails the listing also shows. No steps, email content or subscriber data.', 'mailpoet'),
       'input_schema' => [
         'type' => 'object',
         'properties' => [
