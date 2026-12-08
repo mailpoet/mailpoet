@@ -78,9 +78,67 @@ on:
 permissions: {}
 
 jobs:
+  # Downloads the paid plugins once and shares them with every part. When each
+  # part downloaded them, a busy hour of runs used up the token’s hourly API
+  # limit. The artifact is encrypted with the token, because anyone can
+  # download the artifacts of a public repo.
+  plugins:
+    name: 'Download plugins'
+    if: ${{ !inputs.skip && inputs.skip_plugins != 1 }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The same plugin versions as the codeception-tests action picks.
+      - name: 'Pick the plugin versions'
+        env:
+          OLDEST: ${{ inputs.oldest }}
+          WOO_CORE_VERSION: ${{ inputs.woo_core_version }}
+        run: |
+          if [[ "$OLDEST" == true ]]; then
+            for key in woo_core_version woo_subscriptions_version woo_memberships_version automate_woo_version; do
+              echo "${key^^}=$(yq ".$key // \"\"" tests_env/oldest-versions.yml)"
+            done | tee -a "$GITHUB_ENV"
+          else
+            echo "WOO_CORE_VERSION=$WOO_CORE_VERSION" | tee -a "$GITHUB_ENV"
+          fi
+
+      - uses: ./.github/actions/restore-build
+
+      - name: 'Download plugins for the WooCommerce tests'
+        id: download
+        env:
+          GH_TOKEN: ${{ secrets.WP_GITHUB_WOOCOMMERCE_TOKEN }}
+        run: |
+          if [[ -z "$GH_TOKEN" ]]; then
+            echo "No token, so the parts run without the paid plugins."
+            exit 0
+          fi
+          tests_env/download-test-plugins.sh
+          gh api rate_limit --jq '.resources.core | "API calls left: \(.remaining) of \(.limit)"' || true
+          tar -C mailpoet/tests/plugins -cf - . \
+            | openssl enc -aes-256-cbc -pbkdf2 -salt -pass env:GH_TOKEN -out "$RUNNER_TEMP/test-plugins.tar.enc"
+          echo "encrypted=true" >> "$GITHUB_OUTPUT"
+
+      - name: 'Share the plugins with the parts'
+        if: steps.download.outputs.encrypted == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-plugins-${{ inputs.suite }}-${{ inputs.name }}
+          path: ${{ runner.temp }}/test-plugins.tar.enc
+          retention-days: 1
+          overwrite: true
+
   test:
     name: 'Part ${{ matrix.part }}'
-    if: ${{ !inputs.skip }}
+    needs: plugins
+    # Without the plugins job, a part downloads the plugins itself.
+    if: ${{ !cancelled() && !inputs.skip }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
@@ -116,4 +174,5 @@ jobs:
           woo_core_version: ${{ inputs.woo_core_version }}
           gutenberg_version: ${{ inputs.gutenberg_version }}
           wp_github_woocommerce_token: ${{ secrets.WP_GITHUB_WOOCOMMERCE_TOKEN }}
+          plugins_artifact: ${{ needs.plugins.result == 'success' && format('test-plugins-{0}-{1}', inputs.suite, inputs.name) || '' }}
           wp_test_env: ${{ secrets.WP_TEST_ENV }}

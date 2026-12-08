@@ -59,6 +59,9 @@ inputs:
   wp_github_woocommerce_token:
     description: 'Token that can download the paid test plugins'
     default: ''
+  plugins_artifact:
+    description: 'Artifact with the paid test plugins, encrypted with the token. Empty means download them here.'
+    default: ''
   wp_test_env:
     description: 'The WP_TEST_* lines Free’s tests read'
     default: ''
@@ -117,15 +120,37 @@ runs:
 
     - uses: ./.github/actions/restore-build
 
+    # The artifact can be missing, for example after it expired, so a part
+    # that can’t unpack it downloads the plugins below.
+    - name: 'Get the shared plugins'
+      id: get-plugins
+      if: inputs.skip_plugins != '1' && inputs.plugins_artifact != ''
+      continue-on-error: true
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      with:
+        name: ${{ inputs.plugins_artifact }}
+        path: ${{ runner.temp }}/test-plugins
+
+    - name: 'Unpack the shared plugins'
+      id: unpack-plugins
+      if: steps.get-plugins.outcome == 'success'
+      continue-on-error: true
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.wp_github_woocommerce_token }}
+      run: |
+        mkdir -p mailpoet/tests/plugins
+        openssl enc -d -aes-256-cbc -pbkdf2 -pass env:GH_TOKEN -in "$RUNNER_TEMP/test-plugins/test-plugins.tar.enc" \
+          | tar -C mailpoet/tests/plugins -xf -
+
     - name: 'Download plugins for the WooCommerce tests'
-      if: inputs.skip_plugins != '1'
+      if: inputs.skip_plugins != '1' && steps.unpack-plugins.outcome != 'success'
       shell: bash
       env:
         GH_TOKEN: ${{ inputs.wp_github_woocommerce_token }}
       run: |
         tests_env/download-test-plugins.sh
-        # Every part downloads with the same token, so log how much of its
-        # hourly API limit is left.
+        # Log how much of the shared token's hourly API limit is left.
         gh api rate_limit --jq '.resources.core | "API calls left: \(.remaining) of \(.limit)"' || true
 
     # The site runs as www-data and compiles Twig templates into
