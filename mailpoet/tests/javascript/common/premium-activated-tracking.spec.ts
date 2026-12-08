@@ -165,18 +165,21 @@ describe('Premium activated tracking', () => {
       expect(clock.countTimers()).to.equal(0);
     });
 
-    it('sends at the first tick after the limit when timers are delayed', () => {
+    it('ignores changes to the system clock while waiting', () => {
       const win = markedWindow(false);
 
       trackingModule.trackPremiumActivatedFromUrl(win);
       clock.tick(200);
+      clock.setSystemTime(Date.now() + 60000);
+      clock.tick(200);
+      clock.setSystemTime(Date.now() - 120000);
+      clock.tick(1000);
       expect(trackedEvents).to.deep.equal([]);
 
-      clock.setSystemTime(Date.now() + 6000);
+      clock.tick(3500);
       expect(trackedEvents).to.deep.equal([]);
 
       clock.tick(100);
-
       expect(trackedEvents).to.deep.equal(['Premium activated']);
       expect(clock.countTimers()).to.equal(0);
     });
