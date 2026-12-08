@@ -74,7 +74,7 @@ class PrivacyPolicy {
           '<br>' .
           __('Cookie description: The purpose of this cookie is to track subscriber engagement. It is used when the user logs in, signs up in a form, confirms subscription to a newsletter, or places an order through WooCommerce.', 'mailpoet') .
           '<br>' .
-          __('Note: User must be opted-in and a confirmed subscriber.', 'mailpoet') .
+          __("Note: The cookie is also set for visitors who aren't subscribed, for example after placing an order through WooCommerce.", 'mailpoet') .
         '</p>' .
         '<p>' .
           // translators: %s is the name of the cookie.
