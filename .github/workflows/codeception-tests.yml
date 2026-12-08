@@ -132,9 +132,9 @@ jobs:
   test:
     name: 'Part ${{ matrix.part }}'
     needs: plugins
-    # When the plugins job is skipped, a part downloads the plugins itself. When
-    # it failed, the parts would only repeat its downloads, so they don’t run.
-    if: ${{ !cancelled() && !inputs.skip && needs.plugins.result != 'failure' }}
+    # Runs when the plugins job is skipped (skip_plugins). When it didn’t
+    # finish, the parts would only repeat its downloads, so they don’t run.
+    if: ${{ !cancelled() && !inputs.skip && contains(fromJSON('["success", "skipped"]'), needs.plugins.result) }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
