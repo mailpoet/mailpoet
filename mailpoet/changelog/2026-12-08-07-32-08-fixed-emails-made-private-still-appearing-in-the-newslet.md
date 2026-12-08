@@ -2,4 +2,4 @@
 
 # Description
 
-Emails made private still appearing in the newsletter archive
+Emails made private still appearing in the newsletter archive and newsletter embeds
