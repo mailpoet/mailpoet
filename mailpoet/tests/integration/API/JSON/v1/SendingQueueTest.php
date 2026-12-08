@@ -14,7 +14,9 @@ use MailPoet\Cron\Workers\SendingQueue\SendingQueue;
 use MailPoet\Entities\NewsletterEntity;
 use MailPoet\Entities\NewsletterOptionFieldEntity;
 use MailPoet\Entities\ScheduledTaskEntity;
+use MailPoet\Entities\ScheduledTaskSubscriberEntity;
 use MailPoet\Entities\SendingQueueEntity;
+use MailPoet\Entities\SubscriberEntity;
 use MailPoet\Newsletter\NewsletterValidator;
 use MailPoet\Newsletter\Sending\OverdueCampaignHold;
 use MailPoet\Newsletter\Sending\ScheduledTasksRepository;
@@ -563,6 +565,21 @@ class SendingQueueTest extends \MailPoetTest {
 
     $data = $sendingQueue->add(['newsletter_id' => $this->newsletter->getId()])->getData();
     $this->assertSame($expectedResult, $data);
+  }
+
+  public function testAddSendsToAllSubscribersIncludingThoseOnNoList(): void {
+    $subscriberOnNoList = (new SubscriberFactory())->create();
+    (new SubscriberFactory())->withStatus(SubscriberEntity::STATUS_UNSUBSCRIBED)->create();
+    $this->newsletterOptionsFactory->create($this->newsletter, NewsletterOptionFieldEntity::NAME_SEND_TO_ALL_SUBSCRIBERS, '1');
+
+    $this->diContainer->get(SendingQueueAPI::class)->add(['newsletter_id' => $this->newsletter->getId()]);
+
+    $sendingQueue = $this->newsletter->getLatestQueue();
+    $this->assertInstanceOf(SendingQueueEntity::class, $sendingQueue);
+    $this->assertSame(1, $sendingQueue->getCountTotal());
+    $scheduledTask = $sendingQueue->getTask();
+    $this->assertInstanceOf(ScheduledTaskEntity::class, $scheduledTask);
+    $this->assertSame([$subscriberOnNoList], $scheduledTask->getSubscribersByProcessed(ScheduledTaskSubscriberEntity::STATUS_UNPROCESSED));
   }
 
   public function testAddChangesNewsletterStatus() {

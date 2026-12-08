@@ -459,6 +459,17 @@ class SchedulerTest extends \MailPoetTest {
     verify($updatedNewsletter->getStatus())->equals(NewsletterEntity::STATUS_SENDING);
   }
 
+  public function testItProcessesScheduledNewsletterForAllSubscribers(): void {
+    $subscriberOnNoList = (new SubscriberFactory())->create();
+    $newsletter = $this->_createNewsletter(NewsletterEntity::TYPE_STANDARD);
+    $this->newsletterOptionFactory->create($newsletter, NewsletterOptionFieldEntity::NAME_SEND_TO_ALL_SUBSCRIBERS, '1');
+    $task = $this->createTaskWithQueue($newsletter);
+
+    verify($this->getScheduler($this->subscribersFinder)->processScheduledStandardNewsletter($newsletter, $task))->true();
+
+    verify($task->getSubscribersByProcessed(ScheduledTaskSubscriberEntity::STATUS_UNPROCESSED))->equals([$subscriberOnNoList]);
+  }
+
   public function testItFailsToProcessPostNotificationNewsletterWhenSegmentsDontExist() {
     $newsletter = $this->_createNewsletter();
     $task = $this->createTaskWithQueue($newsletter);

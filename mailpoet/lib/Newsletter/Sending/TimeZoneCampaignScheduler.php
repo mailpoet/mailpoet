@@ -86,7 +86,7 @@ class TimeZoneCampaignScheduler {
     $this->validateLocalDate($selectedLocalDate);
     $this->validateLocalTime($selectedLocalTime);
 
-    $subscriberIds = $this->subscribersFinder->getSubscriberIdsFromSegments($newsletter->getSegmentIds(), $newsletter->getFilterSegmentId());
+    $subscriberIds = $this->subscribersFinder->getSubscriberIdsForNewsletter($newsletter);
     if ($subscriberIds === []) {
       throw new \Exception(__('There are no subscribers in that list!', 'mailpoet'));
     }

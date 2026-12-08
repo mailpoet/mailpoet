@@ -307,10 +307,12 @@ class SendingQueue {
         'Started sending to a batch of subscribers (subscriber batch processing).',
         ['newsletter_id' => $newsletter->getId(), 'task_id' => $task->getId(), 'subscriber_batch_count' => count($subscribersToProcessIds)]
       );
-      if (!empty($newsletterSegmentsIds[0])) {
-        // Check that subscribers are in segments
+      if (!empty($newsletterSegmentsIds[0]) || $newsletter->isSentToAllSubscribers()) {
+        // Check that subscribers are still in the audience
         try {
-          $foundSubscribersIds = $this->subscribersFinder->findSubscribersInSegments($subscribersToProcessIds, $newsletterSegmentsIds, $filterSegmentId);
+          $foundSubscribersIds = $newsletter->isSentToAllSubscribers()
+            ? $this->subscribersFinder->findAllSubscribers($subscribersToProcessIds)
+            : $this->subscribersFinder->findSubscribersInSegments($subscribersToProcessIds, $newsletterSegmentsIds, $filterSegmentId);
         } catch (InvalidStateException $exception) {
           $this->loggerFactory->getLogger(LoggerFactory::TOPIC_NEWSLETTERS)->info(
             'The sending task was paused because MailPoet could not find its subscribers (paused task in sending queue due to problem finding subscribers): ' . $exception->getMessage(),
