@@ -92,8 +92,8 @@ runs:
         )
         if [[ "$OLDEST" == true ]]; then
           # yq comes with the runner and handles quotes and comments.
-          for key in woo_core_version woo_subscriptions_version woo_memberships_version automate_woo_version \
-            wordpress_version codeception_image_version wordpress_image_version mysql_image mysql_command; do
+          # download-test-plugins.sh picks the oldest plugin versions itself.
+          for key in wordpress_version codeception_image_version wordpress_image_version mysql_image mysql_command; do
             settings[$key]=$(yq ".$key // \"\"" tests_env/oldest-versions.yml)
             if [[ -z "${settings[$key]}" ]]; then
               echo "::error::tests_env/oldest-versions.yml has no value for $key."
@@ -109,9 +109,6 @@ runs:
           echo "WORDPRESS_VERSION=${settings[wordpress_version]:-}"
           echo "GUTENBERG_VERSION=${settings[gutenberg_version]:-}"
           echo "WOO_CORE_VERSION=${settings[woo_core_version]:-}"
-          echo "WOO_SUBSCRIPTIONS_VERSION=${settings[woo_subscriptions_version]:-}"
-          echo "WOO_MEMBERSHIPS_VERSION=${settings[woo_memberships_version]:-}"
-          echo "AUTOMATE_WOO_VERSION=${settings[automate_woo_version]:-}"
           # Docker Compose reads it when the site’s container is created.
           if [[ "$PREMIUM" == true ]]; then
             echo "TRACY_LOG_DIR=/var/www/html/wp-content/plugins/mailpoet-premium/tests/_output/exceptions"
@@ -148,6 +145,7 @@ runs:
       shell: bash
       env:
         GH_TOKEN: ${{ inputs.wp_github_woocommerce_token }}
+        OLDEST: ${{ inputs.oldest }}
       run: |
         tests_env/download-test-plugins.sh
         # Log how much of the shared token's hourly API limit is left.

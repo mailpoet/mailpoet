@@ -7,6 +7,18 @@ set -euo pipefail
 
 cd "$(dirname "$0")/../mailpoet"
 
+# With OLDEST=true, test the oldest supported plugin versions.
+if [[ "${OLDEST:-}" == true ]]; then
+  for key in woo_core_version woo_subscriptions_version woo_memberships_version automate_woo_version; do
+    value=$(yq ".$key // \"\"" ../tests_env/oldest-versions.yml)
+    if [[ -z "$value" ]]; then
+      echo "::error::tests_env/oldest-versions.yml has no value for $key."
+      exit 1
+    fi
+    export "$(echo "$key" | tr '[:lower:]' '[:upper:]')=$value"
+  done
+fi
+
 # GitHub sometimes fails a download for a few minutes (HTTP 500, or a release
 # it briefly can’t find), so try each one a few times.
 download() {
