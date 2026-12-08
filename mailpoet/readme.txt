@@ -1,8 +1,8 @@
 === MailPoet - Newsletters, Email Marketing, and Automation ===
 Contributors: mailpoet, woocommerce, automattic
 Tags: email marketing, post notification, woocommerce emails, email automation, newsletter
-Requires at least: 7.0
-Tested up to: 7.1
+Requires at least: 7.1
+Tested up to: 7.2
 Stable tag: 5.47.0
 Requires PHP: 7.4
 License: GPLv3

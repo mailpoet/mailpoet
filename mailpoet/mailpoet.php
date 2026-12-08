@@ -7,7 +7,7 @@
  * Description: Create and send newsletters, post notifications and welcome emails from your WordPress.
  * Author: MailPoet
  * Author URI: https://www.mailpoet.com
- * Requires at least: 7.0
+ * Requires at least: 7.1
  * Text Domain: mailpoet
  * Domain Path: /lang
  * License: GPLv3
@@ -29,7 +29,7 @@ $mailpoetPlugin = [
   'initializer' => dirname(__FILE__) . '/mailpoet_initializer.php',
 ];
 
-const MAILPOET_MINIMUM_REQUIRED_WP_VERSION = '7.0'; // L-1 version, not the latest
+const MAILPOET_MINIMUM_REQUIRED_WP_VERSION = '7.1'; // L-1 version, not the latest
 const MAILPOET_MINIMUM_REQUIRED_WOOCOMMERCE_VERSION = '11.2'; // L-1 version, not the latest
 const MAILPOET_MINIMUM_REQUIRED_PHP_VERSION = '7.4';
 const MAILPOET_RECOMMENDED_PHP_VERSION = '8.5';
