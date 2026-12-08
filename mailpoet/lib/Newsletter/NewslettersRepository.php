@@ -24,6 +24,7 @@ use MailPoetVendor\Doctrine\DBAL\ArrayParameterType;
 use MailPoetVendor\Doctrine\DBAL\ParameterType;
 use MailPoetVendor\Doctrine\ORM\EntityManager;
 use MailPoetVendor\Doctrine\ORM\Query\Expr\Join;
+use MailPoetVendor\Doctrine\ORM\QueryBuilder;
 
 /**
  * @extends Repository<NewsletterEntity>
@@ -354,27 +355,7 @@ class NewslettersRepository extends Repository {
       ->setParameter('excludeFromArchive', '1')
       ->setParameter('excludeFromArchiveOptionName', NewsletterOptionFieldEntity::NAME_EXCLUDE_FROM_ARCHIVE);
 
-    // Private standard emails stay out of the archive. An email without its own
-    // visibility follows the site default, so the check depends on that default.
-    $shareVisibilitySubQuery = $this->entityManager
-      ->createQueryBuilder()
-      ->select('1')
-      ->from(NewsletterOptionEntity::class, 'shareOption')
-      ->innerJoin('shareOption.optionField', 'shareOptionField')
-      ->where('shareOption.newsletter = n')
-      ->andWhere('shareOption.value = :shareVisibility')
-      ->andWhere('shareOptionField.name = :shareVisibilityOptionName')
-      ->getDQL();
-    $isPrivateByDefault = $this->shareVisibility->getDefaultVisibility() === ShareVisibility::VISIBILITY_PRIVATE;
-    $hasShareVisibility = $queryBuilder->expr()->exists($shareVisibilitySubQuery);
-
-    $queryBuilder
-      ->andWhere($queryBuilder->expr()->orX(
-        'n.type != :standardNewsletterType',
-        $isPrivateByDefault ? $hasShareVisibility : $queryBuilder->expr()->not($hasShareVisibility)
-      ))
-      ->setParameter('shareVisibility', $isPrivateByDefault ? ShareVisibility::VISIBILITY_PUBLIC : ShareVisibility::VISIBILITY_PRIVATE)
-      ->setParameter('shareVisibilityOptionName', NewsletterOptionFieldEntity::NAME_SHARE_VISIBILITY);
+    $this->excludePrivateStandardNewsletters($queryBuilder);
 
     $segmentIds = $params['segmentIds'] ?? [];
     if (!empty($segmentIds)) {
@@ -412,8 +393,35 @@ class NewslettersRepository extends Repository {
     return $queryBuilder->getQuery()->getResult();
   }
 
+  /**
+   * Private standard emails are left out of public listings. An email without
+   * its own visibility follows the site default, so the condition depends on it.
+   */
+  private function excludePrivateStandardNewsletters(QueryBuilder $queryBuilder): void {
+    $shareVisibilitySubQuery = $this->entityManager
+      ->createQueryBuilder()
+      ->select('1')
+      ->from(NewsletterOptionEntity::class, 'shareOption')
+      ->innerJoin('shareOption.optionField', 'shareOptionField')
+      ->where('shareOption.newsletter = n')
+      ->andWhere('shareOption.value = :shareVisibility')
+      ->andWhere('shareOptionField.name = :shareVisibilityOptionName')
+      ->getDQL();
+    $isPrivateByDefault = $this->shareVisibility->getDefaultVisibility() === ShareVisibility::VISIBILITY_PRIVATE;
+    $hasShareVisibility = $queryBuilder->expr()->exists($shareVisibilitySubQuery);
+
+    $queryBuilder
+      ->andWhere($queryBuilder->expr()->orX(
+        'n.type != :shareStandardType',
+        $isPrivateByDefault ? $hasShareVisibility : $queryBuilder->expr()->not($hasShareVisibility)
+      ))
+      ->setParameter('shareStandardType', NewsletterEntity::TYPE_STANDARD)
+      ->setParameter('shareVisibility', $isPrivateByDefault ? ShareVisibility::VISIBILITY_PUBLIC : ShareVisibility::VISIBILITY_PRIVATE)
+      ->setParameter('shareVisibilityOptionName', NewsletterOptionFieldEntity::NAME_SHARE_VISIBILITY);
+  }
+
   public function findEmbeddableNewsletterById(int $newsletterId): ?NewsletterEntity {
-    return $this->entityManager
+    $queryBuilder = $this->entityManager
       ->createQueryBuilder()
       ->select('n')
       ->from(NewsletterEntity::class, 'n')
@@ -426,9 +434,9 @@ class NewslettersRepository extends Repository {
       ->setParameter('types', [
         NewsletterEntity::TYPE_STANDARD,
         NewsletterEntity::TYPE_NOTIFICATION_HISTORY,
-      ], ArrayParameterType::STRING)
-      ->getQuery()
-      ->getOneOrNullResult();
+      ], ArrayParameterType::STRING);
+    $this->excludePrivateStandardNewsletters($queryBuilder);
+    return $queryBuilder->getQuery()->getOneOrNullResult();
   }
 
   /**
@@ -464,6 +472,7 @@ class NewslettersRepository extends Repository {
       ->orderBy('sentAt', 'DESC')
       ->addOrderBy('n.id', 'DESC')
       ->setMaxResults($limit);
+    $this->excludePrivateStandardNewsletters($queryBuilder);
 
     if ($search !== '') {
       $queryBuilder
