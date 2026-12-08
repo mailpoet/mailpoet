@@ -109,7 +109,7 @@ class Exceptions {
     return InvalidStateException::create()
       ->withErrorCode(self::AUTOMATION_STEP_NOT_AVAILABLE)
       // translators: %s is the key of the automation step, e.g. "mailpoet:add-tag".
-      ->withMessage(sprintf(__('Automation step "%s" isn’t available. The plugin that provides it may be inactive or out of date. For a MailPoet Premium step, check that MailPoet Premium is active and matches your MailPoet version.', 'mailpoet'), $key));
+      ->withMessage(sprintf(__('Automation step “%s” isn’t available. The plugin that provides it may be inactive or out of date. For a MailPoet Premium step, check that MailPoet Premium is active and matches your MailPoet version.', 'mailpoet'), $key));
   }
 
   public static function automationTriggerNotFound(int $automationId, string $key): NotFoundException {

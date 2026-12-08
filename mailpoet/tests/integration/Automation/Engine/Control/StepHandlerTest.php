@@ -191,7 +191,7 @@ class StepHandlerTest extends \MailPoetTest {
     $logs = $this->automationRunLogStorage->getLogsForAutomationRun($run->getId());
     $this->assertCount(1, $logs);
     $this->assertSame(AutomationRunLog::STATUS_FAILED, $logs[0]->getStatus());
-    $this->assertStringContainsString('"test:action"', (string)($logs[0]->getError()['message'] ?? ''));
+    $this->assertStringContainsString('“test:action”', (string)($logs[0]->getError()['message'] ?? ''));
   }
 
   public function testItDoesOnlyProcessActiveAndDeactivatingAutomations() {
