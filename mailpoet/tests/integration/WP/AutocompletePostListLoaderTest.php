@@ -1,0 +1,67 @@
+<?php declare(strict_types = 1);
+
+namespace MailPoet\WP;
+
+/**
+ * @group woo
+ */
+class AutocompletePostListLoaderTest extends \MailPoetTest {
+  /** @var AutocompletePostListLoader */
+  private $loader;
+
+  /** @var int[] */
+  private $productIds = [];
+
+  /** @var int */
+  private $subscriptionId;
+
+  /** @var int */
+  private $annualId;
+
+  public function _before(): void {
+    parent::_before();
+    $this->loader = $this->diContainer->get(AutocompletePostListLoader::class);
+
+    $subscription = new \WC_Product_Variable_Subscription();
+    $subscription->set_name('Membership');
+    $plan = new \WC_Product_Attribute();
+    $plan->set_name('Plan');
+    $plan->set_options(['Annual', 'Monthly']);
+    $plan->set_variation(true);
+    $subscription->set_attributes([$plan]);
+    $this->subscriptionId = $subscription->save();
+    $annual = new \WC_Product_Subscription_Variation();
+    $annual->set_parent_id($this->subscriptionId);
+    $annual->set_attributes(['plan' => 'Annual']);
+    $annual->set_status('private');
+    $this->annualId = $annual->save();
+
+    $variable = new \WC_Product_Variable();
+    $variable->set_name('T-shirt');
+    $variableId = $variable->save();
+    $shirt = new \WC_Product_Variation();
+    $shirt->set_parent_id($variableId);
+    $shirt->set_attributes(['size' => 'L']);
+
+    $this->productIds = [$this->subscriptionId, $this->annualId, $variableId, $shirt->save()];
+  }
+
+  public function testVariableProductsIncludeVariableSubscriptions(): void {
+    $ids = array_column($this->loader->getVariableProducts(), 'id');
+    $this->assertEqualsCanonicalizing([(string)$this->subscriptionId, (string)$this->productIds[2]], $ids);
+  }
+
+  public function testSubscriptionProductsIncludeTheirVariations(): void {
+    $this->assertSame([
+      ['id' => (string)$this->subscriptionId, 'name' => 'Membership'],
+      ['id' => (string)$this->annualId, 'name' => 'Membership — Plan: Annual'],
+    ], $this->loader->getSubscriptionProducts());
+  }
+
+  public function _after(): void {
+    parent::_after();
+    foreach ($this->productIds as $id) {
+      wp_delete_post($id, true);
+    }
+  }
+}
