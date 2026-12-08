@@ -50,7 +50,7 @@ class WooCommerceSubscription implements Filter {
       return $queryBuilder
         ->andWhere("itemmeta.meta_value IN (:products" . $parameterSuffix . ")")
         ->groupBy("$subscribersTable.id")
-        ->having("COUNT($subscribersTable.id) = :count$parameterSuffix")
+        ->having("COUNT(DISTINCT itemmeta.meta_value) = :count$parameterSuffix")
         ->setParameter('products' . $parameterSuffix, $productIds, ArrayParameterType::STRING)
         ->setParameter('count' . $parameterSuffix, count($productIds));
     }
