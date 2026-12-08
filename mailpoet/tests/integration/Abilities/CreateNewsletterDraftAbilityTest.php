@@ -107,6 +107,7 @@ class CreateNewsletterDraftAbilityTest extends \MailPoetTest {
       'edit_url' => admin_url('post.php?post=' . $postId . '&action=edit'),
       'created' => true,
       'list_ids' => [],
+      'send_to_all_subscribers' => true,
       'version' => $result['version'],
       'warnings' => [],
     ]);
