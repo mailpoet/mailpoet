@@ -364,15 +364,16 @@ export function EmailTemplatesPage() {
     }
   };
 
+  // Resolves to false when the copy could not be made.
   const handleDuplicate = useCallback(
-    async (preset: ListedPreset, openEditor = false) => {
+    async (preset: ListedPreset, openEditor = false): Promise<boolean> => {
       try {
         const copy = isSavedPreset(preset)
           ? await duplicatePreset(preset.id)
           : await duplicateBuiltInPreset(preset.id);
         if (openEditor) {
           window.location.href = copy.edit_url;
-          return;
+          return true;
         }
         setNotice({
           status: 'success',
@@ -382,8 +383,10 @@ export function EmailTemplatesPage() {
             copy.title,
           ),
         });
+        return true;
       } catch (error) {
         setNotice({ status: 'error', message: errorMessage(error) });
+        return false;
       } finally {
         refresh();
       }
@@ -768,6 +771,16 @@ export function EmailTemplatesPage() {
         <PresetPreviewModal
           preset={previewTarget}
           onClose={() => setPreviewTarget(null)}
+          onDuplicateAndEdit={
+            isSavedPreset(previewTarget)
+              ? undefined
+              : async () => {
+                  // On success the editor opens; on failure the notice must not stay behind the modal.
+                  if (!(await handleDuplicate(previewTarget, true))) {
+                    setPreviewTarget(null);
+                  }
+                }
+          }
         />
       )}
     </>

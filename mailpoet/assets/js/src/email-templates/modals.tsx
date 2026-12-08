@@ -70,11 +70,18 @@ export function PresetNameForm({
 type PreviewModalProps = {
   preset: ListedPreset;
   onClose: () => void;
+  // Shown for built-in presets, which can't be edited themselves.
+  onDuplicateAndEdit?: () => Promise<void>;
 };
 
-export function PresetPreviewModal({ preset, onClose }: PreviewModalProps) {
+export function PresetPreviewModal({
+  preset,
+  onClose,
+  onDuplicateAndEdit,
+}: PreviewModalProps) {
   const [html, setHtml] = useState<string | null>(null);
   const [hasError, setHasError] = useState(false);
+  const [isDuplicating, setIsDuplicating] = useState(false);
 
   const cacheKey = getPreviewCacheKey(preset);
 
@@ -99,6 +106,23 @@ export function PresetPreviewModal({ preset, onClose }: PreviewModalProps) {
       {hasError && <p>{__('Preview unavailable', 'mailpoet')}</p>}
       {html !== null && (
         <iframe title={preset.title} sandbox="" srcDoc={html} />
+      )}
+      {onDuplicateAndEdit && (
+        <Stack direction="row" gap="sm" justify="flex-end">
+          <Button
+            __next40pxDefaultSize
+            variant="primary"
+            isBusy={isDuplicating}
+            disabled={isDuplicating}
+            onClick={() => {
+              // Stays busy until the editor opens, or the parent closes the preview on failure.
+              setIsDuplicating(true);
+              void onDuplicateAndEdit();
+            }}
+          >
+            {__('Duplicate and edit', 'mailpoet')}
+          </Button>
+        </Stack>
       )}
     </Modal>
   );
