@@ -576,6 +576,7 @@ class NewsletterSaveControllerTest extends \MailPoetTest {
     verify($newsletter->getType())->equals($data['type']);
     verify($newsletter->getHash())->notNull();
     verify($newsletter->getId())->notNull();
+    verify($newsletter->isSentToAllSubscribers())->false();
   }
 
   public function testItCreatesNewNewsletterForBlockEditor() {
@@ -600,6 +601,7 @@ class NewsletterSaveControllerTest extends \MailPoetTest {
     $this->assertEmpty($wpPost->post_content); // @phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
     verify($wpPost->post_author)->equals($wp->getCurrentUserId()); // @phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
     verify($wpPost->post_status)->equals('draft'); // @phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
+    verify($newsletter->isSentToAllSubscribers())->true();
   }
 
   public function testItCreatesAutomationNewsletterForBlockEditorWithPrivateStatus() {

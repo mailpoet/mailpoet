@@ -272,6 +272,17 @@ class SegmentsTest extends \MailPoetTest {
     verify($response->status)->equals(APIResponse::STATUS_UNKNOWN);
   }
 
+  public function testSubscriberCountCountsAllSubscribers(): void {
+    $countBefore = $this->endpoint->subscriberCount(['allSubscribers' => true])->data['count'];
+    (new SubscriberFactory())->create();
+    (new SubscriberFactory())->withStatus(SubscriberEntity::STATUS_UNSUBSCRIBED)->create();
+
+    $response = $this->endpoint->subscriberCount(['allSubscribers' => true]);
+
+    verify($response->status)->equals(APIResponse::STATUS_OK);
+    verify($response->data['count'])->equals($countBefore + 1);
+  }
+
   public function testSubscriberCountAppliesFilterSegmentPassedAsString(): void {
     $segment = (new SegmentFactory())->withType(SegmentEntity::TYPE_DEFAULT)->create();
     (new SubscriberFactory())->withEngagementScore(50)->withSegments([$segment])->create();

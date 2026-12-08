@@ -95,6 +95,7 @@ class EmailApiController {
       'scheduled_local_time' => $newsletter ? $newsletter->getOptionValue(NewsletterOptionFieldEntity::NAME_SCHEDULED_LOCAL_TIME) : null,
       'utm_campaign' => $newsletter ? $newsletter->getGaCampaign() : '',
       'segment_ids' => $newsletter ? $newsletter->getSegmentIds() : [],
+      'send_to_all_subscribers' => $newsletter ? $newsletter->isSentToAllSubscribers() : false,
       'is_automation_newsletter' => $isAutomationNewsletter,
       'share_url' => $newsletter && $this->shareVisibility->isSupported($newsletter)
         ? $this->newsletterUrl->getPublicShareUrl($newsletter)
@@ -197,8 +198,17 @@ class EmailApiController {
       $this->updateShowInArchiveOption($newsletter, $data['show_in_archive']);
     }
 
-    if (isset($data['segment_ids']) && is_array($data['segment_ids'])) {
-      $this->updateSegments($newsletter, $data['segment_ids']);
+    if (array_key_exists('send_to_all_subscribers', $data)) {
+      if (!is_bool($data['send_to_all_subscribers'])) {
+        throw new UnexpectedValueException('Invalid send_to_all_subscribers value. Expected a boolean.');
+      }
+      $this->updateOption($newsletter, NewsletterOptionFieldEntity::NAME_SEND_TO_ALL_SUBSCRIBERS, $data['send_to_all_subscribers'] ? '1' : '0');
+    }
+
+    // "All subscribers" has no lists; clear them so the listing doesn't show stale ones.
+    $segmentIds = $newsletter->isSentToAllSubscribers() ? [] : ($data['segment_ids'] ?? null);
+    if (is_array($segmentIds)) {
+      $this->updateSegments($newsletter, $segmentIds);
       $this->entityManager->refresh($newsletter);
     }
 
@@ -423,6 +433,7 @@ class EmailApiController {
       'scheduled_local_time' => Builder::string()->nullable(),
       'utm_campaign' => Builder::string(),
       'segment_ids' => Builder::array(),
+      'send_to_all_subscribers' => Builder::boolean(),
       'is_automation_newsletter' => Builder::boolean(),
       'share_url' => Builder::string(),
       'share_visibility' => Builder::string(),
