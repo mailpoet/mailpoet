@@ -65,6 +65,10 @@ class SubscriberHandler {
       && $this->trackingConsentController->isTrackingAllowed($subscriber)
     ) {
       $this->setCookieBySubscriber($subscriber);
+    } else {
+      // Someone else may have used this browser before, their cookie must not stay
+      // and attribute this visitor's activity to them
+      $this->subscriberCookie->unsetSubscriberId();
     }
   }
 

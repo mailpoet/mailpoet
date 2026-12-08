@@ -34,18 +34,21 @@ class SubscriberHandlerTest extends \MailPoetTest {
   public function testItSetsCookieForSubscribedSubscriberWhoAllowsTracking(): void {
     $subscriber = $this->createSubscriber(SubscriberEntity::STATUS_SUBSCRIBED, SubscriberEntity::TRACKING_CONSENT_GRANTED);
     $this->subscriberCookie->expects($this->once())->method('setSubscriberId')->with($subscriber->getId());
+    $this->subscriberCookie->expects($this->never())->method('unsetSubscriberId');
     $this->subscriberHandler->identifyByEmail($subscriber->getEmail());
   }
 
   public function testItDoesNotSetCookieForSubscriberWhoDeniedTracking(): void {
     $subscriber = $this->createSubscriber(SubscriberEntity::STATUS_SUBSCRIBED, SubscriberEntity::TRACKING_CONSENT_DENIED);
     $this->subscriberCookie->expects($this->never())->method('setSubscriberId');
+    $this->subscriberCookie->expects($this->once())->method('unsetSubscriberId');
     $this->subscriberHandler->identifyByEmail($subscriber->getEmail());
   }
 
   public function testItDoesNotSetCookieForUnconfirmedSubscriber(): void {
     $subscriber = $this->createSubscriber(SubscriberEntity::STATUS_UNCONFIRMED, SubscriberEntity::TRACKING_CONSENT_GRANTED);
     $this->subscriberCookie->expects($this->never())->method('setSubscriberId');
+    $this->subscriberCookie->expects($this->once())->method('unsetSubscriberId');
     $this->subscriberHandler->identifyByEmail($subscriber->getEmail());
   }
 

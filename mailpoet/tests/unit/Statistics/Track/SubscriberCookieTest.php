@@ -38,6 +38,11 @@ class SubscriberCookieTest extends \MailPoetUnitTest {
     $testee->setSubscriberId(5);
   }
 
+  public function testItDeletesCookie(): void {
+    $this->cookies->expects($this->once())->method('delete')->with(SubscriberCookie::COOKIE_NAME);
+    $this->makeTestee()->unsetSubscriberId();
+  }
+
   public function testItIgnoresCookieWithoutHash(): void {
     $this->setCookies([SubscriberCookie::COOKIE_NAME => ['subscriber_id' => 5]]);
     verify($this->makeTestee()->getSubscriberId())->null();
