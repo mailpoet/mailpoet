@@ -264,9 +264,6 @@ class Pages {
     try {
       $this->entityManager->persist($this->subscriber);
       $this->entityManager->flush();
-
-      // start subscriber tracking
-      $this->subscriberHandler->identifyByEmail($this->subscriber->getEmail());
     } catch (\Exception $e) {
       return false;
     }
@@ -306,6 +303,13 @@ class Pages {
 
     if ($confirmationCompleted) {
       $this->wp->doAction('mailpoet_subscription_confirmed', $this->subscriber);
+    }
+
+    // Start subscriber tracking after the stored data is saved, it can hold the tracking consent
+    try {
+      $this->subscriberHandler->identifyByEmail($this->subscriber->getEmail());
+    } catch (\Exception $e) {
+      return false;
     }
   }
 

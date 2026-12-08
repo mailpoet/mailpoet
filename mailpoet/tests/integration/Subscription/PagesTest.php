@@ -25,6 +25,7 @@ use MailPoet\Settings\SettingsController;
 use MailPoet\Settings\TrackingConfig;
 use MailPoet\Statistics\StatisticsClicksRepository;
 use MailPoet\Statistics\StatisticsUnsubscribesRepository;
+use MailPoet\Statistics\Track\SubscriberCookie;
 use MailPoet\Statistics\Track\SubscriberHandler;
 use MailPoet\Statistics\Track\Unsubscribes;
 use MailPoet\Statistics\UnsubscribeReasonTracker;
@@ -34,6 +35,7 @@ use MailPoet\Subscribers\SubscriberActions;
 use MailPoet\Subscribers\SubscriberSaveController;
 use MailPoet\Subscribers\SubscriberSegmentRepository;
 use MailPoet\Subscribers\SubscribersRepository;
+use MailPoet\Subscribers\TrackingConsentCapture;
 use MailPoet\Subscribers\TrackingConsentController;
 use MailPoet\Subscribers\WPUserSubscriberLink;
 use MailPoet\Subscription\ManageSubscriptionFormRenderer;
@@ -154,6 +156,33 @@ class PagesTest extends \MailPoetTest {
     $subscriberCustomField = $confirmedSubscriber->getSubscriberCustomField($customField);
     $this->assertInstanceOf(SubscriberCustomFieldEntity::class, $subscriberCustomField);
     $this->assertSame('Nickname', $subscriberCustomField->getValue());
+  }
+
+  public function testItSetsSubscriberCookieWithTrackingConsentGivenAtSignup() {
+    $settings = SettingsController::getInstance();
+    $settings->set('tracking.level', TrackingConfig::LEVEL_FULL);
+    $settings->set('tracking.consent.subscriber_choice', TrackingConsentController::CHOICE_ASK_ALL);
+    // The consent from the sign-up form waits in the unconfirmed data, as SubscriberActions::subscribe() stores it
+    $consentData = $this->diContainer->get(TrackingConsentCapture::class)->getConsentDataForEmail(
+      true,
+      SubscriberEntity::TRACKING_CONSENT_METHOD_FORM,
+      'Track my opens and clicks',
+      $this->subscriber->getEmail()
+    );
+    $this->assertSame(SubscriberEntity::TRACKING_CONSENT_GRANTED, $consentData['tracking_consent'] ?? null);
+    $this->subscriber->setUnconfirmedData((string)json_encode(['email' => $this->subscriber->getEmail()] + $consentData));
+    $this->entityManager->flush();
+
+    $subscriberCookie = $this->createMock(SubscriberCookie::class);
+    $subscriberCookie->expects($this->once())->method('setSubscriberId')->with($this->subscriber->getId());
+    $subscriberHandler = new SubscriberHandler(
+      $subscriberCookie,
+      $this->subscribersRepository,
+      $this->diContainer->get(TrackingConfig::class),
+      $this->diContainer->get(WPFunctions::class),
+      $this->diContainer->get(TrackingConsentController::class)
+    );
+    $this->getPages(null, null, null, $subscriberHandler)->init(false, $this->testData, false, false)->confirm();
   }
 
   public function testItTriggersSubscriptionConfirmedHookAfterStoredDataIsApplied() {
