@@ -78,5 +78,13 @@ describe('DataViews columns hidden while empty', () => {
       ]),
     ).to.equal(true);
     expect(hasActiveFilter(filter([]), 'segments')).to.equal(false);
+    // "Is none of: Without a list" shows people who are in lists.
+    expect(
+      hasActiveFilter(
+        [{ field: 'segments', operator: 'isNone', value: ['without-list'] }],
+        'segments',
+        ['without-list'],
+      ),
+    ).to.equal(true);
   });
 });

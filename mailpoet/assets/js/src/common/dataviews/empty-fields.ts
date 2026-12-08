@@ -27,7 +27,8 @@ function readShownFieldIds(name: string): string[] {
     : [];
 }
 
-// Whether a filter on `field` is set to anything but the ignored values.
+// Whether a filter on `field` is set. Ignored values don't count when the
+// filter includes them ("is any of"); excluding them still filters.
 export function hasActiveFilter(
   filters: Filter[] | undefined,
   field: string,
@@ -35,14 +36,13 @@ export function hasActiveFilter(
 ): boolean {
   return (filters ?? []).some((filter) => {
     if (filter.field !== field) return false;
+    const ignored = filter.operator === 'isAny' ? ignoredValues : [];
     const values: unknown[] = Array.isArray(filter.value)
       ? filter.value
       : [filter.value];
     return values.some(
       (value) =>
-        value !== undefined &&
-        value !== '' &&
-        !ignoredValues.includes(String(value)),
+        value !== undefined && value !== '' && !ignored.includes(String(value)),
     );
   });
 }
