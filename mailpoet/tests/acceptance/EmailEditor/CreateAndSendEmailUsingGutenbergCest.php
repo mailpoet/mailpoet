@@ -3,6 +3,7 @@
 namespace MailPoet\Test\Acceptance;
 
 use MailPoet\Test\DataFactories\Settings;
+use MailPoet\Test\DataFactories\Subscriber;
 
 /**
  * @group gutenberg-latest
@@ -15,7 +16,8 @@ class CreateAndSendEmailUsingGutenbergCest {
     $settings = new Settings();
     $settings->withCronTriggerMethod('Action Scheduler');
     $settings->withSender('John Doe', 'john@doe.com');
-    $segmentName = $i->createListWithSubscriber();
+    // On no list: only "Send to all subscribers", the default, reaches them.
+    (new Subscriber())->withEmail('no-list@example.com')->create();
 
     $i->wantTo('Create standard newsletter using Gutenberg editor');
     $i->login();
@@ -67,11 +69,10 @@ class CreateAndSendEmailUsingGutenbergCest {
     $i->waitForText('My New Subject', 10, '.mailpoet-inbox-preview-panel__subject');
     $i->waitForText('My New Preview Text', 10, '.mailpoet-inbox-preview-panel__preheader');
 
-    $i->wantTo('Select recipients and send the email');
+    $i->wantTo('Send the email to all subscribers, the default');
     $i->click('.mailpoet-send-panel__recipients .components-panel__body-toggle');
-    $i->waitForElementVisible('.mailpoet-status-panel__recipients-segments');
-    $i->fillField('.mailpoet-status-panel__recipients-segments input', $segmentName);
-    $i->pressKey('.mailpoet-status-panel__recipients-segments input', \Facebook\WebDriver\WebDriverKeys::ENTER);
+    $i->waitForText('Send to all subscribers', 10, '.mailpoet-send-panel__recipients');
+    $i->seeCheckboxIsChecked('.mailpoet-send-panel__recipients input[value="all_subscribers"]');
     $i->clickSendPanelSendButton();
     $i->waitForEmailSendingOrSent();
 

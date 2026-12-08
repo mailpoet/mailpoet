@@ -46,7 +46,9 @@ class ScheduleEmailUsingGutenbergCest {
     $i->click('[data-automation-id="email_editor_send_button"]');
     $i->waitForElementVisible('.mailpoet-send-panel');
     $i->click('.mailpoet-send-panel__recipients .components-panel__body-toggle');
-    $i->waitForElementVisible('.mailpoet-status-panel__recipients-segments');
+    $i->waitForElementVisible('.mailpoet-send-panel__recipients input[value="segment"]');
+    $i->click('.mailpoet-send-panel__recipients input[value="segment"]');
+    $i->waitForElementVisible('.mailpoet-status-panel__recipients-segments input');
     $i->fillField('.mailpoet-status-panel__recipients-segments input', $segmentName);
     $i->pressKey('.mailpoet-status-panel__recipients-segments input', WebDriverKeys::ENTER);
 
