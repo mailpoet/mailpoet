@@ -4,6 +4,7 @@ namespace MailPoet\Newsletter\Scheduler;
 
 use MailPoet\Cron\Workers\SendingQueue\SendingQueue;
 use MailPoet\Entities\NewsletterEntity;
+use MailPoet\Entities\NewsletterOptionFieldEntity;
 use MailPoet\Entities\ScheduledTaskEntity;
 use MailPoet\Entities\ScheduledTaskSubscriberEntity;
 use MailPoet\Entities\SendingQueueEntity;
@@ -11,6 +12,7 @@ use MailPoet\Newsletter\NewslettersRepository;
 use MailPoet\Newsletter\Sending\NewsletterReplayMetadata;
 use MailPoet\Statistics\StatisticsNewslettersRepository;
 use MailPoet\Test\DataFactories\Newsletter;
+use MailPoet\Test\DataFactories\NewsletterOption;
 use MailPoet\Test\DataFactories\Segment;
 use MailPoet\Test\DataFactories\Subscriber;
 use MailPoetVendor\Carbon\Carbon;
@@ -52,6 +54,31 @@ class LatestNewsletterSchedulerTest extends \MailPoetTest {
     $this->assertNotNull($source);
     $this->assertSame($latest->getId(), $source['newsletter']->getId());
     $this->assertNotSame($older->getId(), $source['newsletter']->getId());
+  }
+
+  public function testItFindsLatestAllSubscribersNewsletterForAnyList(): void {
+    $segment = (new Segment())->create();
+    $otherSegment = (new Segment())->create();
+    (new Newsletter())
+      ->withSentStatus()
+      ->withSegments([$segment])
+      ->withSendingQueue(['processed_at' => Carbon::parse('2026-01-01 10:00:00')])
+      ->create();
+    $allSubscribers = (new Newsletter())
+      ->withSentStatus()
+      ->withSendingQueue(['processed_at' => Carbon::parse('2026-01-02 10:00:00')])
+      ->create();
+    (new NewsletterOption())->create($allSubscribers, NewsletterOptionFieldEntity::NAME_SEND_TO_ALL_SUBSCRIBERS, '1');
+    (new Newsletter())
+      ->withSentStatus()
+      ->withSegments([$otherSegment])
+      ->withSendingQueue(['processed_at' => Carbon::parse('2026-01-03 10:00:00')])
+      ->create();
+
+    $source = $this->newslettersRepository->findLatestSentStandardForSegment((int)$segment->getId());
+
+    $this->assertNotNull($source);
+    $this->assertSame($allSubscribers->getId(), $source['newsletter']->getId());
   }
 
   public function testItFindsLatestSourceWhenMoreThanPreviousBoundReplayRowsAreNewer(): void {

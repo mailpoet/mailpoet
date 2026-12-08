@@ -16,7 +16,9 @@ use MailPoet\Newsletter\Sending\NewsletterReplayMetadata;
 use MailPoet\Newsletter\Sharing\ShareVisibility;
 use MailPoet\Settings\SettingsController;
 use MailPoet\Test\DataFactories\Newsletter as NewsletterFactory;
+use MailPoet\Test\DataFactories\NewsletterOption;
 use MailPoet\Test\DataFactories\ScheduledTask as ScheduledTaskFactory;
+use MailPoet\Test\DataFactories\Segment as SegmentFactory;
 use MailPoet\Test\DataFactories\SendingQueue as SendingQueueFactory;
 use MailPoetVendor\Carbon\Carbon;
 
@@ -211,6 +213,16 @@ class NewsletterRepositoryTest extends \MailPoetTest {
     verify($results)->arrayCount(1);
     verify($results[0]->getId())->equals($newsletters[1]->getId());
     verify($results[0]->getType())->equals(NewsletterEntity::TYPE_NOTIFICATION_HISTORY);
+  }
+
+  public function testItGetsAllSubscribersArchiveNewslettersForAnySegment(): void {
+    list($newsletters) = $this->createNewslettersAndSendingTasks([NewsletterEntity::TYPE_STANDARD, NewsletterEntity::TYPE_STANDARD]);
+    (new NewsletterOption())->create($newsletters[0], NewsletterOptionFieldEntity::NAME_SEND_TO_ALL_SUBSCRIBERS, '1');
+    $segment = (new SegmentFactory())->create();
+
+    $results = $this->repository->getArchives(['segmentIds' => [$segment->getId()]]);
+
+    verify(array_map(fn(NewsletterEntity $newsletter) => $newsletter->getId(), $results))->equals([$newsletters[0]->getId()]);
   }
 
   public function testItGetsAllArchiveNewsletters() {
