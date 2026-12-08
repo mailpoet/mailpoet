@@ -167,6 +167,33 @@ class StepHandlerTest extends \MailPoetTest {
     $this->assertGreaterThan($oldDate, $logs[0]->getUpdatedAt());
   }
 
+  public function testItFailsWithClearMessageWhenStepIsNotRegistered(): void {
+    $registry = $this->createMock(Registry::class);
+    $registry->expects(self::once())->method('getStep')->with('test:action')->willReturn(null);
+
+    $stepHandler = $this->getServiceWithOverrides(StepHandler::class, ['registry' => $registry]);
+    $automation = $this->createAutomation();
+    $run = $this->tester->createAutomationRun($automation);
+
+    $exception = null;
+    try {
+      $stepHandler->handle(['automation_run_id' => $run->getId(), 'step_id' => 'a1', 'run_number' => 1]);
+    } catch (InvalidStateException $e) {
+      $exception = $e;
+    }
+    $this->assertInstanceOf(InvalidStateException::class, $exception);
+    $this->assertSame('mailpoet_automation_step_not_available', $exception->getErrorCode());
+
+    $updatedRun = $this->automationRunStorage->getAutomationRun($run->getId());
+    $this->assertInstanceOf(AutomationRun::class, $updatedRun);
+    $this->assertSame(AutomationRun::STATUS_FAILED, $updatedRun->getStatus());
+
+    $logs = $this->automationRunLogStorage->getLogsForAutomationRun($run->getId());
+    $this->assertCount(1, $logs);
+    $this->assertSame(AutomationRunLog::STATUS_FAILED, $logs[0]->getStatus());
+    $this->assertStringContainsString('"test:action"', (string)($logs[0]->getError()['message'] ?? ''));
+  }
+
   public function testItDoesOnlyProcessActiveAndDeactivatingAutomations() {
     // The run method will be called twice: Once for the active automation and once for the deactivating automation.
     $step = $this->createMock(Action::class);
