@@ -24,6 +24,11 @@
     max-width: 300px;
   }
 
+  // The row keeps its controls on one line, but long option names in an open menu should wrap.
+  .mailpoet-form-react-select__option {
+    white-space: normal;
+  }
+
   .mailpoet-segments-input-small {
     margin-left: 0 !important;
     width: 80px;
