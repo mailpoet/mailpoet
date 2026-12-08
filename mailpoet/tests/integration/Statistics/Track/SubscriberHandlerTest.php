@@ -6,7 +6,6 @@ use MailPoet\Entities\SubscriberEntity;
 use MailPoet\Settings\SettingsController;
 use MailPoet\Settings\TrackingConfig;
 use MailPoet\Subscribers\SubscribersRepository;
-use MailPoet\Subscribers\TrackingConsentController;
 use MailPoet\Test\DataFactories\Subscriber;
 use MailPoet\WP\Functions as WPFunctions;
 use PHPUnit\Framework\MockObject\MockObject;
@@ -26,36 +25,25 @@ class SubscriberHandlerTest extends \MailPoetTest {
       $this->subscriberCookie,
       $this->diContainer->get(SubscribersRepository::class),
       $this->diContainer->get(TrackingConfig::class),
-      $this->diContainer->get(WPFunctions::class),
-      $this->diContainer->get(TrackingConsentController::class)
+      $this->diContainer->get(WPFunctions::class)
     );
   }
 
-  public function testItSetsCookieForSubscribedSubscriberWhoAllowsTracking(): void {
-    $subscriber = $this->createSubscriber(SubscriberEntity::STATUS_SUBSCRIBED, SubscriberEntity::TRACKING_CONSENT_GRANTED);
+  public function testItSetsCookieForSubscribedSubscriber(): void {
+    $subscriber = $this->createSubscriber(SubscriberEntity::STATUS_SUBSCRIBED);
     $this->subscriberCookie->expects($this->once())->method('setSubscriberId')->with($subscriber->getId());
     $this->subscriberCookie->expects($this->never())->method('unsetSubscriberId');
     $this->subscriberHandler->identifyByEmail($subscriber->getEmail());
   }
 
-  public function testItDoesNotSetCookieForSubscriberWhoDeniedTracking(): void {
-    $subscriber = $this->createSubscriber(SubscriberEntity::STATUS_SUBSCRIBED, SubscriberEntity::TRACKING_CONSENT_DENIED);
-    $this->subscriberCookie->expects($this->never())->method('setSubscriberId');
-    $this->subscriberCookie->expects($this->once())->method('unsetSubscriberId');
-    $this->subscriberHandler->identifyByEmail($subscriber->getEmail());
-  }
-
   public function testItDoesNotSetCookieForUnconfirmedSubscriber(): void {
-    $subscriber = $this->createSubscriber(SubscriberEntity::STATUS_UNCONFIRMED, SubscriberEntity::TRACKING_CONSENT_GRANTED);
+    $subscriber = $this->createSubscriber(SubscriberEntity::STATUS_UNCONFIRMED);
     $this->subscriberCookie->expects($this->never())->method('setSubscriberId');
     $this->subscriberCookie->expects($this->once())->method('unsetSubscriberId');
     $this->subscriberHandler->identifyByEmail($subscriber->getEmail());
   }
 
-  private function createSubscriber(string $status, string $trackingConsent): SubscriberEntity {
-    $subscriber = (new Subscriber())->withStatus($status)->create();
-    $subscriber->setTrackingConsent($trackingConsent);
-    $this->entityManager->flush();
-    return $subscriber;
+  private function createSubscriber(string $status): SubscriberEntity {
+    return (new Subscriber())->withStatus($status)->create();
   }
 }

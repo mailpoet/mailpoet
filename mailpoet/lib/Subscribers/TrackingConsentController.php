@@ -49,14 +49,6 @@ class TrackingConsentController {
       return false;
     }
 
-    return $this->hasTrackingConsent($subscriber);
-  }
-
-  /**
-   * The subscriber's own consent only, without the site's tracking level.
-   * Site activity tracking uses it, because it also runs when email tracking is off.
-   */
-  public function hasTrackingConsent(SubscriberEntity $subscriber): bool {
     switch ($subscriber->getTrackingConsent()) {
       case SubscriberEntity::TRACKING_CONSENT_GRANTED:
         return true;
