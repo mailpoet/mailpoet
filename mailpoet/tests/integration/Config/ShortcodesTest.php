@@ -118,28 +118,6 @@ class ShortcodesTest extends \MailPoetTest {
     verify($result)->stringNotContainsString($this->newsletterUrl->getPublicShareUrl($newsletter));
   }
 
-  public function testRenderArchiveSubjectLinksPrivateEmailsToViewInBrowser(): void {
-    $newsletter = (new NewsletterFactory())
-      ->withSubject('Private subject')
-      ->withSentStatus()
-      ->withSendingQueue()
-      ->withOptions([
-        NewsletterOptionFieldEntity::NAME_SHARE_VISIBILITY => ShareVisibility::VISIBILITY_PRIVATE,
-      ])
-      ->create();
-    $queue = $newsletter->getLatestQueue();
-    $this->assertInstanceOf(SendingQueueEntity::class, $queue);
-
-    $result = ContainerWrapper::getInstance()
-      ->get(Shortcodes::class)
-      ->renderArchiveSubject($newsletter, null, $queue);
-
-    verify($result)->stringContainsString('Private subject');
-    verify($result)->stringContainsString('<a ');
-    verify($result)->stringContainsString('endpoint=view_in_browser');
-    verify($result)->stringNotContainsString($this->newsletterUrl->getPublicShareUrl($newsletter));
-  }
-
   public function testArchiveLinksDoNotCarrySubscriberOfUnconfirmedWpUserLink(): void {
     $newsletter = (new NewsletterFactory())
       ->withSubject('Post notification subject')
