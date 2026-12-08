@@ -100,7 +100,7 @@ class NewsletterDrafts {
   public function getVersion(NewsletterEntity $newsletter): string {
     $listIds = $newsletter->getSegmentIds();
     sort($listIds);
-    return md5(implode("\0", [$this->getContent($newsletter), $newsletter->getSubject(), $newsletter->getPreheader(), implode(',', $listIds)]));
+    return md5(implode("\0", [$this->getContent($newsletter), $newsletter->getSubject(), $newsletter->getPreheader(), implode(',', $listIds), $newsletter->isSentToAllSubscribers() ? 'all' : '']));
   }
 
   /**
@@ -139,7 +139,7 @@ class NewsletterDrafts {
         'minItems' => 1,
         'maxItems' => 20,
         'items' => ['type' => 'integer'],
-        'description' => __('Lists to preselect, from mailpoet/get-newsletter-draft-options. Ask the user which lists they want. A person still confirms the recipients when sending.', 'mailpoet'),
+        'description' => __('Lists to preselect, from mailpoet/get-newsletter-draft-options. Ask the user which lists they want. Without lists, the draft goes to all subscribers. A person still confirms the recipients when sending.', 'mailpoet'),
       ],
     ];
   }
@@ -247,6 +247,7 @@ class NewsletterDrafts {
       'status' => $newsletter->getStatus(),
       'edit_url' => $this->wp->adminUrl('post.php?post=' . $postId . '&action=edit'),
       'list_ids' => array_values(array_map('intval', $newsletter->getSegmentIds())),
+      'send_to_all_subscribers' => $newsletter->isSentToAllSubscribers(),
       'version' => $this->getVersion($newsletter),
     ];
   }
@@ -259,6 +260,10 @@ class NewsletterDrafts {
       'status' => ['type' => 'string'],
       'edit_url' => ['type' => 'string'],
       'list_ids' => ['type' => 'array', 'items' => ['type' => 'integer']],
+      'send_to_all_subscribers' => [
+        'type' => 'boolean',
+        'description' => __('True when the draft goes to all subscribers instead of the lists in list_ids.', 'mailpoet'),
+      ],
       'version' => [
         'type' => 'string',
         'description' => __('Pass this to mailpoet/update-newsletter-draft.', 'mailpoet'),
