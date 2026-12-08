@@ -17,6 +17,7 @@ class Exceptions {
   private const AUTOMATION_RUN_NOT_FOUND = 'mailpoet_automation_run_not_found';
   private const AUTOMATION_STEP_NOT_FOUND = 'mailpoet_automation_step_not_found';
   private const AUTOMATION_TRIGGER_NOT_FOUND = 'mailpoet_automation_trigger_not_found';
+  private const AUTOMATION_STEP_NOT_AVAILABLE = 'mailpoet_automation_step_not_available';
   private const AUTOMATION_RUN_NOT_RUNNING = 'mailpoet_automation_run_not_running';
   private const SUBJECT_NOT_FOUND = 'mailpoet_automation_subject_not_found';
   private const SUBJECT_LOAD_FAILED = 'mailpoet_automation_subject_load_failed';
@@ -102,6 +103,13 @@ class Exceptions {
       ->withErrorCode(self::AUTOMATION_STEP_NOT_FOUND)
       // translators: %s is the key of the automation step.
       ->withMessage(sprintf(__("Automation step with key '%s' not found.", 'mailpoet'), $key));
+  }
+
+  public static function automationStepNotAvailable(string $key): InvalidStateException {
+    return InvalidStateException::create()
+      ->withErrorCode(self::AUTOMATION_STEP_NOT_AVAILABLE)
+      // translators: %s is the key of the automation step, e.g. "mailpoet:add-tag".
+      ->withMessage(sprintf(__('Automation step "%s" isn’t available. The plugin that provides it may be inactive or out of date. For a MailPoet Premium step, check that MailPoet Premium is active and matches your MailPoet version.', 'mailpoet'), $key));
   }
 
   public static function automationTriggerNotFound(int $automationId, string $key): NotFoundException {

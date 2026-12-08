@@ -143,7 +143,7 @@ class StepHandler {
 
     $step = $this->registry->getStep($stepData->getKey());
     if (!$step instanceof Action) {
-      throw new InvalidStateException();
+      throw Exceptions::automationStepNotAvailable($stepData->getKey());
     }
 
     $requiredSubjects = $step->getSubjectKeys();
