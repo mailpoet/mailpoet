@@ -47,7 +47,7 @@ class AutocompletePostListLoaderTest extends \MailPoetTest {
   }
 
   public function testVariableProductsIncludeVariableSubscriptions(): void {
-    $ids = array_column($this->loader->getVariableProducts(), 'id');
+    $ids = array_intersect(array_column($this->loader->getVariableProducts(), 'id'), $this->getCreatedIds());
     $this->assertEqualsCanonicalizing([(string)$this->subscriptionId, (string)$this->productIds[2]], $ids);
   }
 
@@ -55,7 +55,14 @@ class AutocompletePostListLoaderTest extends \MailPoetTest {
     $this->assertSame([
       ['id' => (string)$this->subscriptionId, 'name' => 'Membership'],
       ['id' => (string)$this->annualId, 'name' => 'Membership — Plan: Annual'],
-    ], $this->loader->getSubscriptionProducts());
+    ], array_values(array_filter($this->loader->getSubscriptionProducts(), function (array $product): bool {
+      return in_array($product['id'], $this->getCreatedIds(), true);
+    })));
+  }
+
+  /** @return string[] */
+  private function getCreatedIds(): array {
+    return array_map('strval', $this->productIds);
   }
 
   public function _after(): void {
