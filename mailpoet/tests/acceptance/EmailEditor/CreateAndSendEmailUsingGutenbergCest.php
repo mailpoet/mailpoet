@@ -16,7 +16,7 @@ class CreateAndSendEmailUsingGutenbergCest {
     $settings = new Settings();
     $settings->withCronTriggerMethod('Action Scheduler');
     $settings->withSender('John Doe', 'john@doe.com');
-    // On no list: only "Send to all subscribers", the default, reaches them.
+    // A subscriber on no list, so the default "Send to all subscribers" has someone to reach.
     (new Subscriber())->withEmail('no-list@example.com')->create();
 
     $i->wantTo('Create standard newsletter using Gutenberg editor');
