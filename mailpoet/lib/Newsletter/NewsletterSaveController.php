@@ -158,14 +158,13 @@ class NewsletterSaveController {
     if (!empty($data['options'])) {
       $this->updateOptions($newsletter, $data['options']);
     }
-    // New block editor campaigns go to all subscribers unless lists were picked.
-    if (
-      $isNewNewsletter
-      && $this->isNewEditor($data)
-      && $newsletter->getType() === NewsletterEntity::TYPE_STANDARD
-      && empty($data['segments'])
-    ) {
-      $this->updateOptions($newsletter, [NewsletterOptionFieldEntity::NAME_SEND_TO_ALL_SUBSCRIBERS => '1']);
+    // Picked lists replace "all subscribers"; new block editor campaigns without lists default to it.
+    if ($newsletter->getType() === NewsletterEntity::TYPE_STANDARD) {
+      if (!empty($data['segments'])) {
+        $this->updateOptions($newsletter, [NewsletterOptionFieldEntity::NAME_SEND_TO_ALL_SUBSCRIBERS => '0']);
+      } elseif ($isNewNewsletter && $this->isNewEditor($data)) {
+        $this->updateOptions($newsletter, [NewsletterOptionFieldEntity::NAME_SEND_TO_ALL_SUBSCRIBERS => '1']);
+      }
     }
 
     // save default sender if needed

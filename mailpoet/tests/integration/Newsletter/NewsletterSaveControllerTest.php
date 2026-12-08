@@ -21,6 +21,7 @@ use MailPoet\Newsletter\Sharing\ShareVisibility;
 use MailPoet\Settings\SettingsController;
 use MailPoet\Test\DataFactories\NewsletterOption;
 use MailPoet\Test\DataFactories\NewsletterOptionField;
+use MailPoet\Test\DataFactories\Segment as SegmentFactory;
 use MailPoet\WP\Functions as WPFunctions;
 use MailPoetVendor\Carbon\Carbon;
 
@@ -602,6 +603,24 @@ class NewsletterSaveControllerTest extends \MailPoetTest {
     verify($wpPost->post_author)->equals($wp->getCurrentUserId()); // @phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
     verify($wpPost->post_status)->equals('draft'); // @phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
     verify($newsletter->isSentToAllSubscribers())->true();
+  }
+
+  public function testSavingListsStopsSendingToAllSubscribers(): void {
+    $newsletter = $this->saveController->save([
+      'subject' => 'Block editor campaign',
+      'type' => NewsletterEntity::TYPE_STANDARD,
+      'new_editor' => true,
+    ]);
+    $segment = (new SegmentFactory())->create();
+
+    $newsletter = $this->saveController->save([
+      'id' => $newsletter->getId(),
+      'segments' => [['id' => $segment->getId()]],
+      'options' => [NewsletterOptionFieldEntity::NAME_SEND_TO_ALL_SUBSCRIBERS => '1'],
+    ]);
+
+    verify($newsletter->isSentToAllSubscribers())->false();
+    verify($newsletter->getSegmentIds())->equals([$segment->getId()]);
   }
 
   public function testItCreatesAutomationNewsletterForBlockEditorWithPrivateStatus() {
