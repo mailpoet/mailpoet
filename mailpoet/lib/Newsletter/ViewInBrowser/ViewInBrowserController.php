@@ -123,11 +123,19 @@ class ViewInBrowserController {
   }
 
   private function canViewLimitedNewsletter(NewsletterEntity $newsletter, ?SendingQueueEntity $queue, SubscriberEntity $subscriber): bool {
-    $queue = $queue ?? $newsletter->getLatestQueue();
-    if (!$queue) {
-      return $this->wp->currentUserCan(AccessControl::PERMISSION_MANAGE_EMAILS);
+    if ($queue) {
+      return $this->canViewRecipientQueue($queue, $subscriber);
     }
-    return $this->canViewRecipientQueue($queue, $subscriber);
+    if ($this->wp->currentUserCan(AccessControl::PERMISSION_MANAGE_EMAILS)) {
+      return true;
+    }
+    // without a queue in the link, any sending of this email counts
+    foreach ($subscriber->getId() ? $newsletter->getQueues() : [] as $newsletterQueue) {
+      if ($this->sendingQueuesRepository->isSubscriberProcessed($newsletterQueue, $subscriber)) {
+        return true;
+      }
+    }
+    return false;
   }
 
   private function canViewRecipientQueue(SendingQueueEntity $queue, SubscriberEntity $subscriber): bool {

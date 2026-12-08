@@ -451,6 +451,25 @@ class ViewInBrowserControllerTest extends \MailPoetTest {
     ];
   }
 
+  public function testItLetsRecipientOfEarlierQueueViewPrivateEmailWithoutQueueId(): void {
+    $newsletter = $this->newslettersRepository->findOneById($this->browserPreviewData['newsletter_id']);
+    $this->assertInstanceOf(NewsletterEntity::class, $newsletter);
+    $newsletter->setStatus(NewsletterEntity::STATUS_SENT);
+    (new NewsletterOption())->create($newsletter, NewsletterOptionFieldEntity::NAME_SHARE_VISIBILITY, ShareVisibility::VISIBILITY_PRIVATE);
+    // a later queue, for example a replay, that this subscriber is not part of
+    $laterTask = (new ScheduledTaskFactory())->create(SendingQueue::TASK_TYPE, null);
+    (new SendingQueueFactory())->create($laterTask, $newsletter);
+    $this->entityManager->flush();
+    $this->entityManager->refresh($newsletter);
+
+    $data = $this->browserPreviewData;
+    unset($data['queue_id']);
+    $wp = $this->make(WPFunctions::class, ['currentUserCan' => false]);
+    $controller = $this->createController($this->make(ViewInBrowserRenderer::class, ['render' => 'rendered']), $wp);
+
+    verify($controller->view($data))->same('rendered');
+  }
+
   public function testItCanHideEmbedBackground() {
     $viewInBrowserRenderer = $this->make(ViewInBrowserRenderer::class, [
       'render' => Expected::once(function () {
