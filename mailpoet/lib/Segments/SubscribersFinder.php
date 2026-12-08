@@ -2,6 +2,7 @@
 
 namespace MailPoet\Segments;
 
+use MailPoet\Entities\NewsletterEntity;
 use MailPoet\Entities\ScheduledTaskEntity;
 use MailPoet\Entities\ScheduledTaskSubscriberEntity;
 use MailPoet\Entities\SegmentEntity;
@@ -11,6 +12,7 @@ use MailPoet\InvalidStateException;
 use MailPoet\Newsletter\Sending\ScheduledTaskSubscribersRepository;
 use MailPoetVendor\Doctrine\DBAL\ArrayParameterType;
 use MailPoetVendor\Doctrine\DBAL\ParameterType;
+use MailPoetVendor\Doctrine\DBAL\Query\QueryBuilder;
 use MailPoetVendor\Doctrine\ORM\EntityManager;
 
 class SubscribersFinder {
@@ -96,6 +98,96 @@ class SubscribersFinder {
     } catch (InvalidStateException $e) {
       return [];
     }
+  }
+
+  public function addSubscribersToTaskForNewsletter(ScheduledTaskEntity $task, NewsletterEntity $newsletter): void {
+    if ($newsletter->isSentToAllSubscribers()) {
+      $this->addAllSubscribersToTask($task);
+      return;
+    }
+    $this->addSubscribersToTaskFromSegments($task, $newsletter->getSegmentIds(), $newsletter->getFilterSegmentId());
+  }
+
+  /**
+   * @return int[]
+   */
+  public function getSubscriberIdsForNewsletter(NewsletterEntity $newsletter): array {
+    if ($newsletter->isSentToAllSubscribers()) {
+      return $this->getAllSubscriberIds();
+    }
+    return $this->getSubscriberIdsFromSegments($newsletter->getSegmentIds(), $newsletter->getFilterSegmentId());
+  }
+
+  public function addAllSubscribersToTask(ScheduledTaskEntity $task): void {
+    $scheduledTaskSubscriberTable = $this->entityManager->getClassMetadata(ScheduledTaskSubscriberEntity::class)->getTableName();
+    $selectQueryBuilder = $this->createAllSubscribersQueryBuilder()
+      ->select(':task_id as task_id', 'subscribers.id as subscriber_id', ':processed as processed')
+      ->setParameter('task_id', $task->getId(), ParameterType::INTEGER)
+      ->setParameter('processed', ScheduledTaskSubscriberEntity::STATUS_UNPROCESSED, ParameterType::INTEGER);
+
+    $sql = "INSERT IGNORE INTO $scheduledTaskSubscriberTable (task_id, subscriber_id, processed) " . $selectQueryBuilder->getSQL();
+    $result = $this->entityManager->getConnection()->executeQuery($sql, $selectQueryBuilder->getParameters(), $selectQueryBuilder->getParameterTypes());
+    if ($result->rowCount() > 0) {
+      $this->entityManager->refresh($task);
+    }
+  }
+
+  /**
+   * @return int[]
+   */
+  public function getAllSubscriberIds(): array {
+    $ids = $this->createAllSubscribersQueryBuilder()
+      ->select('subscribers.id')
+      ->executeQuery()
+      ->fetchFirstColumn();
+    return array_map(fn($id): int => is_numeric($id) ? (int)$id : 0, $ids);
+  }
+
+  public function getAllSubscribersCount(): int {
+    $count = $this->createAllSubscribersQueryBuilder()
+      ->select('COUNT(subscribers.id)')
+      ->executeQuery()
+      ->fetchOne();
+    return is_numeric($count) ? (int)$count : 0;
+  }
+
+  /**
+   * Returns those of the given subscribers that "all subscribers" still reaches.
+   *
+   * @param int[] $subscriberIds
+   * @return int[]
+   */
+  public function findAllSubscribers(array $subscriberIds): array {
+    if (!$subscriberIds) {
+      return [];
+    }
+    $queryBuilder = $this->createAllSubscribersQueryBuilder();
+    $ids = $queryBuilder
+      ->select('subscribers.id')
+      ->andWhere($queryBuilder->expr()->in('subscribers.id', ':subscriber_ids'))
+      ->setParameter('subscriber_ids', $subscriberIds, ArrayParameterType::INTEGER)
+      ->executeQuery()
+      ->fetchFirstColumn();
+    return array_map(fn($id): int => is_numeric($id) ? (int)$id : 0, $ids);
+  }
+
+  /**
+   * "All subscribers": everyone with the subscribed status, including people on no list,
+   * but not people who unsubscribed from every list they were on.
+   */
+  private function createAllSubscribersQueryBuilder(): QueryBuilder {
+    $subscriberTable = $this->entityManager->getClassMetadata(SubscriberEntity::class)->getTableName();
+    $subscriberSegmentTable = $this->entityManager->getClassMetadata(SubscriberSegmentEntity::class)->getTableName();
+    $queryBuilder = $this->entityManager->getConnection()->createQueryBuilder();
+    return $queryBuilder
+      ->from($subscriberTable, 'subscribers')
+      ->where('subscribers.deleted_at IS NULL')
+      ->andWhere('subscribers.status = :all_subscribers_status')
+      ->andWhere(
+        "NOT EXISTS (SELECT 1 FROM $subscriberSegmentTable any_relation WHERE any_relation.subscriber_id = subscribers.id)"
+        . " OR EXISTS (SELECT 1 FROM $subscriberSegmentTable subscribed_relation WHERE subscribed_relation.subscriber_id = subscribers.id AND subscribed_relation.status = :all_subscribers_status)"
+      )
+      ->setParameter('all_subscribers_status', SubscriberEntity::STATUS_SUBSCRIBED, ParameterType::STRING);
   }
 
   /**

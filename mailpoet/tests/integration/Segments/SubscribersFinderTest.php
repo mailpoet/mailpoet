@@ -250,6 +250,55 @@ class SubscribersFinderTest extends \MailPoetTest {
     $this->subscribersFinder->findSubscribersInSegments([$this->subscriber1->getId()], [$this->segment1->getId()], $this->segment2->getId());
   }
 
+  public function testItAddsAllSubscribersToTask(): void {
+    $expectedIds = $this->createSubscribersForAllSubscribersQuery();
+
+    $this->subscribersFinder->addAllSubscribersToTask($this->scheduledTask);
+
+    verify($this->getScheduledTasksSubscribers((int)$this->scheduledTask->getId()))->equalsCanonicalizing($expectedIds);
+    verify($this->subscribersFinder->getAllSubscriberIds())->equalsCanonicalizing($expectedIds);
+    verify($this->subscribersFinder->getAllSubscribersCount())->same(count($expectedIds));
+  }
+
+  public function testItFindsOnlyAllSubscribersInBatch(): void {
+    $expectedIds = $this->createSubscribersForAllSubscribersQuery();
+    $unsubscribed = $this->entityManager->getRepository(SubscriberEntity::class)->findOneBy(['email' => 'unsubscribed-from-list@mailpoet.com']);
+    $this->assertInstanceOf(SubscriberEntity::class, $unsubscribed);
+
+    $found = $this->subscribersFinder->findAllSubscribers([(int)$this->subscriber1->getId(), (int)$unsubscribed->getId()]);
+
+    verify($found)->equals([(int)$this->subscriber1->getId()]);
+    verify($expectedIds)->arrayContains($this->subscriber1->getId());
+  }
+
+  /**
+   * Subscribers 1–3 from _before() are all subscribed: no list, a static list, a dynamic segment row.
+   * @return int[] IDs that "all subscribers" must reach
+   */
+  private function createSubscribersForAllSubscribersQuery(): array {
+    (new SubscriberFactory())->withEmail('unsubscribed@mailpoet.com')->withStatus(SubscriberEntity::STATUS_UNSUBSCRIBED)->create();
+    (new SubscriberFactory())->withEmail('unconfirmed@mailpoet.com')->withStatus(SubscriberEntity::STATUS_UNCONFIRMED)->create();
+    (new SubscriberFactory())->withEmail('deleted@mailpoet.com')->withDeletedAt(new Carbon())->create();
+    $unsubscribedFromList = (new SubscriberFactory())->withEmail('unsubscribed-from-list@mailpoet.com')->withSegments([$this->segment1])->create();
+    $partlyUnsubscribed = (new SubscriberFactory())->withEmail('partly-unsubscribed@mailpoet.com')->withSegments([$this->segment1, $this->segment2])->create();
+    foreach ($unsubscribedFromList->getSubscriberSegments() as $subscriberSegment) {
+      $subscriberSegment->setStatus(SubscriberEntity::STATUS_UNSUBSCRIBED);
+    }
+    foreach ($partlyUnsubscribed->getSubscriberSegments() as $subscriberSegment) {
+      if ($subscriberSegment->getSegment() === $this->segment1) {
+        $subscriberSegment->setStatus(SubscriberEntity::STATUS_UNSUBSCRIBED);
+      }
+    }
+    $this->entityManager->flush();
+
+    return [
+      (int)$this->subscriber1->getId(),
+      (int)$this->subscriber2->getId(),
+      (int)$this->subscriber3->getId(),
+      (int)$partlyUnsubscribed->getId(),
+    ];
+  }
+
   private function getScheduledTasksSubscribers(int $taskId): array {
     $scheduledTaskSubscribers = $this->scheduledTaskSubscribersRepository->findBy(['task' => $taskId]);
     $subscribersIds = array_map(function($scheduledTaskSubscriber) {
