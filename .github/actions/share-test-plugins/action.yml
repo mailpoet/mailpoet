@@ -1,0 +1,59 @@
+name: 'Share the paid test plugins'
+description: 'Download the paid plugins the WooCommerce tests need once, and share them with the test parts as an artifact.'
+
+# When each part downloaded the plugins, a busy hour of runs used up the
+# token’s hourly API limit. The codeception-tests action unpacks the artifact
+# given as its plugins_artifact input. Used by .github/workflows/codeception-tests.yml
+# and by MailPoet Premium’s workflows, from their checkout of Free.
+
+inputs:
+  name:
+    description: 'Artifact name, unique in the run'
+    required: true
+  oldest:
+    description: 'Download the oldest supported versions from tests_env/oldest-versions.yml'
+    default: 'false'
+  woo_core_version:
+    default: ''
+  wp_github_woocommerce_token:
+    description: 'Token that can download the paid test plugins'
+    default: ''
+
+outputs:
+  shared:
+    description: 'true when the plugins were downloaded and encrypted for the artifact'
+    value: ${{ steps.download.outputs.encrypted }}
+
+runs:
+  using: composite
+  steps:
+    - uses: ./.github/actions/restore-build
+
+    # The artifact is encrypted with the token, because anyone can download
+    # the artifacts of a public repo.
+    - name: 'Download plugins for the WooCommerce tests'
+      id: download
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.wp_github_woocommerce_token }}
+        OLDEST: ${{ inputs.oldest }}
+        WOO_CORE_VERSION: ${{ inputs.woo_core_version }}
+      run: |
+        if [[ -z "$GH_TOKEN" ]]; then
+          echo "No token, so the parts run without the paid plugins."
+          exit 0
+        fi
+        tests_env/download-test-plugins.sh
+        gh api rate_limit --jq '.resources.core | "API calls left: \(.remaining) of \(.limit)"' || true
+        tar -C mailpoet/tests/plugins -cf - . \
+          | openssl enc -aes-256-cbc -pbkdf2 -salt -pass env:GH_TOKEN -out "$RUNNER_TEMP/test-plugins.tar.enc"
+        echo "encrypted=true" >> "$GITHUB_OUTPUT"
+
+    - name: 'Share the plugins with the parts'
+      if: steps.download.outputs.encrypted == 'true'
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: ${{ inputs.name }}
+        path: ${{ runner.temp }}/test-plugins.tar.enc
+        retention-days: 1
+        overwrite: true
