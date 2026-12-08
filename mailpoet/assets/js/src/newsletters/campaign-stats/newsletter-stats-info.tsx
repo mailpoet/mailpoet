@@ -17,6 +17,7 @@ import { Grid } from 'common/grid';
 import {
   FilterSegmentTag,
   SegmentTags,
+  StringTags,
   Tag,
   getNewsletterStatusString,
 } from 'common';
@@ -239,6 +240,8 @@ function NewsletterStatsInfo({ newsletter }: Props) {
     newsletter?.queue?.scheduled_at ||
     newsletter?.queue?.created_at ||
     newsletter?.created_at;
+  const isSentToAllSubscribers =
+    newsletter.options?.sendToAllSubscribers === '1';
   return (
     <Grid.ThreeColumns className="mailpoet-stats-info">
       <div>
@@ -267,12 +270,20 @@ function NewsletterStatsInfo({ newsletter }: Props) {
             />
           )}
         </div>
-        {Array.isArray(newsletter.segments) && newsletter.segments.length && (
+        {(isSentToAllSubscribers ||
+          (Array.isArray(newsletter.segments) &&
+            newsletter.segments.length > 0)) && (
           <div>
             <span className="mailpoet-stats-info-key">
               {__('To', 'mailpoet')}
             </span>
             {': '}
+            {isSentToAllSubscribers && (
+              <StringTags
+                dimension="large"
+                strings={[__('All subscribers', 'mailpoet')]}
+              />
+            )}
             <SegmentTags dimension="large" segments={newsletter.segments} />
             <FilterSegmentTag newsletter={newsletter} dimension="large" />
           </div>

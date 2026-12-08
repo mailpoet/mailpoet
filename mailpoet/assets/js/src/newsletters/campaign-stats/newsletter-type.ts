@@ -4,6 +4,8 @@ export type NewsletterType = {
   subject: string;
   campaign_name: string;
   segments: { name: string; id?: string }[];
+  // Only in the free stats response; the Premium one has no options.
+  options?: Record<string, unknown>;
   queue: {
     scheduled_at: string;
     created_at: string;
