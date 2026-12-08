@@ -139,7 +139,7 @@ class NewsletterDrafts {
         'minItems' => 1,
         'maxItems' => 20,
         'items' => ['type' => 'integer'],
-        'description' => __('Lists to preselect, from mailpoet/get-newsletter-draft-options. Ask the user which lists they want. Without lists, the draft goes to all subscribers. A person still confirms the recipients when sending.', 'mailpoet'),
+        'description' => __('Lists to preselect, from mailpoet/get-newsletter-draft-options. Ask the user which lists they want. A person still confirms the recipients when sending.', 'mailpoet'),
       ],
     ];
   }
