@@ -1011,8 +1011,10 @@ class RoboFile extends \Robo\Tasks {
       $svnLogin = getenv('WP_SVN_USERNAME');
       $svnPassword = getenv('WP_SVN_PASSWORD');
       if ($svnLogin && $svnPassword) {
-        $releaseCmd .= " --username $svnLogin --password \"$svnPassword\"";
-        $tagCmd .= " --username $svnLogin --password \"$svnPassword\"";
+        // Robo prints every command it runs, so the password is read from the environment, not the command line
+        $passwordFromEnv = 'printf %s "$WP_SVN_PASSWORD" | ';
+        $releaseCmd = $passwordFromEnv . $releaseCmd . " --username $svnLogin --password-from-stdin";
+        $tagCmd = $passwordFromEnv . $tagCmd . " --username $svnLogin --password-from-stdin";
       } else {
         $releaseCmd .= ' --force-interactive';
         $tagCmd .= ' --force-interactive';
