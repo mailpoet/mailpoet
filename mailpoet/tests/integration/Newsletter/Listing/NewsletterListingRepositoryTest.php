@@ -4,6 +4,7 @@ namespace MailPoet\Newsletter\Listing;
 
 use MailPoet\Entities\NewsletterEntity;
 use MailPoet\Entities\NewsletterOptionEntity;
+use MailPoet\Entities\NewsletterOptionFieldEntity;
 use MailPoet\Entities\NewsletterSegmentEntity;
 use MailPoet\Entities\ScheduledTaskEntity;
 use MailPoet\Entities\SegmentEntity;
@@ -12,6 +13,7 @@ use MailPoet\Listing\Handler;
 use MailPoet\Newsletter\Sending\NewsletterReplayMetadata;
 use MailPoet\Newsletter\Sending\TimeZoneCampaignScheduler;
 use MailPoet\Test\DataFactories\Newsletter;
+use MailPoet\Test\DataFactories\NewsletterOption;
 use MailPoet\Test\DataFactories\NewsletterOptionField;
 use MailPoet\Test\DataFactories\Segment as SegmentFactory;
 use MailPoetVendor\Doctrine\DBAL\Logging\DebugStack;
@@ -883,6 +885,17 @@ class NewsletterListingRepositoryTest extends \MailPoetTest {
     $this->assertSame([], $this->listIds(['segment_ids' => ['abc'], 'segment_operator' => 'isAny'], null));
     $this->assertSame([], $this->listIds(['segment_ids' => [$id, 'abc'], 'segment_operator' => 'isNone'], null));
     $this->assertCount(1, $this->listIds(['segment' => ''], null));
+  }
+
+  public function testListFiltersCountAllSubscribersCampaignsAsSentToEveryList(): void {
+    [$listA, $listB] = $this->createLists(['A', 'B']);
+    $onListB = $this->createWithLists('On list B', [$listB]);
+    $allSubscribers = $this->createStandard('All subscribers', NewsletterEntity::STATUS_DRAFT);
+    (new NewsletterOption())->create($allSubscribers, NewsletterOptionFieldEntity::NAME_SEND_TO_ALL_SUBSCRIBERS, '1');
+
+    $this->assertSame([$allSubscribers->getId()], $this->listIds(['segment_ids' => [$listA->getId()], 'segment_operator' => 'isAny'], null));
+    $this->assertSame([$onListB->getId()], $this->listIds(['segment_ids' => [$listA->getId()], 'segment_operator' => 'isNone'], null));
+    $this->assertSame([$allSubscribers->getId()], $this->listIds(['segment' => $listA->getId()], null));
   }
 
   public function testSortingIsStableWithTies() {

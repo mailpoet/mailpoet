@@ -3,6 +3,8 @@
 namespace MailPoet\Newsletter\Listing;
 
 use MailPoet\Entities\NewsletterEntity;
+use MailPoet\Entities\NewsletterOptionEntity;
+use MailPoet\Entities\NewsletterOptionFieldEntity;
 use MailPoet\Entities\NewsletterSegmentEntity;
 use MailPoet\Entities\ScheduledTaskEntity;
 use MailPoet\Entities\SendingQueueEntity;
@@ -359,7 +361,7 @@ class NewsletterListingRepository extends ListingRepository {
         return;
       }
       $queryBuilder
-        ->andWhere('EXISTS (' . $this->getListMembershipDql($queryBuilder, 'nsLegacy', 'segmentId') . ')')
+        ->andWhere($this->getListMembershipCondition($queryBuilder, 'nsLegacy', 'segmentId'))
         ->setParameter('segmentId', [(int)$segmentId]);
     }
 
@@ -379,7 +381,7 @@ class NewsletterListingRepository extends ListingRepository {
     }
 
     $queryBuilder
-      ->andWhere(($segmentOperator === 'isNone' ? 'NOT ' : '') . 'EXISTS (' . $this->getListMembershipDql($queryBuilder, 'nsIds', 'segmentIds') . ')')
+      ->andWhere(($segmentOperator === 'isNone' ? 'NOT ' : '') . $this->getListMembershipCondition($queryBuilder, 'nsIds', 'segmentIds'))
       ->setParameter('segmentIds', $segmentIds);
   }
 
@@ -424,13 +426,28 @@ class NewsletterListingRepository extends ListingRepository {
     return count($lists) > 1;
   }
 
-  private function getListMembershipDql(QueryBuilder $queryBuilder, string $alias, string $parameter): string {
-    return $queryBuilder->getEntityManager()->createQueryBuilder()
+  /**
+   * The newsletter goes to one of the lists. An "all subscribers" campaign has no
+   * lists but goes to every list, so it matches too.
+   */
+  private function getListMembershipCondition(QueryBuilder $queryBuilder, string $alias, string $parameter): string {
+    $entityManager = $queryBuilder->getEntityManager();
+    $inLists = $entityManager->createQueryBuilder()
       ->select('1')
       ->from(NewsletterSegmentEntity::class, $alias)
       ->where("$alias.newsletter = n")
       ->andWhere("$alias.segment IN (:$parameter)")
       ->getDQL();
+    $allSubscribers = $entityManager->createQueryBuilder()
+      ->select('1')
+      ->from(NewsletterOptionEntity::class, "{$alias}AllOption")
+      ->innerJoin("{$alias}AllOption.optionField", "{$alias}AllField")
+      ->where("{$alias}AllOption.newsletter = n")
+      ->andWhere("{$alias}AllOption.value = '1'")
+      ->andWhere("{$alias}AllField.name = :allSubscribersOptionName")
+      ->getDQL();
+    $queryBuilder->setParameter('allSubscribersOptionName', NewsletterOptionFieldEntity::NAME_SEND_TO_ALL_SUBSCRIBERS);
+    return "(EXISTS ($inLists) OR EXISTS ($allSubscribers))";
   }
 
   /**
