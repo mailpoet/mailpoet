@@ -511,6 +511,18 @@ class TimeZoneCampaignSchedulerTest extends \MailPoetTest {
     verify($total)->equals(1);
   }
 
+  public function testItSchedulesAllSubscribersCampaignForPeopleOnNoList(): void {
+    (new SubscriberFactory())->withTimeZone('America/New_York')->create();
+    $newsletter = (new NewsletterFactory())->withDefaultBody()->create();
+    $this->newsletterOptionFactory->create($newsletter, NewsletterOptionFieldEntity::NAME_SEND_TO_ALL_SUBSCRIBERS, '1');
+    $this->createTimeZoneScheduleOptions($newsletter, $this->getUtcDate('+3 days'), '12:00:00');
+
+    $this->getScheduler()->schedule($newsletter);
+
+    $queues = $this->diContainer->get(SendingQueuesRepository::class)->findBy(['newsletter' => $newsletter]);
+    verify(array_sum(array_map(fn(SendingQueueEntity $queue) => $queue->getCountTotal(), $queues)))->equals(1);
+  }
+
   private function createTimeZoneScheduleOptions(NewsletterEntity $newsletter, string $localDate, string $localTime): void {
     $this->newsletterOptionFactory->createMultipleOptions($newsletter, [
       NewsletterOptionFieldEntity::NAME_IS_SCHEDULED => '1',
