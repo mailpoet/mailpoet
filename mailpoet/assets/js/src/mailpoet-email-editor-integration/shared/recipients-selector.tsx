@@ -54,11 +54,15 @@ export function RecipientsSelector({
         selected={recipientType}
         options={[
           {
-            label: __('Send to all subscribers', 'mailpoet'),
+            label:
+              // translators: Option to send the email to everyone subscribed, not only to chosen lists.
+              __('Send to all subscribers', 'mailpoet'),
             value: 'all_subscribers',
           },
           {
-            label: __('Send to a segment', 'mailpoet'),
+            label:
+              // translators: Option to send the email only to the lists and segments picked below.
+              __('Send to a segment', 'mailpoet'),
             value: 'segment',
           },
         ]}
