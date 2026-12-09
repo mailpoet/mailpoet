@@ -173,7 +173,8 @@ class SubscribersFinder {
 
   /**
    * "All subscribers": everyone with the subscribed status, including people on no list,
-   * but not people who unsubscribed from every list they were on.
+   * but not people who unsubscribed from every list they were on, even after those
+   * list rows were deleted.
    */
   private function createAllSubscribersQueryBuilder(): QueryBuilder {
     $subscriberTable = $this->entityManager->getClassMetadata(SubscriberEntity::class)->getTableName();
@@ -184,7 +185,7 @@ class SubscribersFinder {
       ->where('subscribers.deleted_at IS NULL')
       ->andWhere('subscribers.status = :all_subscribers_status')
       ->andWhere(
-        "NOT EXISTS (SELECT 1 FROM $subscriberSegmentTable any_relation WHERE any_relation.subscriber_id = subscribers.id)"
+        "(subscribers.unsubscribed_from_all_lists = 0 AND NOT EXISTS (SELECT 1 FROM $subscriberSegmentTable any_relation WHERE any_relation.subscriber_id = subscribers.id))"
         . " OR EXISTS (SELECT 1 FROM $subscriberSegmentTable subscribed_relation WHERE subscribed_relation.subscriber_id = subscribers.id AND subscribed_relation.status = :all_subscribers_status)"
       )
       ->setParameter('all_subscribers_status', SubscriberEntity::STATUS_SUBSCRIBED, ParameterType::STRING);
