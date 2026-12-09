@@ -80,9 +80,11 @@ class ShareMetadataBuilder {
   private function buildShareToolbar(string $html, NewsletterEntity $newsletter, string $canonicalUrl, string $replaceStateUrl): string {
     $title = __('Share this email', 'mailpoet');
     $emailTitle = $newsletter->getCampaignNameOrSubject() ?: __('Email', 'mailpoet');
-    // The bar shows the subject the reader sees in the page title, never the internal campaign name.
+    // The bar shows the page title, which is the subject as the reader sees it, rather than the stored campaign name.
     $pageTitle = $this->getPageTitle($html) ?: $newsletter->getSubject();
     $shareLabel = _x('Share', 'Web Share button label', 'mailpoet');
+    /* translators: label of the button that closes the share panel */
+    $closeLabel = __('Close', 'mailpoet');
     $encodedUrl = rawurlencode($canonicalUrl);
     $encodedTitle = rawurlencode($emailTitle);
 
@@ -103,7 +105,7 @@ class ShareMetadataBuilder {
       . '<div class="mailpoet-share-dialog__inner">'
       . '<div class="mailpoet-share-dialog__header">'
       . '<strong>' . $this->wp->escHtml($title) . '</strong>'
-      . '<button type="button" class="mailpoet-share-dialog__close components-button" data-mailpoet-share-close aria-label="' . $this->wp->escAttr(__('Close', 'mailpoet')) . '">'
+      . '<button type="button" class="mailpoet-share-dialog__close components-button" data-mailpoet-share-close aria-label="' . $this->wp->escAttr($closeLabel) . '">'
       . $this->buildShareToolbarIcon('close')
       . '</button>'
       . '</div>'
