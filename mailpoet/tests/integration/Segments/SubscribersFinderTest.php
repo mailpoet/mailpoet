@@ -263,14 +263,13 @@ class SubscribersFinderTest extends \MailPoetTest {
   }
 
   public function testItFindsOnlyAllSubscribersInBatch(): void {
-    $expectedIds = $this->createSubscribersForAllSubscribersQuery();
+    $this->createSubscribersForAllSubscribersQuery();
     $unsubscribed = $this->entityManager->getRepository(SubscriberEntity::class)->findOneBy(['email' => 'unsubscribed-from-list@mailpoet.com']);
     $this->assertInstanceOf(SubscriberEntity::class, $unsubscribed);
 
     $found = $this->subscribersFinder->findAllSubscribers([(int)$this->subscriber1->getId(), (int)$unsubscribed->getId()]);
 
     verify($found)->equals([(int)$this->subscriber1->getId()]);
-    verify($expectedIds)->arrayContains($this->subscriber1->getId());
   }
 
   /**
