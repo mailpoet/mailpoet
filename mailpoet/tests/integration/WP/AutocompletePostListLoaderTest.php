@@ -18,6 +18,9 @@ class AutocompletePostListLoaderTest extends \MailPoetTest {
   /** @var int */
   private $annualId;
 
+  /** @var int */
+  private $anyPlanId;
+
   public function _before(): void {
     parent::_before();
     $this->loader = $this->diContainer->get(AutocompletePostListLoader::class);
@@ -35,6 +38,10 @@ class AutocompletePostListLoaderTest extends \MailPoetTest {
     $annual->set_attributes(['plan' => 'Annual']);
     $annual->set_status('private');
     $this->annualId = $annual->save();
+    // A variation with every attribute set to "Any" has an empty attribute summary.
+    $anyPlan = new \WC_Product_Subscription_Variation();
+    $anyPlan->set_parent_id($this->subscriptionId);
+    $this->anyPlanId = $anyPlan->save();
 
     $variable = new \WC_Product_Variable();
     $variable->set_name('T-shirt');
@@ -43,7 +50,7 @@ class AutocompletePostListLoaderTest extends \MailPoetTest {
     $shirt->set_parent_id($variableId);
     $shirt->set_attributes(['size' => 'L']);
 
-    $this->productIds = [$this->subscriptionId, $this->annualId, $variableId, $shirt->save()];
+    $this->productIds = [$this->subscriptionId, $this->annualId, $variableId, $shirt->save(), $this->anyPlanId];
   }
 
   public function testVariableProductsIncludeVariableSubscriptions(): void {
@@ -54,6 +61,7 @@ class AutocompletePostListLoaderTest extends \MailPoetTest {
   public function testSubscriptionProductsIncludeTheirVariations(): void {
     $this->assertSame([
       ['id' => (string)$this->subscriptionId, 'name' => 'Membership'],
+      ['id' => (string)$this->anyPlanId, 'name' => "Membership — #{$this->anyPlanId}"],
       ['id' => (string)$this->annualId, 'name' => 'Membership — Plan: Annual'],
     ], array_values(array_filter($this->loader->getSubscriptionProducts(), function (array $product): bool {
       return in_array($product['id'], $this->getCreatedIds(), true);
