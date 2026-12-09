@@ -220,11 +220,11 @@ class ShareMetadataBuilder {
       . 'if(closeButton&&dialog){closeButton.addEventListener("click",function(){closeDialog(dialog);});}'
       . '}'
       . 'for(var j=0;j<hosts.length;j++){bindHost(hosts[j]);}'
-      // The bar stays at the top, so keep in-email jump links from landing under it.
-      . 'if(hosts.length){document.documentElement.style.scrollPaddingTop=hosts[0].offsetHeight+"px";}'
       // Promote each host into its own shadow root so email styles can\'t leak in or out.
       // Handlers were bound above on the original nodes; moving them into the shadow root preserves listeners.
       . 'for(var k=0;k<hosts.length;k++){var host=hosts[k];if(host.shadowRoot||typeof host.attachShadow!=="function"){continue;}try{var shadow=host.attachShadow({mode:"open"});while(host.firstChild){shadow.appendChild(host.firstChild);}}catch(error){}}'
+      // Measured after the shadow-root move, so email styles can't change the height. The bar stays at the top, so keep in-email jump links from landing under it.
+      . 'if(hosts.length){document.documentElement.style.scrollPaddingTop=hosts[0].offsetHeight+"px";}'
       . '})();'
       . '</script>';
   }
