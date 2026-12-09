@@ -27,6 +27,10 @@ use MailPoetVendor\Doctrine\ORM\EntityManager;
  * The semantics intentionally match the previous query exactly: only
  * status = 'subscribed' memberships in segments with deleted_at IS NULL are
  * counted, with no filtering by segment type (WP/WooCommerce segments count too).
+ *
+ * The same update maintains unsubscribed_from_all_lists: set when the subscriber
+ * has an unsubscribed membership and no subscribed one, cleared when they have a
+ * subscribed one, and otherwise kept, so it survives the memberships being deleted.
  */
 class SegmentsCountRecalculator {
   /** Subscribers touched per UPDATE when recalculating large/segment-wide sets. */
@@ -98,11 +102,12 @@ class SegmentsCountRecalculator {
     $membershipSelect = $this->membershipCountSubquery('ssg.subscriber_id IN (:ids)');
     $connection = $this->entityManager->getConnection();
 
+    $setClause = $this->setClause();
     foreach (array_chunk($subscriberIds, self::BATCH_SIZE) as $chunk) {
       $connection->executeStatement(
         "UPDATE {$subscribersTable} s
           LEFT JOIN ({$membershipSelect}) m ON m.subscriber_id = s.id
-          SET s.segments_count = IFNULL(m.c, 0)
+          SET {$setClause}
           WHERE s.id IN (:ids)",
         ['ids' => $chunk],
         ['ids' => ArrayParameterType::INTEGER]
@@ -130,7 +135,7 @@ class SegmentsCountRecalculator {
     $this->entityManager->getConnection()->executeStatement(
       "UPDATE {$subscribersTable} s
         LEFT JOIN ({$membershipSelect}) m ON m.subscriber_id = s.id
-        SET s.segments_count = IFNULL(m.c, 0)
+        SET {$this->setClause()}
         WHERE s.id BETWEEN :minId AND :maxId",
       ['minId' => $minId, 'maxId' => $maxId]
     );
@@ -249,6 +254,21 @@ class SegmentsCountRecalculator {
     }
     $count = $this->entityManager->getConnection()->executeQuery($sql, $params, $types)->fetchOne();
     return is_numeric($count) ? (int)$count : 0;
+  }
+
+  private function setClause(): string {
+    $subscriberSegmentTable = $this->getTableName(SubscriberSegmentEntity::class);
+    $unsubscribedStatus = SubscriberEntity::STATUS_UNSUBSCRIBED;
+
+    return "s.segments_count = IFNULL(m.c, 0),
+      s.unsubscribed_from_all_lists = CASE
+        WHEN IFNULL(m.c, 0) > 0 THEN 0
+        WHEN EXISTS (
+          SELECT 1 FROM {$subscriberSegmentTable} u
+          WHERE u.subscriber_id = s.id AND u.status = '{$unsubscribedStatus}'
+        ) THEN 1
+        ELSE s.unsubscribed_from_all_lists
+      END";
   }
 
   private function membershipCountSubquery(string $subscriberCondition): string {

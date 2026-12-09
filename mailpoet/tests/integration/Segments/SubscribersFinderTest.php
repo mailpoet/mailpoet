@@ -9,6 +9,8 @@ use MailPoet\Entities\SegmentEntity;
 use MailPoet\Entities\SubscriberEntity;
 use MailPoet\InvalidStateException;
 use MailPoet\Newsletter\Sending\ScheduledTaskSubscribersRepository;
+use MailPoet\Subscribers\SubscriberSegmentRepository;
+use MailPoet\Subscribers\SubscribersRepository;
 use MailPoet\Test\DataFactories\DynamicSegment;
 use MailPoet\Test\DataFactories\ScheduledTask as ScheduledTaskFactory;
 use MailPoet\Test\DataFactories\Segment as SegmentFactory;
@@ -269,6 +271,50 @@ class SubscribersFinderTest extends \MailPoetTest {
 
     verify($found)->equals([(int)$this->subscriber1->getId()]);
     verify($expectedIds)->arrayContains($this->subscriber1->getId());
+  }
+
+  /**
+   * @dataProvider listRowRemovals
+   */
+  public function testItKeepsAnOptOutFromEveryListAfterTheListRowIsGone(string $removal): void {
+    $subscriber = (new SubscriberFactory())->withSegments([$this->segment1])->create();
+    $this->diContainer->get(SubscriberSegmentRepository::class)->unsubscribeFromSegments($subscriber, [$this->segment1]);
+
+    $this->removeListRow($removal, $subscriber);
+
+    verify($this->subscribersFinder->findAllSubscribers([(int)$subscriber->getId()]))->equals([]);
+  }
+
+  public static function listRowRemovals(): array {
+    return [
+      'list deleted' => ['list deleted'],
+      'removed from all lists' => ['removed from all lists'],
+      'removed from the list' => ['removed from the list'],
+    ];
+  }
+
+  public function testItReachesSubscribersRemovedFromListsTheyDidNotLeave(): void {
+    $removed = (new SubscriberFactory())->withSegments([$this->segment1])->create();
+    $rejoined = (new SubscriberFactory())->withSegments([$this->segment1])->create();
+    $subscriberSegmentRepository = $this->diContainer->get(SubscriberSegmentRepository::class);
+    $subscriberSegmentRepository->unsubscribeFromSegments($rejoined, [$this->segment1]);
+    $subscriberSegmentRepository->subscribeToSegments($rejoined, [$this->segment2]);
+    $this->diContainer->get(SubscribersRepository::class)->bulkRemoveFromAllSegments([(int)$removed->getId(), (int)$rejoined->getId()]);
+
+    $found = $this->subscribersFinder->findAllSubscribers([(int)$removed->getId(), (int)$rejoined->getId()]);
+
+    verify($found)->equalsCanonicalizing([(int)$removed->getId(), (int)$rejoined->getId()]);
+  }
+
+  private function removeListRow(string $removal, SubscriberEntity $subscriber): void {
+    if ($removal === 'list deleted') {
+      $this->segmentsRepository->bulkDelete([(int)$this->segment1->getId()]);
+    } elseif ($removal === 'removed from all lists') {
+      $this->diContainer->get(SubscribersRepository::class)->bulkRemoveFromAllSegments([(int)$subscriber->getId()]);
+    } else {
+      $this->diContainer->get(SubscribersRepository::class)->bulkRemoveFromSegment($this->segment1, [(int)$subscriber->getId()]);
+    }
+    $this->entityManager->clear();
   }
 
   /**

@@ -256,6 +256,14 @@ class SubscriberEntity {
   private $segmentsCount = 0;
 
   /**
+   * Whether the subscriber unsubscribed from every list they were on. Kept after those
+   * list rows are deleted. Maintained by SegmentsCountRecalculator.
+   * @ORM\Column(type="boolean")
+   * @var bool
+   */
+  private $unsubscribedFromAllLists = false;
+
+  /**
    * @ORM\Column(type="string", nullable=true)
    * @var string|null
    */
@@ -703,6 +711,10 @@ class SubscriberEntity {
 
   public function getSegmentsCount(): int {
     return $this->segmentsCount;
+  }
+
+  public function isUnsubscribedFromAllLists(): bool {
+    return $this->unsubscribedFromAllLists;
   }
 
   public function setSegmentsCount(int $segmentsCount): void {

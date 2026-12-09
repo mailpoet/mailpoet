@@ -72,6 +72,20 @@ class SegmentsCountRecalculatorTest extends \MailPoetTest {
     $this->assertSame(1, $this->getSegmentsCount($second));
   }
 
+  public function testRecalculateForIdRangeRecordsAnOptOutFromEveryList(): void {
+    $segment = (new Segment())->create();
+    $optedOut = (new Subscriber())->withSegments([$segment])->create();
+    $member = (new Subscriber())->withSegments([$segment])->create();
+    $this->setMembershipStatus($optedOut, $segment, SubscriberEntity::STATUS_UNSUBSCRIBED);
+
+    $this->recalculator->recalculateForIdRange((int)$optedOut->getId(), (int)$member->getId());
+
+    $this->entityManager->refresh($optedOut);
+    $this->entityManager->refresh($member);
+    $this->assertTrue($optedOut->isUnsubscribedFromAllLists());
+    $this->assertFalse($member->isUnsubscribedFromAllLists());
+  }
+
   public function testRecalculateForSegmentUpdatesAllMembers(): void {
     $segment = (new Segment())->create();
     $first = (new Subscriber())->withSegments([$segment])->create();
