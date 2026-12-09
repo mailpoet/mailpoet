@@ -29,8 +29,9 @@ use MailPoetVendor\Doctrine\ORM\EntityManager;
  * counted, with no filtering by segment type (WP/WooCommerce segments count too).
  *
  * The same update maintains unsubscribed_from_all_lists: set when the subscriber
- * has an unsubscribed membership and no subscribed one, cleared when they have a
- * subscribed one, and otherwise kept, so it survives the memberships being deleted.
+ * has an unsubscribed membership and no subscribed one (in any list, trashed or
+ * not), cleared when they have a subscribed one, and otherwise kept, so it
+ * survives the memberships being deleted.
  */
 class SegmentsCountRecalculator {
   /** Subscribers touched per UPDATE when recalculating large/segment-wide sets. */
@@ -259,10 +260,16 @@ class SegmentsCountRecalculator {
   private function setClause(): string {
     $subscriberSegmentTable = $this->getTableName(SubscriberSegmentEntity::class);
     $unsubscribedStatus = SubscriberEntity::STATUS_UNSUBSCRIBED;
+    $subscribedStatus = SubscriberEntity::STATUS_SUBSCRIBED;
 
+    // Unlike segments_count, a subscribed row in a trashed list still counts here:
+    // the "all subscribers" audience reaches those people too.
     return "s.segments_count = IFNULL(m.c, 0),
       s.unsubscribed_from_all_lists = CASE
-        WHEN IFNULL(m.c, 0) > 0 THEN 0
+        WHEN EXISTS (
+          SELECT 1 FROM {$subscriberSegmentTable} a
+          WHERE a.subscriber_id = s.id AND a.status = '{$subscribedStatus}'
+        ) THEN 0
         WHEN EXISTS (
           SELECT 1 FROM {$subscriberSegmentTable} u
           WHERE u.subscriber_id = s.id AND u.status = '{$unsubscribedStatus}'
