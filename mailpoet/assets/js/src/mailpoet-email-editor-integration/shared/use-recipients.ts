@@ -9,6 +9,7 @@ import { MailPoet } from 'mailpoet';
 import { buildRestApiPath } from 'common/dataviews';
 import { MAILPOET_EMAIL_POST_TYPE } from '../constants';
 import type { MailPoetEmailData } from './mailpoet-email-data';
+import { shareInFlight } from './share-in-flight';
 
 export type RecipientType = 'all_subscribers' | 'segment';
 
@@ -118,10 +119,13 @@ export function useRecipients(): UseRecipients {
     let mounted = true;
     setIsLoadingSegments(true);
 
-    // Fetch both segments and dynamic_segments in parallel
-    const segmentsPromise = fetchAllSegments<Segment>('/mailpoet/v1/segments');
-    const dynamicSegmentsPromise = fetchAllSegments<Segment>(
-      '/mailpoet/v1/dynamic-segments',
+    // Fetch both segments and dynamic_segments in parallel. The sidebar and the
+    // send panel each use this hook, so they share the pending requests.
+    const segmentsPromise = shareInFlight('segments', () =>
+      fetchAllSegments<Segment>('/mailpoet/v1/segments'),
+    );
+    const dynamicSegmentsPromise = shareInFlight('dynamic-segments', () =>
+      fetchAllSegments<Segment>('/mailpoet/v1/dynamic-segments'),
     );
 
     Promise.all([segmentsPromise, dynamicSegmentsPromise])
@@ -170,14 +174,19 @@ export function useRecipients(): UseRecipients {
     setIsLoadingRecipientCount(true);
     setRecipientCountFailed(false);
 
-    void MailPoet.Ajax.post({
-      api_version: window.mailpoet_api_version,
-      endpoint: 'segments',
-      action: 'subscriberCount',
-      data: isAllSubscribers
-        ? { allSubscribers: true }
-        : { segmentIds: selectedSegmentIds },
-    })
+    const data = isAllSubscribers
+      ? { allSubscribers: true }
+      : { segmentIds: selectedSegmentIds };
+    void shareInFlight(`count:${JSON.stringify(data)}`, () =>
+      Promise.resolve(
+        MailPoet.Ajax.post({
+          api_version: window.mailpoet_api_version,
+          endpoint: 'segments',
+          action: 'subscriberCount',
+          data,
+        }),
+      ),
+    )
       .then((response) => {
         if (mounted) {
           setRecipientCount(response?.data?.count as number);
@@ -191,7 +200,7 @@ export function useRecipients(): UseRecipients {
           setRecipientCountFailed(true);
         }
       })
-      .always(() => {
+      .finally(() => {
         if (mounted) {
           setIsLoadingRecipientCount(false);
         }
