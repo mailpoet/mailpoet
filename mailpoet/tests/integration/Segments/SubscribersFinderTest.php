@@ -305,6 +305,15 @@ class SubscribersFinderTest extends \MailPoetTest {
     verify($found)->equalsCanonicalizing([(int)$removed->getId(), (int)$rejoined->getId()]);
   }
 
+  public function testItReachesSubscribersStillOnATrashedListAfterTheirRowsAreRemoved(): void {
+    $subscriber = (new SubscriberFactory())->withSegments([$this->segment1, $this->segment2])->create();
+    $this->diContainer->get(SubscriberSegmentRepository::class)->unsubscribeFromSegments($subscriber, [$this->segment1]);
+    $this->segmentsRepository->bulkTrash([(int)$this->segment2->getId()]);
+    $this->diContainer->get(SubscribersRepository::class)->bulkRemoveFromAllSegments([(int)$subscriber->getId()]);
+
+    verify($this->subscribersFinder->findAllSubscribers([(int)$subscriber->getId()]))->equals([(int)$subscriber->getId()]);
+  }
+
   private function removeListRow(string $removal, SubscriberEntity $subscriber): void {
     if ($removal === 'list deleted') {
       $this->segmentsRepository->bulkDelete([(int)$this->segment1->getId()]);
