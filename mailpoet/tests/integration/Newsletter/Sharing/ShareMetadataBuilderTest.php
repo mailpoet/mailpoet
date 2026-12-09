@@ -87,27 +87,21 @@ class ShareMetadataBuilderTest extends \MailPoetTest {
 
     verify($result)->stringContainsString('data-mailpoet-share-host');
     verify($result)->stringContainsString('class="mailpoet-share-toolbar"');
-    verify($result)->stringContainsString('data-mailpoet-share-copy="https://example.com/mailpoet-email/1-shareable-update/"');
-    verify($result)->stringContainsString('mailpoet-share-toolbar__controls');
-    $this->assertMatchesRegularExpression('#mailpoet-share-toolbar__url-row.*mailpoet-share-toolbar__url.*mailpoet-share-toolbar__copy-button#s', $result);
-    $this->assertMatchesRegularExpression('#mailpoet-share-toolbar__actions.*mailpoet-share-toolbar__social-button--facebook.*mailpoet-share-toolbar__social-button--x.*mailpoet-share-toolbar__social-button--whatsapp.*mailpoet-share-toolbar__social-button--email#s', $result);
-    verify($result)->stringContainsString('mailpoet-share-toolbar__copy-button components-button is-secondary');
-    verify($result)->stringContainsString('mailpoet-share-toolbar__social-button--facebook components-button');
-    verify($result)->stringContainsString('mailpoet-share-toolbar__social-button--facebook.components-button{background:#1877f2}');
-    verify($result)->stringContainsString('mailpoet-share-toolbar__icon--facebook');
-    verify($result)->stringContainsString('mailpoet-share-toolbar__icon--x');
-    verify($result)->stringContainsString('mailpoet-share-toolbar__icon--whatsapp');
-    verify($result)->stringContainsString('mailpoet-share-toolbar__icon--email');
+    // one Share button in the bar; it opens the native share sheet or the share dialog
+    verify($result)->stringContainsString('data-mailpoet-web-share="https://example.com/mailpoet-email/1-shareable-update/"');
+    $this->assertMatchesRegularExpression('#<dialog [^>]*class="mailpoet-share-dialog"#', $result);
+    // the full list of share options lives in the dialog, not in the bar
+    $this->assertMatchesRegularExpression('#<dialog .*data-mailpoet-share-copy="https://example.com/mailpoet-email/1-shareable-update/".*mailpoet-share-dialog__option--facebook.*mailpoet-share-dialog__option--x.*mailpoet-share-dialog__option--whatsapp.*mailpoet-share-dialog__option--email.*</dialog>#s', $result);
+    verify($result)->stringNotContainsString('mailpoet-share-toolbar__url');
     verify($result)->stringContainsString('aria-live="polite"');
-    verify($result)->stringContainsString('mailto:?subject=');
     // mailto opens in a new tab so clicking it doesn't unload the share page itself.
     $this->assertMatchesRegularExpression('#<a [^>]*href="mailto:\?[^"]*"[^>]*target="_blank"#', $result);
     // brand names are not passed through __() so a translation hook on facebook/whatsapp can't break them
     verify($result)->stringContainsString('>Facebook</span>');
     verify($result)->stringContainsString('>WhatsApp</span>');
-    // shadow-DOM promotion + navigator.share AbortError silencing
+    // shadow-DOM promotion, and the dialog as fallback when the native share sheet fails
     verify($result)->stringContainsString('attachShadow');
-    verify($result)->stringContainsString('.catch(function(){})');
+    verify($result)->stringContainsString('AbortError');
     // toolbar is injected before the <main> content
     verify(strpos($result, 'data-mailpoet-share-host'))->lessThan(strpos($result, '<main>Email content</main>'));
     // and the toolbar markup is fully balanced — the email content is NOT a descendant
@@ -123,6 +117,23 @@ class ShareMetadataBuilderTest extends \MailPoetTest {
     verify(count($main))->equals(0);
     // no replace-state attribute on the public path (the script still references the name)
     verify($result)->stringNotContainsString('data-mailpoet-share-replace-state="');
+  }
+
+  public function testToolbarShowsThePageTitleTheReaderSees(): void {
+    $newsletter = (new Newsletter())
+      ->withSentStatus()
+      ->withSubject('Stored subject')
+      ->create();
+
+    $result = $this->diContainer->get(ShareMetadataBuilder::class)
+      ->injectShareToolbar(
+        '<html><head><title>Tips &amp; tricks for May</title></head><body><main>Email content</main></body></html>',
+        $newsletter,
+        'https://example.com/mailpoet-email/1-tips/'
+      );
+
+    verify($result)->stringContainsString('<span class="mailpoet-share-toolbar__subject">Tips &amp; tricks for May</span>');
+    verify($result)->stringNotContainsString('Stored subject</span>');
   }
 
   public function testItScrubsTokenisedUrlFromAddressBarWhenReplaceStateGiven(): void {
@@ -141,9 +152,8 @@ class ShareMetadataBuilderTest extends \MailPoetTest {
 
     verify($result)->stringContainsString('data-mailpoet-share-replace-state="https://example.com/mailpoet-email/1-recipient-update/"');
     verify($result)->stringContainsString('window.history.replaceState');
-    // recipient toolbar carries the same markup as the public one — URL field + social icons
+    // recipient toolbar carries the same markup as the public one
     verify($result)->stringContainsString('class="mailpoet-share-toolbar"');
-    verify($result)->stringContainsString('mailpoet-share-toolbar__url');
-    verify($result)->stringContainsString('mailpoet-share-toolbar__social-button--facebook');
+    verify($result)->stringContainsString('mailpoet-share-dialog__option--facebook');
   }
 }
