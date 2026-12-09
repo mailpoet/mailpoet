@@ -201,15 +201,15 @@ class ShareMetadataBuilder {
       // Replace state once if any host asks us to scrub a tokenised URL from the address bar.
       . 'for(var r=0;r<hosts.length;r++){var replace=hosts[r].getAttribute("data-mailpoet-share-replace-state");if(replace&&window.history&&typeof window.history.replaceState==="function"){try{window.history.replaceState(null,document.title,replace);}catch(error){}break;}}'
       // The fallback field goes next to the button: while the modal share dialog is open, the rest of the page is inert and can't be selected.
-      . 'function copyUrl(url,container){'
+      . 'function copyUrl(url,button){'
       . 'if(navigator.clipboard&&window.isSecureContext){return navigator.clipboard.writeText(url);}'
       . 'var input=document.createElement("textarea");'
-      . 'input.value=url;input.setAttribute("readonly","");input.style.position="fixed";input.style.left="-9999px";container.appendChild(input);input.select();'
+      . 'input.value=url;input.setAttribute("readonly","");input.style.position="fixed";input.style.left="-9999px";button.parentNode.appendChild(input);input.select();'
       . 'var copied=false;try{copied=document.execCommand("copy");}catch(error){}'
-      . 'container.removeChild(input);return copied?Promise.resolve():Promise.reject();'
+      . 'button.parentNode.removeChild(input);button.focus();return copied?Promise.resolve():Promise.reject();'
       . '}'
       . 'var copyButtons=document.querySelectorAll("[' . self::COPY_BUTTON_ATTRIBUTE . ']");'
-      . 'for(var i=0;i<copyButtons.length;i++){if(copyButtons[i].dataset.mailpoetShareBound){continue;}copyButtons[i].dataset.mailpoetShareBound="1";copyButtons[i].addEventListener("click",function(){var button=this;var labelElement=button.querySelector("[data-mailpoet-share-label]");var label=labelElement?labelElement.textContent:button.textContent;copyUrl(button.getAttribute("' . self::COPY_BUTTON_ATTRIBUTE . '"),button.parentNode).then(function(){var copiedLabel=button.getAttribute("data-mailpoet-share-copied-label")||label;if(labelElement){labelElement.textContent=copiedLabel;}else{button.textContent=copiedLabel;}window.setTimeout(function(){if(labelElement){labelElement.textContent=label;}else{button.textContent=label;}},2000);}).catch(function(){});});}'
+      . 'for(var i=0;i<copyButtons.length;i++){if(copyButtons[i].dataset.mailpoetShareBound){continue;}copyButtons[i].dataset.mailpoetShareBound="1";copyButtons[i].addEventListener("click",function(){var button=this;var labelElement=button.querySelector("[data-mailpoet-share-label]");var label=labelElement?labelElement.textContent:button.textContent;copyUrl(button.getAttribute("' . self::COPY_BUTTON_ATTRIBUTE . '"),button).then(function(){var copiedLabel=button.getAttribute("data-mailpoet-share-copied-label")||label;if(labelElement){labelElement.textContent=copiedLabel;}else{button.textContent=copiedLabel;}window.setTimeout(function(){if(labelElement){labelElement.textContent=label;}else{button.textContent=label;}},2000);}).catch(function(){});});}'
       . 'function openDialog(dialog){if(!dialog||dialog.open){return;}if(typeof dialog.showModal==="function"){dialog.showModal();}else{dialog.setAttribute("open","");}}'
       . 'function closeDialog(dialog){if(typeof dialog.close==="function"){dialog.close();}else{dialog.removeAttribute("open");}}'
       // Share opens the device's own share sheet; the dialog is the fallback where there is none or it fails.
