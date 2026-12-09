@@ -61,20 +61,21 @@ class AutocompletePostListLoader {
     global $wpdb;
     // A variation's title leaves out its attributes when it has three or more, so its label is
     // built from the parent's title and the attribute summary WooCommerce keeps in post_excerpt.
+    // The summary is empty when every attribute is "Any"; the ID then tells it apart from the parent.
     $products = $wpdb->get_results($wpdb->prepare(
-      "SELECT p.ID, p.post_title, '' AS attributes FROM {$wpdb->posts} AS p
+      "SELECT p.ID, p.post_title, p.post_type, '' AS attributes FROM {$wpdb->posts} AS p
         INNER JOIN {$wpdb->term_relationships} AS trel ON trel.object_id = p.ID
         INNER JOIN {$wpdb->term_taxonomy} AS ttax ON ttax.term_taxonomy_id = trel.term_taxonomy_id AND ttax.taxonomy = %s
         INNER JOIN {$wpdb->terms} AS t ON ttax.term_id = t.term_id AND t.slug IN ('subscription', 'variable-subscription')
         WHERE p.post_type = %s
       UNION ALL
-      SELECT v.ID, parent.post_title, v.post_excerpt FROM {$wpdb->posts} AS v
+      SELECT v.ID, parent.post_title, v.post_type, v.post_excerpt FROM {$wpdb->posts} AS v
         INNER JOIN {$wpdb->posts} AS parent ON parent.ID = v.post_parent
         INNER JOIN {$wpdb->term_relationships} AS trel ON trel.object_id = parent.ID
         INNER JOIN {$wpdb->term_taxonomy} AS ttax ON ttax.term_taxonomy_id = trel.term_taxonomy_id AND ttax.taxonomy = %s
         INNER JOIN {$wpdb->terms} AS t ON ttax.term_id = t.term_id AND t.slug = 'variable-subscription'
         WHERE v.post_type = %s AND v.post_status IN ('publish', 'private')
-      ORDER BY post_title ASC, attributes ASC;",
+      ORDER BY post_title ASC, post_type ASC, attributes ASC, ID ASC;",
       'product_type',
       'product',
       'product_type',
@@ -82,9 +83,13 @@ class AutocompletePostListLoader {
     ), ARRAY_A);
     $result = [];
     foreach ((array)$products as $product) {
+      $name = $product['post_title'];
+      if ($product['post_type'] === 'product_variation') {
+        $name = sprintf('%s — %s', $name, $product['attributes'] !== '' ? $product['attributes'] : '#' . $product['ID']);
+      }
       $result[] = [
         'id' => (string)$product['ID'],
-        'name' => $product['attributes'] === '' ? $product['post_title'] : sprintf('%s — %s', $product['post_title'], $product['attributes']),
+        'name' => $name,
       ];
     }
     return $result;
