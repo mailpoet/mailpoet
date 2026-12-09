@@ -178,7 +178,7 @@ function FilterSegmentTag({
     );
   }
 
-  // options aren't available in the NewsletterType (premium stats), but that's ok because sent
+  // Premium stats don't send filterSegmentId in options, but that's ok because sent
   // newsletters have a queue
   if ('options' in newsletter && newsletter.options?.filterSegmentId) {
     const segment = window.mailpoet_segments.find(
