@@ -412,7 +412,8 @@ class NewsletterListingRepository extends ListingRepository {
 
   /**
    * Whether the filtered newsletters (every page) go to more than one list,
-   * counting only what the Lists column shows: lists that are not deleted.
+   * counting only what the Lists column shows: lists that are not deleted, and
+   * "All subscribers" for campaigns sent to everyone.
    */
   public function hasNewslettersInSeveralLists(ListingDefinition $definition): bool {
     $lists = $this->createFilteredQueryBuilder($definition)
@@ -423,7 +424,20 @@ class NewsletterListingRepository extends ListingRepository {
       ->setMaxResults(2)
       ->getQuery()
       ->getScalarResult();
-    return count($lists) > 1;
+    if (count($lists) !== 1) {
+      return count($lists) > 1;
+    }
+    $allSubscribersCampaigns = $this->createFilteredQueryBuilder($definition)
+      ->select('n.id')
+      ->join('n.options', 'allSubscribersOption')
+      ->join('allSubscribersOption.optionField', 'allSubscribersOptionField')
+      ->andWhere("allSubscribersOption.value = '1'")
+      ->andWhere('allSubscribersOptionField.name = :allSubscribersColumnOptionName')
+      ->setParameter('allSubscribersColumnOptionName', NewsletterOptionFieldEntity::NAME_SEND_TO_ALL_SUBSCRIBERS)
+      ->setMaxResults(1)
+      ->getQuery()
+      ->getScalarResult();
+    return count($allSubscribersCampaigns) > 0;
   }
 
   /**

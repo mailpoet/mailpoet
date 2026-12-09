@@ -102,6 +102,19 @@ class NewsletterListingRepositoryTest extends \MailPoetTest {
     verify($repository->hasNewslettersInSeveralLists($all))->true();
   }
 
+  public function testItCountsAllSubscribersAsAnotherListForTheListsColumn(): void {
+    $list = (new SegmentFactory())->withName('Newsletter')->create();
+    $repository = $this->diContainer->get(NewsletterListingRepository::class);
+    $all = (new Handler())->getListingDefinition(['group' => 'all', 'params' => ['type' => NewsletterEntity::TYPE_STANDARD]]);
+    $allSubscribers = (new Newsletter())->create();
+    (new NewsletterOption())->create($allSubscribers, NewsletterOptionFieldEntity::NAME_SEND_TO_ALL_SUBSCRIBERS, '1');
+    verify($repository->hasNewslettersInSeveralLists($all))->false();
+
+    (new Newsletter())->withSegments([$list])->create();
+
+    verify($repository->hasNewslettersInSeveralLists($all))->true();
+  }
+
   public function testItAppliesSearch() {
     $newsletter = new NewsletterEntity();
     $newsletter->setType(NewsletterEntity::TYPE_STANDARD);
