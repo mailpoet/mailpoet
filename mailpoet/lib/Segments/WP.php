@@ -802,6 +802,10 @@ class WP {
           $this->wpUserSubscriberLink->markOwnSubscriber((int)$createdSubscriber['wp_user_id'], (int)$createdSubscriber['id']);
         }
       }
+      // Users the insert linked to a subscriber another request created
+      foreach ($createdForUserIds as $userId) {
+        $this->wpUserSubscriberLink->markLinkedToExistingSubscriber($userId);
+      }
     }
 
     return $insertedUserIds;
