@@ -2,6 +2,7 @@
 
 namespace MailPoet\Subscribers;
 
+use MailPoet\Entities\SubscriberEntity;
 use MailPoet\WP\Functions as WPFunctions;
 
 /**
@@ -36,6 +37,24 @@ class WPUserSubscriberLink {
   public function getUnconfirmedEmail(int $wpUserId): ?string {
     $linkedEmail = $this->wp->getUserOption(self::UNCONFIRMED_OPTION, $wpUserId);
     return is_string($linkedEmail) && $linkedEmail !== '' ? $linkedEmail : null;
+  }
+
+  /**
+   * Whether the subscriber is the user's own. Until the user confirms the address,
+   * only a subscriber created for the account is: one that was there before it, such
+   * as a form sign-up, a guest order or an earlier account's, belongs to someone else.
+   */
+  public function ownsSubscriber(\WP_User $wpUser, SubscriberEntity $subscriber): bool {
+    if (!$this->isUnconfirmed((int)$wpUser->ID)) { // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
+      return true;
+    }
+    $createdAt = $subscriber->getCreatedAt();
+    // WordPress saves the registration date in UTC
+    $registeredAt = date_create_immutable($wpUser->user_registered, new \DateTimeZone('UTC')); // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
+    return $createdAt !== null
+      && $registeredAt !== false
+      && $registeredAt->getTimestamp() > 0
+      && $createdAt->getTimestamp() >= $registeredAt->getTimestamp();
   }
 
   /**
