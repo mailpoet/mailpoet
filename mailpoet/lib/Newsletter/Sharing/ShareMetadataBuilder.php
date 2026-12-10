@@ -101,7 +101,7 @@ class ShareMetadataBuilder {
       . $this->buildShareToolbarActionContent('share', $shareLabel)
       . '</button>'
       . '</div></div>'
-      . '<dialog class="mailpoet-share-dialog" data-mailpoet-share-dialog aria-label="' . $this->wp->escAttr($title) . '">'
+      . '<dialog class="mailpoet-share-dialog" data-mailpoet-share-dialog tabindex="-1" aria-label="' . $this->wp->escAttr($title) . '">'
       . '<div class="mailpoet-share-dialog__inner">'
       . '<div class="mailpoet-share-dialog__header">'
       . '<strong>' . $this->wp->escHtml($title) . '</strong>'
@@ -180,6 +180,7 @@ class ShareMetadataBuilder {
       . '.mailpoet-share-toolbar__share:hover{background:#135e96}'
       . '.mailpoet-share-toolbar__share:focus-visible,.mailpoet-share-dialog__option:focus-visible,.mailpoet-share-dialog__close:focus-visible{outline:2px solid #2271b1;outline-offset:2px}'
       . '.mailpoet-share-dialog{background:#fff;border:0;color:#1d2327;' . $font . 'height:100%;margin:0;max-height:none;max-width:none;padding:0;width:100%}'
+      . '.mailpoet-share-dialog:focus{outline:none}'
       . '.mailpoet-share-dialog__inner{display:flex;flex-direction:column;gap:8px;margin:0 auto;max-width:480px;padding:16px}'
       . '.mailpoet-share-dialog__header{align-items:center;display:flex;justify-content:space-between;margin-bottom:8px}'
       . '.mailpoet-share-dialog__header strong{font-size:20px;font-weight:600;line-height:1.3}'
@@ -210,7 +211,8 @@ class ShareMetadataBuilder {
       . '}'
       . 'var copyButtons=document.querySelectorAll("[' . self::COPY_BUTTON_ATTRIBUTE . ']");'
       . 'for(var i=0;i<copyButtons.length;i++){if(copyButtons[i].dataset.mailpoetShareBound){continue;}copyButtons[i].dataset.mailpoetShareBound="1";copyButtons[i].addEventListener("click",function(){var button=this;var labelElement=button.querySelector("[data-mailpoet-share-label]");var label=labelElement?labelElement.textContent:button.textContent;copyUrl(button.getAttribute("' . self::COPY_BUTTON_ATTRIBUTE . '"),button).then(function(){var copiedLabel=button.getAttribute("data-mailpoet-share-copied-label")||label;if(labelElement){labelElement.textContent=copiedLabel;}else{button.textContent=copiedLabel;}window.setTimeout(function(){if(labelElement){labelElement.textContent=label;}else{button.textContent=label;}},2000);}).catch(function(){});});}'
-      . 'function openDialog(dialog){if(!dialog||dialog.open){return;}if(typeof dialog.showModal==="function"){dialog.showModal();}else{dialog.setAttribute("open","");}}'
+      // Focus the panel itself rather than its first button, so touch browsers don't draw a focus ring on Close.
+      . 'function openDialog(dialog){if(!dialog||dialog.open){return;}if(typeof dialog.showModal==="function"){dialog.showModal();}else{dialog.setAttribute("open","");}dialog.focus();}'
       . 'function closeDialog(dialog){if(typeof dialog.close==="function"){dialog.close();}else{dialog.removeAttribute("open");}}'
       // Share opens the device's own share sheet; the dialog is the fallback where there is none or it fails.
       . 'function bindHost(host){'
