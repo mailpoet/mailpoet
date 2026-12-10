@@ -31,7 +31,10 @@ import {
 import { PremiumModal } from 'common/premium-modal';
 import { LockedBadge } from 'common/premium-modal/locked-badge';
 import { Field } from 'form/types';
-import { SendToFieldWithCount } from './send-to-field';
+import {
+  AllSubscribersSendToField,
+  SendToFieldWithCount,
+} from './send-to-field';
 
 const timeOfDayItems = window.mailpoet_schedule_time_of_day as unknown as {
   [key: string]: string;
@@ -546,7 +549,12 @@ type SendButtonOptions = {
 };
 
 export const StandardNewsletterFields = {
-  getFields: (): typeof fields => fields,
+  getFields: (newsletter?: Partial<NewsLetter>): typeof fields =>
+    newsletter?.options?.sendToAllSubscribers === '1'
+      ? fields.map((field) =>
+          field === SendToFieldWithCount ? AllSubscribersSendToField : field,
+        )
+      : fields,
   getSendButtonOptions: (
     newsletter: Partial<NewsLetter> = {},
   ): SendButtonOptions => {

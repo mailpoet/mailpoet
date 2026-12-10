@@ -63,6 +63,23 @@ export const SendToField: Field = {
   fields: baseFields,
 };
 
+function AllSubscribers() {
+  return <p>{__('All subscribers', 'mailpoet')}</p>;
+}
+
+// Campaigns sent to all subscribers have no lists to pick.
+export const AllSubscribersSendToField: Field = {
+  name: 'send-to',
+  label: __('Send to', 'mailpoet'),
+  fields: [
+    {
+      name: 'all-subscribers',
+      type: 'reactComponent',
+      component: withBoundary(AllSubscribers),
+    },
+  ],
+};
+
 export const SendToFieldWithCount: Field = {
   name: 'send-to',
   label: __('Send to', 'mailpoet'),
