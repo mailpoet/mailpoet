@@ -1,5 +1,6 @@
 import {
   getClampedPage,
+  getColumnMetaKey,
   mergeListingMeta,
 } from '../../../../assets/js/src/common/dataviews/use-dataviews-query';
 
@@ -44,5 +45,20 @@ describe('useDataViewsQuery mergeListingMeta', () => {
       has_tags: false,
       has_several_lists: false,
     });
+  });
+});
+
+describe('useDataViewsQuery getColumnMetaKey', () => {
+  it('changes with the filters but not with the sort', () => {
+    const filter = { status: ['subscribed'] };
+    expect(getColumnMetaKey({ filter, orderby: 'email' }, 0)).to.equal(
+      getColumnMetaKey({ filter, orderby: 'created_at' }, 0),
+    );
+    expect(getColumnMetaKey({ filter }, 0)).not.to.equal(
+      getColumnMetaKey({ filter: { status: ['bounced'] } }, 0),
+    );
+    expect(getColumnMetaKey({ filter }, 0)).not.to.equal(
+      getColumnMetaKey({ filter }, 1),
+    );
   });
 });

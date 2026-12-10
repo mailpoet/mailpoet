@@ -30,8 +30,8 @@ type UseDataViewsQueryOptions<T> = {
   /**
    * Ask the endpoint for the column checks in `meta` (has_tags,
    * has_several_lists). They cover all pages, so they are requested only on
-   * the first load, a refresh, or a change of the listing-specific params
-   * (group, filters), and kept for page, sort and per-page changes.
+   * the first load, a refresh, or a change of tab (`load`) or filters, and
+   * kept for page, sort and per-page changes.
    */
   columnMeta?: boolean;
 };
@@ -56,6 +56,17 @@ type UseDataViewsQueryResult<T> = {
 };
 
 const EMPTY_META: ListingMeta = { count: 0, pages: 0 };
+
+/**
+ * What the column checks depend on: the filters and the refresh count. Not
+ * the sort, which some listings also pass as an extra param.
+ */
+export function getColumnMetaKey(
+  extraQueryParams: Partial<ListingQueryParams>,
+  refreshToken: number,
+): string {
+  return `${JSON.stringify(extraQueryParams.filter ?? null)}|${refreshToken}`;
+}
 
 /**
  * A response that didn't ask for the column checks leaves them out of
@@ -117,8 +128,11 @@ export function useDataViewsQuery<T>({
   const [refreshToken, setRefreshToken] = useState(0);
   const latestRequestIdRef = useRef(0);
   const completedInitialRequestRef = useRef(false);
-  // The params and refresh the current column checks were computed for.
+  // The filters and refresh the current column checks were computed for.
   const columnMetaKeyRef = useRef<string | null>(null);
+  // Listings pass the tab (group, email type) through `load`, so a new `load`
+  // also needs new column checks.
+  const columnMetaLoadRef = useRef(load);
   // Stash `extraParams` in a ref so a non-memoized callback from the caller
   // doesn't retrigger the fetch effect on every render. Reading from the ref
   // also lets us keep `extraParams` out of the effect's dependency array
@@ -175,7 +189,11 @@ export function useDataViewsQuery<T>({
     let refetching = false;
 
     const requestedPage = queryPage;
-    const columnMetaKey = `${extraQueryParamsKey}|${refreshToken}`;
+    if (columnMetaLoadRef.current !== load) {
+      columnMetaLoadRef.current = load;
+      columnMetaKeyRef.current = null;
+    }
+    const columnMetaKey = getColumnMetaKey(extraQueryParams, refreshToken);
     const requestsColumnMeta =
       columnMeta && columnMetaKeyRef.current !== columnMetaKey;
     const params: ListingQueryParams = {
