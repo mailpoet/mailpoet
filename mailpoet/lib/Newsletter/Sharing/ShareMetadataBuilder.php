@@ -183,7 +183,7 @@ class ShareMetadataBuilder {
       . '.mailpoet-share-toolbar__share{align-items:center;background:#2271b1;border:0;border-radius:2px;color:#fff;cursor:pointer;display:inline-flex;flex:0 0 auto;font:inherit;font-size:13px;font-weight:500;gap:6px;line-height:20px;min-height:36px;padding:6px 14px}'
       . '.mailpoet-share-toolbar__share:hover{background:#135e96}'
       . '.mailpoet-share-toolbar__share:focus-visible,.mailpoet-share-dialog__option:focus-visible,.mailpoet-share-dialog__close:focus-visible{outline:2px solid #2271b1;outline-offset:2px}'
-      . '.mailpoet-share-dialog{background:#fff;border:0;color:#1d2327;' . $font . 'height:100%;left:0;margin:0;max-height:none;max-width:none;padding:0;position:fixed;top:0;width:100%}'
+      . '.mailpoet-share-dialog{background:#fff;border:0;color:#1d2327;' . $font . 'height:100%;left:0;margin:0;max-height:none;max-width:none;overflow-y:auto;padding:0;position:fixed;top:0;width:100%}'
       // Browsers without <dialog> support have no rule that hides a closed dialog.
       . '.mailpoet-share-dialog:not([open]){display:none}'
       . '.mailpoet-share-dialog:focus{outline:none}'
