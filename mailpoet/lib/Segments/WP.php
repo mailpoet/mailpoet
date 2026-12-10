@@ -788,9 +788,10 @@ class WP {
     }
     if ($createdForUserIds) {
       $createdSubscribers = $this->databaseConnection->fetchAllAssociative(
-        "SELECT id, wp_user_id FROM {$this->subscribersTable} WHERE wp_user_id IN (:userIds)",
-        ['userIds' => $createdForUserIds],
-        ['userIds' => ArrayParameterType::INTEGER]
+        // Rows the insert created have its source; one another request created meanwhile and the insert linked doesn't
+        "SELECT id, wp_user_id FROM {$this->subscribersTable} WHERE wp_user_id IN (:userIds) AND `source` = :source",
+        ['userIds' => $createdForUserIds, 'source' => Source::WORDPRESS_USER],
+        ['userIds' => ArrayParameterType::INTEGER, 'source' => ParameterType::STRING]
       );
       foreach ($createdSubscribers as $createdSubscriber) {
         if (is_numeric($createdSubscriber['wp_user_id']) && is_numeric($createdSubscriber['id'])) {
