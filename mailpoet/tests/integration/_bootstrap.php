@@ -145,7 +145,9 @@ abstract class MailPoetTest extends \Codeception\TestCase\Test { // phpcs:ignore
     $this->restoreGlobals();
     wp_set_current_user(0);
     // Users outlive the subscribers tests truncate, so drop the links they left unconfirmed
-    delete_metadata('user', 0, $this->diContainer->get(\MailPoet\Subscribers\WPUserSubscriberLink::class)->getUnconfirmedMetaKey(), '', true);
+    $wpUserSubscriberLink = $this->diContainer->get(\MailPoet\Subscribers\WPUserSubscriberLink::class);
+    delete_metadata('user', 0, $wpUserSubscriberLink->getUnconfirmedMetaKey(), '', true);
+    delete_metadata('user', 0, $wpUserSubscriberLink->getOwnSubscriberMetaKey(), '', true);
     parent::tearDown();
   }
 
