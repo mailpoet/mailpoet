@@ -1,3 +1,4 @@
+import _ from 'underscore';
 import { App } from 'newsletter-editor/app';
 import { AutomatedLatestContentBlock } from 'newsletter-editor/blocks/automated-latest-content-layout';
 import { ContainerBlock } from 'newsletter-editor/blocks/container';
@@ -310,7 +311,25 @@ describe('Automated latest content layout', function () {
       expect(stub.getCall(16).args[0]).to.equal(
         'blockDefaults.automatedLatestContentLayout',
       );
-      expect(stub.getCall(16).args[1]).to.deep.equal(model.toJSON());
+      expect(stub.getCall(16).args[1]).to.deep.equal(
+        _.omit(model.toJSON(), 'passwordProtected'),
+      );
+    });
+
+    it('refreshes posts when the password-protected posts option changes', function () {
+      var trigger = sinon.spy();
+      global.stubChannel(EditorApplication, { trigger: trigger });
+      model.set('passwordProtected', 'exclude');
+      expect(trigger).to.have.been.calledWith(
+        'automatedLatestContentLayoutRefresh',
+      );
+    });
+
+    it('keeps the password-protected posts option out of the defaults for new blocks', function () {
+      var stub = sandbox.stub(EditorApplication.getConfig(), 'set');
+      model.set('passwordProtected', 'full');
+      expect(stub.callCount).to.equal(1);
+      expect(stub.getCall(0).args[1]).to.not.have.property('passwordProtected');
     });
   });
 
@@ -645,6 +664,15 @@ describe('Automated latest content layout', function () {
           .val(newValue)
           .trigger('change');
         expect(model.get('sortBy')).to.equal(newValue);
+      });
+
+      it('changes the model if password-protected posts option changes', function () {
+        var newValue = 'full';
+        view
+          .$('.mailpoet_automated_latest_content_password_protected')
+          .val(newValue)
+          .trigger('change');
+        expect(model.get('passwordProtected')).to.equal(newValue);
       });
 
       it('changes the model if show divider changes', function () {
