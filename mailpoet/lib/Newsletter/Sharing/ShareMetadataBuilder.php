@@ -99,7 +99,8 @@ class ShareMetadataBuilder {
     $toolbar = $this->buildShareToolbarStyles()
       . '<div class="mailpoet-share-toolbar" role="region" aria-label="' . $this->wp->escAttr($title) . '">'
       . '<div class="mailpoet-share-toolbar__inner">'
-      . '<span class="mailpoet-share-toolbar__subject">' . $this->wp->escHtml($pageTitle) . '</span>'
+      // esc_html() doesn't double-encode, which would turn literal entity text like "&amp;" back into "&".
+      . '<span class="mailpoet-share-toolbar__subject">' . htmlspecialchars($pageTitle, ENT_QUOTES, 'UTF-8') . '</span>'
       . '<button type="button" class="mailpoet-share-toolbar__share components-button is-primary" data-mailpoet-web-share="' . $this->wp->escAttr($canonicalUrl) . '" data-mailpoet-web-share-title="' . $this->wp->escAttr($emailTitle) . '">'
       . $this->buildShareToolbarActionContent('share', $shareLabel)
       . '</button>'

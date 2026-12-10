@@ -134,6 +134,15 @@ class ShareMetadataBuilderTest extends \MailPoetTest {
 
     verify($result)->stringContainsString('<span class="mailpoet-share-toolbar__subject">Tips &amp; tricks for May</span>');
     verify($result)->stringNotContainsString('Stored subject</span>');
+
+    // Entity text the reader sees literally (the tab shows "R&amp;D") stays literal in the bar.
+    $result = $this->diContainer->get(ShareMetadataBuilder::class)
+      ->injectShareToolbar(
+        '<html><head><title>R&amp;amp;D update</title></head><body></body></html>',
+        $newsletter,
+        'https://example.com/mailpoet-email/1-tips/'
+      );
+    verify($result)->stringContainsString('<span class="mailpoet-share-toolbar__subject">R&amp;amp;D update</span>');
   }
 
   public function testItScrubsTokenisedUrlFromAddressBarWhenReplaceStateGiven(): void {
