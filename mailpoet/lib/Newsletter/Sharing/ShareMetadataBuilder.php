@@ -81,7 +81,10 @@ class ShareMetadataBuilder {
     $title = __('Share this email', 'mailpoet');
     $emailTitle = $newsletter->getCampaignNameOrSubject() ?: __('Email', 'mailpoet');
     // The bar shows the page title, which is the subject as the reader sees it, rather than the stored campaign name.
-    $pageTitle = $this->getPageTitle($html) ?: $newsletter->getSubject();
+    $pageTitle = $this->getPageTitle($html);
+    if ($pageTitle === '') {
+      $pageTitle = $newsletter->getSubject();
+    }
     $shareLabel = _x('Share', 'Web Share button label', 'mailpoet');
     /* translators: label of the button that closes the share panel */
     $closeLabel = __('Close', 'mailpoet');
