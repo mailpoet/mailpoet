@@ -47,7 +47,7 @@ pnpm test:acceptance --file=tests/acceptance/Misc/WordPressSiteEditorCest.php:ed
 
 ## Flags
 
-`pnpm` forwards extra args, so every flag works through the wrapper: `--file=<path>[:method]`, `--debug`, `--group` / `--skip-group`, `--multisite`, `--stop-on-fail`, `--skip-plugins`, the HPOS toggles, `--blockbased-theme`, `--wordpress-version`, `--timeout`, `--skip-deps` and `--xml`. Which suite takes which flag: [flags.md](flags.md).
+`pnpm` forwards extra args, so every flag works through the wrapper: `--file=<path>[:method]`, `--debug`, `--group` / `--skip-group`, `--multisite`, `--stop-on-fail`, `--skip-plugins`, the HPOS toggles, `--blockbased-theme`, `--wordpress-version`, `--gutenberg-version`, `--timeout`, `--skip-deps` and `--xml`. Which suite takes which flag: [flags.md](flags.md).
 
 ## Suite essentials
 
