@@ -536,6 +536,39 @@ class WPTest extends \MailPoetTest {
     $this->assertNull($this->subscribersRepository->findOneById($subscriberId));
   }
 
+  public function testItKeepsSubscriberLinkedAfterSignUpWhenWpUserIsDeletedWithHardDeleteFilter(): void {
+    Carbon::setTestNow();
+    $randomNumber = rand();
+    $this->setCurrentUser('guest', 0);
+    $id = wp_insert_user(['user_login' => 'self-registered' . $randomNumber, 'user_email' => 'signed-up' . $randomNumber . '@example.com', 'user_pass' => 'password']);
+    $this->assertIsInt($id);
+    $laterEmail = 'joined-later' . $randomNumber . '@example.com';
+    $laterSubscriberId = (int)$this->subscriberFactory
+      ->withEmail($laterEmail)
+      ->withCreatedAt(Carbon::now()->addHour())
+      ->create()
+      ->getId();
+    $this->setCurrentUser('self', $id);
+    wp_update_user(['ID' => $id, 'user_email' => $laterEmail]);
+    $this->entityManager->clear();
+    $linked = $this->subscribersRepository->findOneBy(['wpUserId' => $id]);
+    $this->assertInstanceOf(SubscriberEntity::class, $linked);
+    $this->assertSame($laterSubscriberId, $linked->getId());
+    $this->setCurrentUser('admin', $id);
+
+    add_filter('mailpoet_delete_subscriber_on_wp_user_delete', '__return_true');
+    try {
+      wp_delete_user($id);
+    } finally {
+      remove_filter('mailpoet_delete_subscriber_on_wp_user_delete', '__return_true');
+    }
+
+    $this->entityManager->clear();
+    $kept = $this->subscribersRepository->findOneById($laterSubscriberId);
+    $this->assertInstanceOf(SubscriberEntity::class, $kept);
+    $this->assertNull($kept->getWpUserId());
+  }
+
   public function testItTrashesSubscriberOfDeletedWpUserAgainWhenUnconfirmedLinkIsDeleted(): void {
     $randomNumber = rand();
     $deletedAt = Carbon::now()->subDays(10)->millisecond(0);
