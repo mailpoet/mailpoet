@@ -1,3 +1,4 @@
+import _ from 'underscore';
 import { App } from 'newsletter-editor/app';
 import { CommunicationComponent } from 'newsletter-editor/components/communication';
 import { PostsBlock } from 'newsletter-editor/blocks/posts';
@@ -238,6 +239,37 @@ describe('Posts', function () {
       expect(innerModel.get('divider.styles.block.padding')).to.equal('38px');
     });
 
+    it('lists password-protected posts whatever the block does with them', function () {
+      var getPosts = sandbox
+        .stub(CommunicationComponent, 'getPosts')
+        .returns(jQuery.Deferred());
+      model.set({ passwordProtected: 'exclude', amount: 1 });
+      model.fetchAvailablePosts();
+      model.set('_availablePosts', new Backbone.Collection([{}]));
+      model.trigger('loadMorePosts');
+      expect(getPosts).to.have.been.callCount(2);
+      expect(getPosts.firstCall.args[0]).to.not.have.property(
+        'passwordProtected',
+      );
+      expect(getPosts.secondCall.args[0]).to.not.have.property(
+        'passwordProtected',
+      );
+    });
+
+    it('inserts the selected posts with the password-protected posts option', function () {
+      var getTransformedPosts = sandbox
+        .stub(CommunicationComponent, 'getTransformedPosts')
+        .returns(jQuery.Deferred());
+      new Backbone.Collection([model]); // eslint-disable-line no-new
+      model.set('passwordProtected', 'exclude');
+      model.get('_selectedPosts').add({ ID: 1 });
+      model.trigger('insertSelectedPosts');
+      expect(getTransformedPosts).to.have.been.calledWithMatch({
+        passwordProtected: 'exclude',
+        posts: [1],
+      });
+    });
+
     it('resets offset when fetching posts', function () {
       model.set('offset', 10);
       model.fetchAvailablePosts();
@@ -294,7 +326,9 @@ describe('Posts', function () {
       model.trigger('change');
       expect(stub.callCount).to.equal(1);
       expect(stub.getCall(0).args[0]).to.equal('blockDefaults.posts');
-      expect(stub.getCall(0).args[1]).to.deep.equal(model.toJSON());
+      expect(stub.getCall(0).args[1]).to.deep.equal(
+        _.omit(model.toJSON(), 'passwordProtected'),
+      );
     });
   });
 
@@ -399,6 +433,15 @@ describe('Posts', function () {
         var newValue = 'full';
         view.$('.mailpoet_posts_display_type').val(newValue).trigger('change');
         expect(model.get('displayType')).to.equal(newValue);
+      });
+
+      it('changes the model if password-protected posts option changes', function () {
+        var newValue = 'exclude';
+        view
+          .$('.mailpoet_posts_password_protected')
+          .val(newValue)
+          .trigger('change');
+        expect(model.get('passwordProtected')).to.equal(newValue);
       });
 
       it('changes the model if title format changes', function () {

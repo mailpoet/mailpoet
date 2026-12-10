@@ -52,6 +52,7 @@ Module.PostsBlockModel = base.BlockModel.extend({
         terms: [], // List of category and tag objects
         search: '', // Search keyword term
         inclusionType: 'include', // 'include'|'exclude'
+        passwordProtected: 'title_only', // 'title_only'|'exclude'|'full'
         displayType: 'excerpt', // 'excerpt'|'full'|'titleOnly'
         titleFormat: 'h1', // 'h1'|'h2'|'h3'|'ul'
         titleAlignment: 'left', // 'left'|'center'|'right'
@@ -137,7 +138,7 @@ Module.PostsBlockModel = base.BlockModel.extend({
       refreshTransformedPosts,
     );
     this.on(
-      'change:displayType change:titleFormat change:featuredImagePosition change:fullPostFeaturedImagePosition change:titleAlignment change:titleIsLink change:imageFullWidth change:showAuthor change:authorPrecededBy change:showCategories change:categoriesPrecededBy change:readMoreType change:readMoreText change:showDivider change:titlePosition',
+      'change:passwordProtected change:displayType change:titleFormat change:featuredImagePosition change:fullPostFeaturedImagePosition change:titleAlignment change:titleIsLink change:imageFullWidth change:showAuthor change:authorPrecededBy change:showCategories change:categoriesPrecededBy change:readMoreType change:readMoreText change:showDivider change:titlePosition',
       refreshTransformedPosts,
     );
     this.listenTo(
@@ -159,7 +160,7 @@ Module.PostsBlockModel = base.BlockModel.extend({
   fetchAvailablePosts: function () {
     var that = this;
     this.set('offset', 0);
-    CommunicationComponent.getPosts(this.toJSON())
+    CommunicationComponent.getPosts(this._getAvailablePostsQuery())
       .done(function (posts) {
         that.get('_availablePosts').reset(posts);
         that.get('_selectedPosts').reset(); // Empty out the collection
@@ -170,6 +171,11 @@ Module.PostsBlockModel = base.BlockModel.extend({
           __('Failed to fetch available posts', 'mailpoet'),
         );
       });
+  },
+  // The setting decides what happens to protected posts in the email, so the
+  // list to pick from still shows them.
+  _getAvailablePostsQuery: function () {
+    return _.omit(this.toJSON(), 'passwordProtected');
   },
   _loadMorePosts: function () {
     var that = this;
@@ -183,7 +189,7 @@ Module.PostsBlockModel = base.BlockModel.extend({
     this.set('offset', nextOffset);
     this.trigger('loadingMorePosts');
 
-    CommunicationComponent.getPosts(this.toJSON())
+    CommunicationComponent.getPosts(this._getAvailablePostsQuery())
       .done(function (posts) {
         that.get('_availablePosts').add(posts);
         that.trigger('change:_availablePosts');
@@ -615,6 +621,10 @@ PostsDisplayOptionsSettingsView = base.BlockSettingsView.extend({
       'click .mailpoet_posts_select_divider': 'showDividerSettings',
       'change .mailpoet_posts_read_more_type': 'changeReadMoreType',
       'change .mailpoet_posts_display_type': 'changeDisplayType',
+      'change .mailpoet_posts_password_protected': _.partial(
+        this.changeField,
+        'passwordProtected',
+      ),
       'change .mailpoet_posts_title_format': 'changeTitleFormat',
       'change .mailpoet_posts_title_as_links': _.partial(
         this.changeBoolField,
