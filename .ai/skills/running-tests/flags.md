@@ -16,6 +16,7 @@ Source of truth: `mailpoet/RoboFile.php` (search for `public function test*`).
 - `--enable-hpos` / `--disable-hpos` / `--enable-hpos-sync` — integration (incl. variants), acceptance (incl. multisite). Toggle WooCommerce High-Performance Order Storage for the run. Use when your change touches WC order data paths.
 - `--blockbased-theme` — acceptance only, free plugin only. Activates Twenty Twenty-Four (a block theme) instead of Twenty Twenty-One, as the “Acceptance tests (block theme)” job in `.github/workflows/checks.yml` does.
 - `--wordpress-version=<ver>` — integration, acceptance. Run against a specific WP version, including beta/RC — see [[beta-compat-test]].
+- `--gutenberg-version=<ver|latest>` — acceptance. Install the Gutenberg plugin first, as the nightly “latest Gutenberg” job does.
 - `--timeout=<seconds>` — acceptance, acceptance-multisite. Per-test timeout override.
 - `--skip-deps` — integration, acceptance (incl. multisite). Skip in-container `composer install`. The `pnpm test:integration` / `:acceptance` wrappers (and their premium variants) pass this by default.
 - `--xml[=path]` — all suites. Write JUnit XML output. Used by CI; rarely needed locally.
