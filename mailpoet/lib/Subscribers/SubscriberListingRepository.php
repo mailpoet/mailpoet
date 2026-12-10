@@ -151,6 +151,10 @@ class SubscriberListingRepository extends ListingRepository {
       // Filtering by a list keeps the column visible, so skip the queries.
       return true;
     }
+    if ($segmentIds['in']) {
+      // Only "Without a list" is left: those subscribers show no list.
+      return false;
+    }
     $segmentsTable = $this->entityManager->getClassMetadata(SegmentEntity::class)->getTableName();
     $listIds = $this->entityManager->getConnection()->createQueryBuilder()
       ->select('id')
