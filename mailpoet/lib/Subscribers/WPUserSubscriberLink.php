@@ -16,7 +16,8 @@ use MailPoet\WP\Functions as WPFunctions;
  */
 class WPUserSubscriberLink {
   private const UNCONFIRMED_OPTION = 'mailpoet_subscriber_link_unconfirmed';
-  // The sync creates the account's subscriber in the sign-up request, so well within this
+  private const OWN_SUBSCRIBER_OPTION = 'mailpoet_subscriber_link_own_subscriber';
+  // How soon after registration a subscriber counts as created at sign-up, for links without a record
   private const SIGN_UP_SECONDS = 300;
 
   /** @var WPFunctions */
@@ -42,14 +43,28 @@ class WPUserSubscriberLink {
   }
 
   /**
-   * Whether the subscriber is the user's own. Until the user confirms the address,
-   * only the subscriber created when the account signed up is. Any other one, such
-   * as a form sign-up, a guest order or an earlier account's, belongs to someone else.
+   * Records the user's own subscriber, one the sync created for the account or the one
+   * linked before the user changed to an address they haven't confirmed.
+   */
+  public function markOwnSubscriber(int $wpUserId, int $subscriberId): void {
+    $this->wp->updateUserOption($wpUserId, self::OWN_SUBSCRIBER_OPTION, $subscriberId);
+  }
+
+  /**
+   * Whether the subscriber is the user's own. Until the user confirms the address, only
+   * the recorded one is. Any other one, such as a form sign-up, a guest order or an
+   * earlier account's, belongs to someone else.
    */
   public function ownsSubscriber(\WP_User $wpUser, SubscriberEntity $subscriber): bool {
-    if (!$this->isUnconfirmed((int)$wpUser->ID)) { // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
+    $wpUserId = (int)$wpUser->ID; // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
+    if (!$this->isUnconfirmed($wpUserId)) {
       return true;
     }
+    $ownSubscriberId = $this->wp->getUserOption(self::OWN_SUBSCRIBER_OPTION, $wpUserId);
+    if (is_numeric($ownSubscriberId)) {
+      return (int)$ownSubscriberId === $subscriber->getId();
+    }
+    // Links made before the record existed (5.48.0): own only a subscriber created at sign-up
     $createdAt = $subscriber->getCreatedAt();
     // WordPress saves the registration date in UTC
     $registeredAt = date_create_immutable($wpUser->user_registered, new \DateTimeZone('UTC')); // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
@@ -87,5 +102,6 @@ class WPUserSubscriberLink {
 
   public function clear(int $wpUserId): void {
     $this->wp->deleteUserOption($wpUserId, self::UNCONFIRMED_OPTION);
+    $this->wp->deleteUserOption($wpUserId, self::OWN_SUBSCRIBER_OPTION);
   }
 }

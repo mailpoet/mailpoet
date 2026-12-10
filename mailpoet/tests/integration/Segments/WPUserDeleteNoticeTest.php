@@ -81,17 +81,21 @@ class WPUserDeleteNoticeTest extends \MailPoetTest {
   }
 
   /**
-   * @dataProvider providerSubscriberCreatedAt
+   * @dataProvider providerSubscriberOfUnconfirmedLink
    */
-  public function testItCountsOnlySubscribersOfUnconfirmedLinksThatExistedBeforeTheAccountWhenTheHardDeleteFilterIsEnabled(string $subscriberCreatedAt, bool $isCounted): void {
+  public function testItCountsOnlySubscribersTheUserDoesNotOwnWhenTheHardDeleteFilterIsEnabled(string $subscriberCreatedAt, bool $isRecordedAsOwn, bool $isCounted): void {
     // The test user registered on 2017-01-02 12:31:12
     $userId = $this->insertUser();
     $this->wpSegment->synchronizeUsers();
-    $this->diContainer->get(WPUserSubscriberLink::class)->markUnconfirmed($userId, 'user-delete-notice-test@example.com');
+    $link = $this->diContainer->get(WPUserSubscriberLink::class);
+    $link->markUnconfirmed($userId, 'user-delete-notice-test@example.com');
     $subscriber = $this->diContainer->get(SubscribersRepository::class)->findOneBy(['wpUserId' => $userId]);
     $this->assertInstanceOf(SubscriberEntity::class, $subscriber);
     $subscriber->setCreatedAt(new Carbon($subscriberCreatedAt));
     $this->entityManager->flush();
+    if ($isRecordedAsOwn) {
+      $link->markOwnSubscriber($userId, (int)$subscriber->getId());
+    }
 
     add_filter('mailpoet_delete_subscriber_on_wp_user_delete', '__return_true');
     try {
@@ -103,10 +107,12 @@ class WPUserDeleteNoticeTest extends \MailPoetTest {
     $this->assertSame($isCounted, strpos($output, 'does not delete their MailPoet subscriber') !== false);
   }
 
-  public static function providerSubscriberCreatedAt(): array {
+  public static function providerSubscriberOfUnconfirmedLink(): array {
     return [
-      'subscriber that existed before the account' => ['2016-12-01 10:00:00', true],
-      'subscriber created for the account' => ['2017-01-02 12:31:12', false],
+      'recorded as the user\'s own' => ['2020-05-01 10:00:00', true, false],
+      'no record, existed before the account' => ['2016-12-01 10:00:00', false, true],
+      'no record, created at sign-up' => ['2017-01-02 12:31:12', false, false],
+      'no record, created long after sign-up' => ['2020-05-01 10:00:00', false, true],
     ];
   }
 
