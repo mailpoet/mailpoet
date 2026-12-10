@@ -488,7 +488,12 @@ class WPTest extends \MailPoetTest {
 
   public function testItKeepsSubscriberOfUnconfirmedLinkWhenWpUserIsDeletedWithHardDeleteFilter(): void {
     $randomNumber = rand();
-    $subscriberId = (int)$this->subscriberFactory->withEmail('user-sync-test' . $randomNumber . '@example.com')->create()->getId();
+    // The test user registered on 2017-01-02, after this subscriber signed up
+    $subscriberId = (int)$this->subscriberFactory
+      ->withEmail('user-sync-test' . $randomNumber . '@example.com')
+      ->withCreatedAt(new Carbon('2016-12-01 10:00:00'))
+      ->create()
+      ->getId();
     $id = $this->insertUser($randomNumber);
     $this->wpSegment->synchronizeUser($id);
 
@@ -503,6 +508,32 @@ class WPTest extends \MailPoetTest {
     $unlinked = $this->subscribersRepository->findOneById($subscriberId);
     $this->assertInstanceOf(SubscriberEntity::class, $unlinked);
     $this->assertNull($unlinked->getWpUserId());
+  }
+
+  public function testItDeletesSubscriberCreatedForSelfRegisteredUserWithHardDeleteFilter(): void {
+    // Real time, so the subscriber isn't dated before the account the sign-up creates
+    Carbon::setTestNow();
+    $email = 'user-sync-test-self-registered' . rand() . '@example.com';
+    $this->setCurrentUser('guest', 0);
+    $id = wp_insert_user(['user_login' => 'self-registered' . rand(), 'user_email' => $email, 'user_pass' => 'password']);
+    $this->assertIsInt($id);
+    verify($this->wpUserSubscriberLink->isUnconfirmed($id))->true();
+    $subscriber = $this->subscribersRepository->findOneBy(['wpUserId' => $id]);
+    $this->assertInstanceOf(SubscriberEntity::class, $subscriber);
+    $subscriberId = $subscriber->getId();
+    $list = $this->segmentFactory->withName('Newsletter list ' . rand())->create();
+    $this->entityManager->persist(new SubscriberSegmentEntity($list, $subscriber, SubscriberEntity::STATUS_SUBSCRIBED));
+    $this->entityManager->flush();
+
+    add_filter('mailpoet_delete_subscriber_on_wp_user_delete', '__return_true');
+    try {
+      wp_delete_user($id);
+    } finally {
+      remove_filter('mailpoet_delete_subscriber_on_wp_user_delete', '__return_true');
+    }
+
+    $this->entityManager->clear();
+    $this->assertNull($this->subscribersRepository->findOneById($subscriberId));
   }
 
   public function testItTrashesSubscriberOfDeletedWpUserAgainWhenUnconfirmedLinkIsDeleted(): void {
