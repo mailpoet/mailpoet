@@ -170,9 +170,10 @@ class WP {
     // Delete
     if (in_array($currentFilter, ['delete_user', 'deleted_user', 'remove_user_from_blog'])) {
       $isLinkUnconfirmed = $this->wpUserSubscriberLink->isUnconfirmed($wpUserId);
+      $ownsSubscriber = $subscriber instanceof SubscriberEntity && $this->wpUserSubscriberLink->ownsSubscriber($wpUser, $subscriber);
       $this->wpUserSubscriberLink->clear($wpUserId);
       if ($subscriber instanceof SubscriberEntity) {
-        $this->unlinkSubscriberFromWpUser($subscriber, $wpUser, $isLinkUnconfirmed);
+        $this->unlinkSubscriberFromWpUser($subscriber, $wpUser, $isLinkUnconfirmed, $ownsSubscriber);
       }
       return;
     }
@@ -190,17 +191,11 @@ class WP {
     });
   }
 
-  private function unlinkSubscriberFromWpUser(SubscriberEntity $subscriber, \WP_User $wpUser, bool $isLinkUnconfirmed = false): void {
-    // The account never confirmed the subscriber's address, so only the link
-    // and the lists it added are undone. The subscriber's status stays.
-    if ($isLinkUnconfirmed) {
-      $this->releaseSubscriber($subscriber);
-      return;
-    }
-
+  private function unlinkSubscriberFromWpUser(SubscriberEntity $subscriber, \WP_User $wpUser, bool $isLinkUnconfirmed, bool $ownsSubscriber): void {
     // Backwards-compat escape hatch for sites that need the legacy hard-delete behavior
     // (e.g. GDPR-driven account deletion flows). Returning true reproduces pre-STOMAIL-8018 behavior.
-    $hardDelete = (bool)$this->wp->applyFilters(
+    // Someone else's subscriber is never deleted with the account.
+    $hardDelete = $ownsSubscriber && (bool)$this->wp->applyFilters(
       'mailpoet_delete_subscriber_on_wp_user_delete',
       false,
       $subscriber,
@@ -208,6 +203,13 @@ class WP {
     );
     if ($hardDelete) {
       $this->deleteSubscriber($subscriber);
+      return;
+    }
+
+    // The account never confirmed the subscriber's address, so only the link
+    // and the lists it added are undone. The subscriber's status stays.
+    if ($isLinkUnconfirmed) {
+      $this->releaseSubscriber($subscriber);
       return;
     }
 
