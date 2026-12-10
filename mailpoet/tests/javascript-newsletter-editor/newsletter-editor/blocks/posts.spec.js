@@ -243,6 +243,8 @@ describe('Posts', function () {
       var getPosts = sandbox
         .stub(CommunicationComponent, 'getPosts')
         .returns(jQuery.Deferred());
+      // Keeps the delayed preview refresh from firing during a later test.
+      sandbox.useFakeTimers();
       model.set({ passwordProtected: 'exclude', amount: 1 });
       model.fetchAvailablePosts();
       model.set('_availablePosts', new Backbone.Collection([{}]));
@@ -260,6 +262,8 @@ describe('Posts', function () {
       var getTransformedPosts = sandbox
         .stub(CommunicationComponent, 'getTransformedPosts')
         .returns(jQuery.Deferred());
+      // Keeps the delayed preview refresh from firing during a later test.
+      sandbox.useFakeTimers();
       new Backbone.Collection([model]); // eslint-disable-line no-new
       model.set('passwordProtected', 'exclude');
       model.get('_selectedPosts').add({ ID: 1 });
