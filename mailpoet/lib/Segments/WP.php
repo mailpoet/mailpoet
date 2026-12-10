@@ -376,7 +376,7 @@ class WP {
       if ($isAddressUnconfirmed) {
         $this->wpUserSubscriberLink->markUnconfirmed($wpUserId, $wpUser->user_email); // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
         if ($subscriber instanceof SubscriberEntity) {
-          $this->wpUserSubscriberLink->forgetOwnSubscriberUnless($wpUserId, (int)$subscriber->getId());
+          $this->wpUserSubscriberLink->markLinkedToExistingSubscriber($wpUserId);
         }
       } else {
         $this->wpUserSubscriberLink->clear($wpUserId);
@@ -741,6 +741,7 @@ class WP {
     foreach ($linkingUsers as $linkingUser) {
       if (is_numeric($linkingUser['id']) && is_string($linkingUser['email'])) {
         $this->wpUserSubscriberLink->markUnconfirmed((int)$linkingUser['id'], $linkingUser['email']);
+        $this->wpUserSubscriberLink->markLinkedToExistingSubscriber((int)$linkingUser['id']);
       }
     }
 

@@ -43,26 +43,30 @@ class WPUserSubscriberLink {
   }
 
   /**
-   * Records the user's own subscriber, one the sync created for the account or the one
+   * Adds to the user's own subscribers: one the sync created for the account, or the one
    * linked before the user changed to an address they haven't confirmed.
    */
   public function markOwnSubscriber(int $wpUserId, int $subscriberId): void {
-    $this->wp->updateUserOption($wpUserId, self::OWN_SUBSCRIBER_OPTION, $subscriberId);
+    $ownSubscriberIds = $this->getOwnSubscriberIds($wpUserId) ?? [];
+    if (!in_array($subscriberId, $ownSubscriberIds, true)) {
+      $ownSubscriberIds[] = $subscriberId;
+    }
+    $this->wp->updateUserOption($wpUserId, self::OWN_SUBSCRIBER_OPTION, $ownSubscriberIds);
   }
 
   /**
-   * Drops the record when the user links to another subscriber the sync didn't create.
+   * Starts an empty list for a user linked to a subscriber that was already there, so the
+   * check for links made by 5.48.0 doesn't apply to them.
    */
-  public function forgetOwnSubscriberUnless(int $wpUserId, int $subscriberId): void {
-    $ownSubscriberId = $this->wp->getUserOption(self::OWN_SUBSCRIBER_OPTION, $wpUserId);
-    if (is_numeric($ownSubscriberId) && (int)$ownSubscriberId !== $subscriberId) {
-      $this->wp->deleteUserOption($wpUserId, self::OWN_SUBSCRIBER_OPTION);
+  public function markLinkedToExistingSubscriber(int $wpUserId): void {
+    if ($this->getOwnSubscriberIds($wpUserId) === null) {
+      $this->wp->updateUserOption($wpUserId, self::OWN_SUBSCRIBER_OPTION, []);
     }
   }
 
   /**
    * Whether the subscriber is the user's own. Until the user confirms the address, only
-   * the recorded one is. Any other one, such as a form sign-up, a guest order or an
+   * the recorded ones are. Any other one, such as a form sign-up, a guest order or an
    * earlier account's, belongs to someone else.
    */
   public function ownsSubscriber(\WP_User $wpUser, SubscriberEntity $subscriber): bool {
@@ -70,9 +74,9 @@ class WPUserSubscriberLink {
     if (!$this->isUnconfirmed($wpUserId)) {
       return true;
     }
-    $ownSubscriberId = $this->wp->getUserOption(self::OWN_SUBSCRIBER_OPTION, $wpUserId);
-    if (is_numeric($ownSubscriberId)) {
-      return (int)$ownSubscriberId === $subscriber->getId();
+    $ownSubscriberIds = $this->getOwnSubscriberIds($wpUserId);
+    if ($ownSubscriberIds !== null) {
+      return in_array($subscriber->getId(), $ownSubscriberIds, true);
     }
     // Links made before the record existed (5.48.0): own only a subscriber created at sign-up
     $createdAt = $subscriber->getCreatedAt();
@@ -108,6 +112,19 @@ class WPUserSubscriberLink {
   public function getUnconfirmedMetaKey(): string {
     global $wpdb;
     return $wpdb->get_blog_prefix() . self::UNCONFIRMED_OPTION;
+  }
+
+  /**
+   * @return int[]|null Null for a link made before the list existed.
+   */
+  private function getOwnSubscriberIds(int $wpUserId): ?array {
+    $ownSubscriberIds = $this->wp->getUserOption(self::OWN_SUBSCRIBER_OPTION, $wpUserId);
+    if (!is_array($ownSubscriberIds)) {
+      return null;
+    }
+    return array_map(function ($id): int {
+      return is_numeric($id) ? (int)$id : 0;
+    }, $ownSubscriberIds);
   }
 
   public function getOwnSubscriberMetaKey(): string {
