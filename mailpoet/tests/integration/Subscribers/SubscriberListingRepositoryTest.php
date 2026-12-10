@@ -180,6 +180,26 @@ class SubscriberListingRepositoryTest extends \MailPoetTest {
     verify($this->repository->hasSubscribersInSeveralLists(new ListingDefinition('all', ['segment_in' => [$newsletter->getId()]])))->true();
   }
 
+  public function testItKnowsWithoutQueriesThatTheWithoutAListFilterShowsNoLists() {
+    $this->segmentRepository->createOrUpdate('Newsletter');
+    $this->segmentRepository->createOrUpdate('Offers');
+    $this->entityManager->flush();
+
+    $logger = new DebugStack();
+    $configuration = $this->entityManager->getConnection()->getConfiguration();
+    $previousLogger = $configuration->getSQLLogger();
+    $configuration->setSQLLogger($logger);
+    try {
+      $result = $this->repository->hasSubscribersInSeveralLists(
+        new ListingDefinition('all', ['segment_in' => [SubscriberListingRepository::FILTER_WITHOUT_LIST]])
+      );
+    } finally {
+      $configuration->setSQLLogger($previousLogger);
+    }
+    verify($result)->false();
+    verify($logger->queries)->arrayCount(0);
+  }
+
   public function testFilterOptionCountsUseTheLocaleThousandsSeparator() {
     $this->originalThousandsSeparator = $this->setThousandsSeparator('.');
     $segment = $this->segmentRepository->createOrUpdate('Big List');
