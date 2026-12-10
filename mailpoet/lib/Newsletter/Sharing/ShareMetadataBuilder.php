@@ -226,6 +226,8 @@ class ShareMetadataBuilder {
       . 'if(!shareButton||shareButton.dataset.mailpoetShareBound){return;}shareButton.dataset.mailpoetShareBound="1";'
       . 'shareButton.addEventListener("click",function(){if(!navigator.share){openDialog(dialog);return;}navigator.share({title:shareButton.getAttribute("data-mailpoet-web-share-title"),url:shareButton.getAttribute("data-mailpoet-web-share")}).catch(function(error){if(!error||error.name!=="AbortError"){openDialog(dialog);}});});'
       . 'if(closeButton&&dialog){closeButton.addEventListener("click",function(){closeDialog(dialog);});}'
+      // Without showModal() the browser doesn't close the panel on Escape, so do it here.
+      . 'if(dialog){dialog.addEventListener("keydown",function(event){if(event.key==="Escape"&&typeof dialog.showModal!=="function"){closeDialog(dialog);shareButton.focus();}});}'
       . '}'
       . 'for(var j=0;j<hosts.length;j++){bindHost(hosts[j]);}'
       // Promote each host into its own shadow root so email styles can\'t leak in or out.
