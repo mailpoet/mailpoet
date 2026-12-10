@@ -565,6 +565,36 @@ class WPTest extends \MailPoetTest {
     $this->assertNull($this->subscribersRepository->findOneById($subscriberId));
   }
 
+  public function testItDeletesSignUpSubscriberAfterUserChangesAddressAndBackWithHardDeleteFilter(): void {
+    Carbon::setTestNow();
+    $randomNumber = rand();
+    $email = 'signed-up' . $randomNumber . '@example.com';
+    $this->setCurrentUser('guest', 0);
+    $id = wp_insert_user(['user_login' => 'self-registered' . $randomNumber, 'user_email' => $email, 'user_pass' => 'password']);
+    $this->assertIsInt($id);
+    $signUpSubscriber = $this->subscribersRepository->findOneBy(['wpUserId' => $id]);
+    $this->assertInstanceOf(SubscriberEntity::class, $signUpSubscriber);
+    $signUpSubscriberId = $signUpSubscriber->getId();
+    $this->setCurrentUser('self', $id);
+    wp_update_user(['ID' => $id, 'user_email' => 'new-address' . $randomNumber . '@example.com']);
+    wp_update_user(['ID' => $id, 'user_email' => $email]);
+    $this->entityManager->clear();
+    $linked = $this->subscribersRepository->findOneBy(['wpUserId' => $id]);
+    $this->assertInstanceOf(SubscriberEntity::class, $linked);
+    $this->assertSame($signUpSubscriberId, $linked->getId());
+    $this->setCurrentUser('admin', $id);
+
+    add_filter('mailpoet_delete_subscriber_on_wp_user_delete', '__return_true');
+    try {
+      wp_delete_user($id);
+    } finally {
+      remove_filter('mailpoet_delete_subscriber_on_wp_user_delete', '__return_true');
+    }
+
+    $this->entityManager->clear();
+    $this->assertNull($this->subscribersRepository->findOneById($signUpSubscriberId));
+  }
+
   public function testItDeletesOwnSubscriberWaitingOnNewAddressWithHardDeleteFilter(): void {
     $randomNumber = rand();
     $id = $this->insertUser($randomNumber);

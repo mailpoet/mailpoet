@@ -375,6 +375,9 @@ class WP {
       }
       if ($isAddressUnconfirmed) {
         $this->wpUserSubscriberLink->markUnconfirmed($wpUserId, $wpUser->user_email); // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
+        if ($subscriber instanceof SubscriberEntity) {
+          $this->wpUserSubscriberLink->forgetOwnSubscriberUnless($wpUserId, (int)$subscriber->getId());
+        }
       } else {
         $this->wpUserSubscriberLink->clear($wpUserId);
       }
