@@ -7,7 +7,9 @@ use MailPoet\Entities\SubscriberEntity;
 use MailPoet\Entities\SubscriberSegmentEntity;
 use MailPoet\Segments\WP;
 use MailPoet\Segments\WPUserDeleteNotice;
+use MailPoet\Subscribers\SubscribersRepository;
 use MailPoet\Subscribers\WPUserSubscriberLink;
+use MailPoetVendor\Carbon\Carbon;
 
 class WPUserDeleteNoticeTest extends \MailPoetTest {
   /** @var WPUserDeleteNotice */
@@ -78,10 +80,18 @@ class WPUserDeleteNoticeTest extends \MailPoetTest {
     $this->assertSame('', $output);
   }
 
-  public function testItCountsSubscriberOfUnconfirmedLinkAsKeptWhenTheHardDeleteFilterIsEnabled(): void {
+  /**
+   * @dataProvider providerSubscriberCreatedAt
+   */
+  public function testItCountsOnlySubscribersOfUnconfirmedLinksThatExistedBeforeTheAccountWhenTheHardDeleteFilterIsEnabled(string $subscriberCreatedAt, bool $isCounted): void {
+    // The test user registered on 2017-01-02 12:31:12
     $userId = $this->insertUser();
     $this->wpSegment->synchronizeUsers();
     $this->diContainer->get(WPUserSubscriberLink::class)->markUnconfirmed($userId, 'user-delete-notice-test@example.com');
+    $subscriber = $this->diContainer->get(SubscribersRepository::class)->findOneBy(['wpUserId' => $userId]);
+    $this->assertInstanceOf(SubscriberEntity::class, $subscriber);
+    $subscriber->setCreatedAt(new Carbon($subscriberCreatedAt));
+    $this->entityManager->flush();
 
     add_filter('mailpoet_delete_subscriber_on_wp_user_delete', '__return_true');
     try {
@@ -90,7 +100,14 @@ class WPUserDeleteNoticeTest extends \MailPoetTest {
       remove_filter('mailpoet_delete_subscriber_on_wp_user_delete', '__return_true');
     }
 
-    $this->assertStringContainsString('does not delete their MailPoet subscriber', $output);
+    $this->assertSame($isCounted, strpos($output, 'does not delete their MailPoet subscriber') !== false);
+  }
+
+  public static function providerSubscriberCreatedAt(): array {
+    return [
+      'subscriber that existed before the account' => ['2016-12-01 10:00:00', true],
+      'subscriber created for the account' => ['2017-01-02 12:31:12', false],
+    ];
   }
 
   public function testItRendersNothingWithoutUserIds(): void {

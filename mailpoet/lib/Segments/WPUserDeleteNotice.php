@@ -125,8 +125,9 @@ class WPUserDeleteNotice {
       if ($wpUserId === null) {
         continue;
       }
-      // Never deleted, only unlinked, see WP::unlinkSubscriberFromWpUser()
-      if ($this->wpUserSubscriberLink->isUnconfirmed($wpUserId)) {
+      // Someone else's subscriber is never deleted, only unlinked, see WP::unlinkSubscriberFromWpUser()
+      $wpUser = $this->wp->getUserdata($wpUserId);
+      if (!$wpUser instanceof \WP_User || !$this->wpUserSubscriberLink->ownsSubscriber($wpUser, $subscriber)) {
         $count++;
         continue;
       }
