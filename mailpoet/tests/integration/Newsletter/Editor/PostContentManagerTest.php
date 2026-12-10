@@ -2,6 +2,7 @@
 
 namespace MailPoet\Test\Newsletter\Editor;
 
+use MailPoet\Newsletter\BlockPostQuery;
 use MailPoet\Newsletter\Editor\PostContentManager;
 use MailPoet\WooCommerce\Helper as WooCommerceHelper;
 use MailPoet\WP\Functions as WPFunctions;
@@ -368,6 +369,35 @@ EOT;
     } finally {
       remove_filter('mailpoet_newsletter_show_password_protected_post_content', $filter, 10);
     }
+  }
+
+  public function testItReturnsContentForPasswordProtectedPostsWhenBlockTreatsThemLikeOtherPosts(): void {
+    $postId = wp_insert_post([
+      'post_title' => 'Protected post',
+      'post_content' => '<p>Protected body</p>',
+      'post_status' => 'publish',
+      'post_password' => 'secret',
+    ]);
+    $this->postIds[] = $postId;
+    $post = get_post($postId);
+
+    verify($this->postContent->getContent($post, 'full', BlockPostQuery::PASSWORD_PROTECTED_FULL))->equals('<p>Protected body</p>');
+    verify($this->postContent->getContent($post, 'excerpt', BlockPostQuery::PASSWORD_PROTECTED_FULL))->stringContainsString('Protected body');
+    verify($this->postContent->getContent($post, 'titleOnly', BlockPostQuery::PASSWORD_PROTECTED_FULL))->equals('');
+    verify($this->postContent->getContent($post, 'full'))->equals('');
+  }
+
+  public function testItReturnsManualExcerptOfPasswordProtectedPostWhenBlockTreatsThemLikeOtherPosts(): void {
+    $postId = wp_insert_post([
+      'post_title' => 'Protected post',
+      'post_content' => '<p>Protected body</p>',
+      'post_excerpt' => 'Protected excerpt',
+      'post_status' => 'publish',
+      'post_password' => 'secret',
+    ]);
+    $this->postIds[] = $postId;
+
+    verify($this->postContent->getContent(get_post($postId), 'excerpt', BlockPostQuery::PASSWORD_PROTECTED_FULL))->equals('Protected excerpt');
   }
 
   public function _after() {
