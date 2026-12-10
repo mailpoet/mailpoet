@@ -199,7 +199,8 @@ class SubscriberListingRepository extends ListingRepository {
 
   /**
    * A query for the first row of the filtered listing that MySQL stops after
-   * COLUMN_CHECK_TIME_LIMIT_MS, so a column check can't slow down the page.
+   * COLUMN_CHECK_TIME_LIMIT_MS (MariaDB: see fetchFirstWithinTimeLimit), so a
+   * column check can't slow down the page.
    */
   private function createFilteredSubscribersQuery(ListingDefinition $definition, string $select): DBALQueryBuilder {
     $this->definition = $definition;
