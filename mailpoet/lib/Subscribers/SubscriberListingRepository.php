@@ -18,6 +18,7 @@ use MailPoet\Subscribers\Statistics\SubscriberStatisticsRepository;
 use MailPoet\Util\Helpers;
 use MailPoet\WP\Functions as WPFunctions;
 use MailPoetVendor\Doctrine\DBAL\ArrayParameterType;
+use MailPoetVendor\Doctrine\DBAL\Exception\DriverException;
 use MailPoetVendor\Doctrine\DBAL\ParameterType;
 use MailPoetVendor\Doctrine\DBAL\Query\QueryBuilder as DBALQueryBuilder;
 use MailPoetVendor\Doctrine\ORM\EntityManager;
@@ -28,6 +29,8 @@ class SubscriberListingRepository extends ListingRepository {
   use ListingDateRangeFilterTrait;
 
   public const FILTER_WITHOUT_LIST = 'without-list';
+  // Column checks (has_tags, has_several_lists) must not slow down the page.
+  private const COLUMN_CHECK_TIME_LIMIT_MS = 200;
 
   const DEFAULT_SORT_BY = 'createdAt';
   private const NORMALIZED_FILTERS_CACHE_SIZE = 8;
@@ -131,9 +134,10 @@ class SubscriberListingRepository extends ListingRepository {
     if ($connection->executeQuery("SELECT 1 FROM $subscriberTagsTable LIMIT 1")->fetchOne() === false) {
       return false;
     }
-    $query = $this->createFilteredSubscribersQuery($definition);
+    $query = $this->createFilteredSubscribersQuery($definition, '1');
     $query->join('s', $subscriberTagsTable, 'mpt', 'mpt.subscriber_id = s.id');
-    return $query->executeQuery()->fetchOne() !== false;
+    // Out of time counts as a tag found: the column stays visible.
+    return $this->fetchFirstWithinTimeLimit($query) !== false;
   }
 
   /**
@@ -142,7 +146,8 @@ class SubscriberListingRepository extends ListingRepository {
    * otherwise whether the filtered listing (every page) is subscribed to more
    * than one list. Counts only what the column shows: subscribed memberships
    * of lists that are not deleted. Two queries at most, each stopping at its
-   * first match: find one list, then any other list.
+   * first match: find one list, then any other list. A check that runs out
+   * of time counts as several lists, so the column stays visible.
    */
   public function hasSubscribersInSeveralLists(ListingDefinition $definition): bool {
     $this->normalizedFilters = [];
@@ -168,30 +173,55 @@ class SubscriberListingRepository extends ListingRepository {
       return false;
     }
     $firstListId = $this->findSubscribedListId($definition, $listIds, null);
-    return $firstListId !== null && $this->findSubscribedListId($definition, $listIds, $firstListId) !== null;
+    if ($firstListId === null || $firstListId === false) {
+      return $firstListId === false;
+    }
+    return $this->findSubscribedListId($definition, $listIds, $firstListId) !== null;
   }
 
   /**
    * @param mixed[] $listIds
+   * @return int|false|null The list ID, null when none matches, false when the query ran out of time
    */
-  private function findSubscribedListId(ListingDefinition $definition, array $listIds, ?int $excludedListId): ?int {
+  private function findSubscribedListId(ListingDefinition $definition, array $listIds, ?int $excludedListId) {
     $subscriberSegmentsTable = $this->entityManager->getClassMetadata(SubscriberSegmentEntity::class)->getTableName();
     $listIds = array_values(array_diff(array_map([$this, 'toInt'], $listIds), [$excludedListId]));
-    $query = $this->createFilteredSubscribersQuery($definition)
-      ->select('mps.segment_id')
+    $query = $this->createFilteredSubscribersQuery($definition, 'mps.segment_id')
       ->join('s', $subscriberSegmentsTable, 'mps', 'mps.subscriber_id = s.id AND mps.status = :column_list_status AND mps.segment_id IN (:column_list_ids)')
       ->setParameter('column_list_status', SubscriberEntity::STATUS_SUBSCRIBED)
       ->setParameter('column_list_ids', $listIds, ArrayParameterType::INTEGER);
-    $listId = $query->executeQuery()->fetchOne();
+    $listId = $this->fetchFirstWithinTimeLimit($query);
+    if ($listId === null) {
+      return false;
+    }
     return $listId === false ? null : $this->toInt($listId);
   }
 
-  private function createFilteredSubscribersQuery(ListingDefinition $definition): DBALQueryBuilder {
+  /**
+   * A query for the first row of the filtered listing that MySQL stops after
+   * COLUMN_CHECK_TIME_LIMIT_MS, so a column check can't slow down the page.
+   */
+  private function createFilteredSubscribersQuery(ListingDefinition $definition, string $select): DBALQueryBuilder {
     $this->definition = $definition;
     $this->normalizedFilters = [];
-    $query = $this->createDbalSubscribersQuery('1');
+    $query = $this->createDbalSubscribersQuery(sprintf('/*+ MAX_EXECUTION_TIME(%d) */ %s', self::COLUMN_CHECK_TIME_LIMIT_MS, $select));
     $this->applyDbalListingConstraints($query, $definition, false);
     return $query->setMaxResults(1);
+  }
+
+  /**
+   * @return mixed The first value, false when there is no row, null when the query ran out of time
+   */
+  private function fetchFirstWithinTimeLimit(DBALQueryBuilder $query) {
+    try {
+      return $query->executeQuery()->fetchOne();
+    } catch (DriverException $e) {
+      // MySQL 3024 and MariaDB 1969: the statement ran out of time.
+      if (in_array($e->getCode(), [3024, 1969], true)) {
+        return null;
+      }
+      throw $e;
+    }
   }
 
   public function getActionableIds(ListingDefinition $definition): array {
