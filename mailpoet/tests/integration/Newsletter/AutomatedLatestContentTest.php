@@ -160,4 +160,65 @@ class AutomatedLatestContentTest extends \MailPoetTest {
     $posts = $this->alc->getPosts(new BlockPostQuery(['args' => ['contentType' => 'product', 'posts' => $this->postIds]]));
     verify(array_column($posts, 'post_title'))->arrayContains('Published product');
   }
+
+  public function testItRendersPasswordProtectedPostContentPerBlockSetting() {
+    $postId = wp_insert_post([
+      'post_title' => 'Protected post',
+      'post_content' => 'Protected body',
+      'post_status' => 'publish',
+      'post_password' => 'secret',
+    ]);
+    $this->postIds[] = $postId;
+    $posts = [get_post($postId)];
+    $block = [
+      'type' => 'automatedLatestContentLayout',
+      'withLayout' => true,
+      'contentType' => 'post',
+      'displayType' => 'excerpt',
+      'titleFormat' => 'h2',
+      'titleAlignment' => 'left',
+      'titleIsLink' => false,
+      'imageFullWidth' => false,
+      'titlePosition' => 'abovePost',
+      'featuredImagePosition' => 'none',
+      'fullPostFeaturedImagePosition' => 'none',
+      'showAuthor' => 'no',
+      'showCategories' => 'no',
+      'readMoreType' => 'link',
+      'readMoreText' => 'Read more',
+      'sortBy' => 'newest',
+      'showDivider' => false,
+    ];
+
+    $rendered = (string)json_encode($this->alc->transformPosts($block, $posts));
+    verify($rendered)->stringContainsString('Protected post');
+    verify($rendered)->stringNotContainsString('Protected body');
+
+    $rendered = (string)json_encode($this->alc->transformPosts($block + ['passwordProtected' => BlockPostQuery::PASSWORD_PROTECTED_FULL], $posts));
+    verify($rendered)->stringContainsString('Protected body');
+  }
+
+  public function testItLeavesOutPasswordProtectedPostsWhenTheBlockSaysSo() {
+    $this->postIds[] = wp_insert_post([
+      'post_title' => 'Protected post',
+      'post_status' => 'publish',
+      'post_password' => 'secret',
+    ]);
+    $this->postIds[] = wp_insert_post([
+      'post_title' => 'Public post',
+      'post_status' => 'publish',
+    ]);
+
+    // The Posts block sends the IDs the user picked, the ALC block only its filters.
+    foreach ([['posts' => $this->postIds], []] as $selection) {
+      $args = $selection + ['contentType' => 'post', 'amount' => 10];
+      $titles = array_column($this->alc->getPosts(new BlockPostQuery(['args' => $args])), 'post_title');
+      verify($titles)->arrayContains('Protected post');
+
+      $args['passwordProtected'] = BlockPostQuery::PASSWORD_PROTECTED_EXCLUDE;
+      $titles = array_column($this->alc->getPosts(new BlockPostQuery(['args' => $args])), 'post_title');
+      verify($titles)->arrayContains('Public post');
+      verify($titles)->arrayNotContains('Protected post');
+    }
+  }
 }
