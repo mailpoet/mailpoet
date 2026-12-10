@@ -53,16 +53,6 @@ const recipientCountField: Field = {
   component: withBoundary(RecipientCount),
 };
 
-export const SendToField: Field = {
-  name: 'send-to',
-  label: __('Send to', 'mailpoet'),
-  tip: __(
-    'Subscribers in multiple lists will only receive one email.',
-    'mailpoet',
-  ),
-  fields: baseFields,
-};
-
 function AllSubscribers() {
   return <p>{__('All subscribers', 'mailpoet')}</p>;
 }
@@ -77,7 +67,18 @@ export const AllSubscribersSendToField: Field = {
       type: 'reactComponent',
       component: withBoundary(AllSubscribers),
     },
+    recipientCountField,
   ],
+};
+
+export const SendToField: Field = {
+  name: 'send-to',
+  label: __('Send to', 'mailpoet'),
+  tip: __(
+    'Subscribers in multiple lists will only receive one email.',
+    'mailpoet',
+  ),
+  fields: baseFields,
 };
 
 export const SendToFieldWithCount: Field = {
