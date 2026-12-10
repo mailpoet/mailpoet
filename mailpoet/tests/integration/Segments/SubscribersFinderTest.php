@@ -9,6 +9,7 @@ use MailPoet\Entities\SegmentEntity;
 use MailPoet\Entities\SubscriberEntity;
 use MailPoet\InvalidStateException;
 use MailPoet\Newsletter\Sending\ScheduledTaskSubscribersRepository;
+use MailPoet\Subscribers\Source;
 use MailPoet\Subscribers\SubscriberSegmentRepository;
 use MailPoet\Subscribers\SubscribersRepository;
 use MailPoet\Test\DataFactories\DynamicSegment;
@@ -312,6 +313,18 @@ class SubscribersFinderTest extends \MailPoetTest {
     $this->diContainer->get(SubscribersRepository::class)->bulkRemoveFromAllSegments([(int)$subscriber->getId()]);
 
     verify($this->subscribersFinder->findAllSubscribers([(int)$subscriber->getId()]))->equals([(int)$subscriber->getId()]);
+  }
+
+  public function testItLeavesOutGuestsTheWooCommerceSyncHasNotPutOnTheirListYet(): void {
+    $wooCommerceList = (new SegmentFactory())->withType(SegmentEntity::TYPE_WC_USERS)->create();
+    $guestMidSync = (new SubscriberFactory())->withIsWooCommerceUser()->withSource(Source::WOOCOMMERCE_USER)->create();
+    $subscribedCustomer = (new SubscriberFactory())->withIsWooCommerceUser()->withSource(Source::WOOCOMMERCE_USER)->withSegments([$wooCommerceList])->create();
+    $earlierSubscriberWhoBought = (new SubscriberFactory())->withIsWooCommerceUser()->withSource(Source::API)->create();
+    $ids = [(int)$guestMidSync->getId(), (int)$subscribedCustomer->getId(), (int)$earlierSubscriberWhoBought->getId()];
+
+    $found = $this->subscribersFinder->findAllSubscribers($ids);
+
+    verify($found)->equalsCanonicalizing([(int)$subscribedCustomer->getId(), (int)$earlierSubscriberWhoBought->getId()]);
   }
 
   private function removeListRow(string $removal, SubscriberEntity $subscriber): void {

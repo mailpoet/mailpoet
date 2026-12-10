@@ -10,6 +10,7 @@ use MailPoet\Entities\SubscriberEntity;
 use MailPoet\Entities\SubscriberSegmentEntity;
 use MailPoet\InvalidStateException;
 use MailPoet\Newsletter\Sending\ScheduledTaskSubscribersRepository;
+use MailPoet\Subscribers\Source;
 use MailPoetVendor\Doctrine\DBAL\ArrayParameterType;
 use MailPoetVendor\Doctrine\DBAL\ParameterType;
 use MailPoetVendor\Doctrine\DBAL\Query\QueryBuilder;
@@ -174,7 +175,9 @@ class SubscribersFinder {
   /**
    * "All subscribers": everyone with the subscribed status, including people on no list,
    * but not people who unsubscribed from every list they were on, even after those
-   * list rows were deleted.
+   * list rows were deleted. Guests created by the WooCommerce customer sync count
+   * only through a subscribed membership: the sync adds them as subscribed with no
+   * list first and sets their list and status only in its last batch.
    */
   private function createAllSubscribersQueryBuilder(): QueryBuilder {
     $subscriberTable = $this->entityManager->getClassMetadata(SubscriberEntity::class)->getTableName();
@@ -185,10 +188,11 @@ class SubscribersFinder {
       ->where('subscribers.deleted_at IS NULL')
       ->andWhere('subscribers.status = :all_subscribers_status')
       ->andWhere(
-        "(subscribers.unsubscribed_from_all_lists = 0 AND NOT EXISTS (SELECT 1 FROM $subscriberSegmentTable any_relation WHERE any_relation.subscriber_id = subscribers.id))"
+        "(subscribers.unsubscribed_from_all_lists = 0 AND NOT (subscribers.is_woocommerce_user = 1 AND subscribers.source = :all_subscribers_sync_source) AND NOT EXISTS (SELECT 1 FROM $subscriberSegmentTable any_relation WHERE any_relation.subscriber_id = subscribers.id))"
         . " OR EXISTS (SELECT 1 FROM $subscriberSegmentTable subscribed_relation WHERE subscribed_relation.subscriber_id = subscribers.id AND subscribed_relation.status = :all_subscribers_status)"
       )
-      ->setParameter('all_subscribers_status', SubscriberEntity::STATUS_SUBSCRIBED, ParameterType::STRING);
+      ->setParameter('all_subscribers_status', SubscriberEntity::STATUS_SUBSCRIBED, ParameterType::STRING)
+      ->setParameter('all_subscribers_sync_source', Source::WOOCOMMERCE_USER, ParameterType::STRING);
   }
 
   /**
