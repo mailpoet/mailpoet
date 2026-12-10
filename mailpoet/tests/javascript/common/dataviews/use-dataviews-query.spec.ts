@@ -1,4 +1,7 @@
-import { getClampedPage } from '../../../../assets/js/src/common/dataviews/use-dataviews-query';
+import {
+  getClampedPage,
+  mergeListingMeta,
+} from '../../../../assets/js/src/common/dataviews/use-dataviews-query';
 
 describe('useDataViewsQuery getClampedPage', () => {
   it('returns null when the requested page exists', () => {
@@ -11,5 +14,35 @@ describe('useDataViewsQuery getClampedPage', () => {
     expect(getClampedPage(5, 1)).to.equal(1);
     expect(getClampedPage(4, 3)).to.equal(3);
     expect(getClampedPage(2, 0)).to.equal(1);
+  });
+});
+
+describe('useDataViewsQuery mergeListingMeta', () => {
+  it('keeps the column checks when a page change does not send them', () => {
+    expect(
+      mergeListingMeta(
+        { count: 40, pages: 2, has_tags: true, has_several_lists: false },
+        { count: 40, pages: 2 },
+      ),
+    ).to.deep.equal({
+      count: 40,
+      pages: 2,
+      has_tags: true,
+      has_several_lists: false,
+    });
+  });
+
+  it('takes new column checks when a filter change sends them', () => {
+    expect(
+      mergeListingMeta(
+        { count: 40, pages: 2, has_tags: true, has_several_lists: true },
+        { count: 3, pages: 1, has_tags: false, has_several_lists: false },
+      ),
+    ).to.deep.equal({
+      count: 3,
+      pages: 1,
+      has_tags: false,
+      has_several_lists: false,
+    });
   });
 });

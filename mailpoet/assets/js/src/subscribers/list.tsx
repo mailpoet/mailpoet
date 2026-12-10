@@ -768,6 +768,7 @@ function SubscriberList() {
   } = useDataViewsQuery<Subscriber>({
     initialView,
     load,
+    columnMeta: true,
     extraParams: (currentView) => ({
       ...filterToExtraParams(
         viewFiltersToRequestFilter(currentView.filters, {

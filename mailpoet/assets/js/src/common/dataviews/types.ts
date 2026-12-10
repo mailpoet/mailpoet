@@ -10,6 +10,8 @@ export type ListingQueryParams = {
   search?: string;
   group?: string;
   filter?: Record<string, unknown>;
+  // Ask for the column checks in `meta` (see useDataViewsQuery's columnMeta).
+  column_meta?: 1;
 };
 
 export type ListingMeta = {

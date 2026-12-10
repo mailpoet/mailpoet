@@ -107,6 +107,7 @@ function FormListComponent(): JSX.Element {
   } = useDataViewsQuery<FormListingItem>({
     initialView,
     load,
+    columnMeta: true,
     extraParams: (currentView) =>
       filterToExtraParams(viewFiltersToRequestFilter(currentView.filters)),
   });

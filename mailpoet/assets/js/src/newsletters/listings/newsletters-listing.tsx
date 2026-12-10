@@ -316,6 +316,7 @@ export function NewslettersListing({
   } = useDataViewsQuery<NewsletterListingItem>({
     initialView,
     load,
+    columnMeta: true,
     extraParams: (currentView) =>
       filterToExtraParams(toRequestFilter(currentView.filters)),
   });
