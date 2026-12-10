@@ -51,6 +51,16 @@ class WPUserSubscriberLink {
   }
 
   /**
+   * Drops the record when the user links to another subscriber the sync didn't create.
+   */
+  public function forgetOwnSubscriberUnless(int $wpUserId, int $subscriberId): void {
+    $ownSubscriberId = $this->wp->getUserOption(self::OWN_SUBSCRIBER_OPTION, $wpUserId);
+    if (is_numeric($ownSubscriberId) && (int)$ownSubscriberId !== $subscriberId) {
+      $this->wp->deleteUserOption($wpUserId, self::OWN_SUBSCRIBER_OPTION);
+    }
+  }
+
+  /**
    * Whether the subscriber is the user's own. Until the user confirms the address, only
    * the recorded one is. Any other one, such as a form sign-up, a guest order or an
    * earlier account's, belongs to someone else.
@@ -98,6 +108,11 @@ class WPUserSubscriberLink {
   public function getUnconfirmedMetaKey(): string {
     global $wpdb;
     return $wpdb->get_blog_prefix() . self::UNCONFIRMED_OPTION;
+  }
+
+  public function getOwnSubscriberMetaKey(): string {
+    global $wpdb;
+    return $wpdb->get_blog_prefix() . self::OWN_SUBSCRIBER_OPTION;
   }
 
   public function clear(int $wpUserId): void {
