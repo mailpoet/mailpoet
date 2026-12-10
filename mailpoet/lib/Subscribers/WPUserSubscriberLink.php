@@ -16,6 +16,8 @@ use MailPoet\WP\Functions as WPFunctions;
  */
 class WPUserSubscriberLink {
   private const UNCONFIRMED_OPTION = 'mailpoet_subscriber_link_unconfirmed';
+  // The sync creates the account's subscriber in the sign-up request, so well within this
+  private const SIGN_UP_SECONDS = 300;
 
   /** @var WPFunctions */
   private $wp;
@@ -41,7 +43,7 @@ class WPUserSubscriberLink {
 
   /**
    * Whether the subscriber is the user's own. Until the user confirms the address,
-   * only a subscriber created for the account is: one that was there before it, such
+   * only the subscriber created when the account signed up is. Any other one, such
    * as a form sign-up, a guest order or an earlier account's, belongs to someone else.
    */
   public function ownsSubscriber(\WP_User $wpUser, SubscriberEntity $subscriber): bool {
@@ -51,10 +53,11 @@ class WPUserSubscriberLink {
     $createdAt = $subscriber->getCreatedAt();
     // WordPress saves the registration date in UTC
     $registeredAt = date_create_immutable($wpUser->user_registered, new \DateTimeZone('UTC')); // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
-    return $createdAt !== null
-      && $registeredAt !== false
-      && $registeredAt->getTimestamp() > 0
-      && $createdAt->getTimestamp() >= $registeredAt->getTimestamp();
+    if ($createdAt === null || $registeredAt === false) {
+      return false;
+    }
+    $secondsAfterSignUp = $createdAt->getTimestamp() - $registeredAt->getTimestamp();
+    return $secondsAfterSignUp >= 0 && $secondsAfterSignUp <= self::SIGN_UP_SECONDS;
   }
 
   /**
