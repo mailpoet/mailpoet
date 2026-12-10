@@ -641,6 +641,36 @@ class WPTest extends \MailPoetTest {
     $this->assertNull($this->subscribersRepository->findOneById($subscriberId));
   }
 
+  public function testItDeletesSignUpSubscriberOf548LinkAfterAddressChangeAndBackWithHardDeleteFilter(): void {
+    Carbon::setTestNow();
+    $randomNumber = rand();
+    $email = 'signed-up' . $randomNumber . '@example.com';
+    $existingEmail = 'existing' . $randomNumber . '@example.com';
+    $this->subscriberFactory->withEmail($existingEmail)->withCreatedAt(new Carbon('2016-12-01 10:00:00'))->create();
+    $this->setCurrentUser('guest', 0);
+    $id = wp_insert_user(['user_login' => 'self-registered' . $randomNumber, 'user_email' => $email, 'user_pass' => 'password']);
+    $this->assertIsInt($id);
+    $signUpSubscriber = $this->subscribersRepository->findOneBy(['wpUserId' => $id]);
+    $this->assertInstanceOf(SubscriberEntity::class, $signUpSubscriber);
+    $signUpSubscriberId = $signUpSubscriber->getId();
+    // 5.48.0 marked the link without a list of the user's own subscribers
+    delete_metadata('user', 0, $this->wpUserSubscriberLink->getOwnSubscriberMetaKey(), '', true);
+    $this->setCurrentUser('self', $id);
+    wp_update_user(['ID' => $id, 'user_email' => $existingEmail]);
+    wp_update_user(['ID' => $id, 'user_email' => $email]);
+    $this->setCurrentUser('admin', $id);
+
+    add_filter('mailpoet_delete_subscriber_on_wp_user_delete', '__return_true');
+    try {
+      wp_delete_user($id);
+    } finally {
+      remove_filter('mailpoet_delete_subscriber_on_wp_user_delete', '__return_true');
+    }
+
+    $this->entityManager->clear();
+    $this->assertNull($this->subscribersRepository->findOneById($signUpSubscriberId));
+  }
+
   public function testItKeepsExistingSubscriberTheFullSyncLinksWithHardDeleteFilter(): void {
     $randomNumber = rand();
     // The test user registered on 2017-01-02 12:31:12, a minute before this subscriber signed up

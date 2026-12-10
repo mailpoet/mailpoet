@@ -345,6 +345,10 @@ class WP {
       $subscriberEmail = strtolower((string)$subscriber->getEmail());
       if ($this->wpUserSubscriberLink->getUnconfirmedEmail($wpUserId) === $subscriberEmail) {
         // An account that never confirmed its subscriber's address doesn't take that subscriber to a new address
+        if ($this->wpUserSubscriberLink->ownsSubscriber($wpUser, $subscriber)) {
+          // Keep it on the list of the user's own, for a 5.48.0 link that has no list yet
+          $this->wpUserSubscriberLink->markOwnSubscriber($wpUserId, (int)$subscriber->getId());
+        }
         $this->releaseSubscriber($subscriber);
         $subscriber = null;
         // Only a subscriber the sync creates for the new address counts as created in this request
