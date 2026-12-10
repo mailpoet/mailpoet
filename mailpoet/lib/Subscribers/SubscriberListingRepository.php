@@ -213,7 +213,18 @@ class SubscriberListingRepository extends ListingRepository {
    * @return mixed The first value, false when there is no row, null when the query ran out of time
    */
   private function fetchFirstWithinTimeLimit(DBALQueryBuilder $query) {
+    global $wpdb;
+    // Running out of time is expected here: keep wpdb from logging or printing it.
+    $suppressErrors = $wpdb->suppress_errors();
     try {
+      if (stripos((string)$wpdb->db_server_info(), 'MariaDB') !== false) {
+        // MariaDB reads the MAX_EXECUTION_TIME hint only from 12.0 on.
+        return $this->entityManager->getConnection()->executeQuery(
+          sprintf('SET STATEMENT max_statement_time=%.3F FOR %s', self::COLUMN_CHECK_TIME_LIMIT_MS / 1000, $query->getSQL()),
+          $query->getParameters(),
+          $query->getParameterTypes()
+        )->fetchOne();
+      }
       return $query->executeQuery()->fetchOne();
     } catch (DriverException $e) {
       // MySQL 3024 and MariaDB 1969: the statement ran out of time.
@@ -221,6 +232,8 @@ class SubscriberListingRepository extends ListingRepository {
         return null;
       }
       throw $e;
+    } finally {
+      $wpdb->suppress_errors($suppressErrors);
     }
   }
 
