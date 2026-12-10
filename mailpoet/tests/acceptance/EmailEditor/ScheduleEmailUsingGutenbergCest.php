@@ -67,7 +67,7 @@ class ScheduleEmailUsingGutenbergCest {
     // validation already matches the target month.
     $futureDate = new \DateTimeImmutable('+2 days');
     $this->setNumberField($i, 'Year', $futureDate->format('Y'));
-    $i->selectOption('Month', $futureDate->format('F'));
+    $this->selectMonth($i, $futureDate->format('F'));
     $this->setNumberField($i, 'Day', $futureDate->format('j'));
     $this->setNumberField($i, 'Hours', '2');
     $this->setNumberField($i, 'Minutes', '00');
@@ -116,6 +116,26 @@ class ScheduleEmailUsingGutenbergCest {
       JS,
       [$label, $value]
     );
+  }
+
+  /**
+   * WordPress core's TimePicker has a native month select. The Gutenberg
+   * plugin (24.6+) replaced it with a combobox button that opens a list of
+   * options in a popup (gutenberg#87079). The "Month" label points at
+   * either one.
+   */
+  private function selectMonth(\AcceptanceTester $i, string $month): void {
+    $field = '//*[@id=//label[normalize-space()="Month"]/@for]';
+    if ($i->grabMultiple($field . '[self::select]')) {
+      $i->selectOption($field, $month);
+      return;
+    }
+    $option = '//*[@role="option"][normalize-space()="' . $month . '"]';
+    $i->click($field);
+    $i->waitForElementVisible($option);
+    $i->click($option);
+    $i->waitForElementNotVisible($option);
+    $i->see($month, $field);
   }
 
   private function closeTemplateSelectionModal(\AcceptanceTester $i): void {
