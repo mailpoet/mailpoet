@@ -61,6 +61,7 @@ pnpmfileChecksum: sha256-b2fyo48/TKYPF6LJtK6nZ3ILK4XxFVSEMTtYyjFAnkk=
 
 patchedDependencies:
   '@woocommerce/components@13.1.0': 177eb441662d1be4ff4b3eab41414a2c4411fa13676b61602f56c7648ad8887e
+  '@woocommerce/email-editor@3.0.0': b4b786dafdb498766c2ae4c1d1f016bae7eec8eab58c2ac2f1056729025eef84
   '@woocommerce/number@2.5.0': 2197db29f4e9b67d8de7b6ad5af660dfa16d40cbd1c56304b1dbc8f89d9eb18f
   backbone.supermodel@1.2.0: c05c8d9713cb3570fd9217e4582e1b2f768fdb30386d9eb98ad6e1bedc897138
   parsleyjs@2.9.2: c1ee00165cd8f1c9132dcd3cd9f842e014662821d7bb9e187d17476bf9465cbe
@@ -120,7 +121,7 @@ importers:
         version: 4.3.0(lodash@4.18.1)
       '@woocommerce/email-editor':
         specifier: 3.0.0
-        version: 3.0.0(@date-fns/tz@1.5.0)(@emotion/is-prop-valid@1.4.0)(@types/react-dom@18.3.0)(@types/react@18.3.28)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
+        version: 3.0.0(patch_hash=b4b786dafdb498766c2ae4c1d1f016bae7eec8eab58c2ac2f1056729025eef84)(@date-fns/tz@1.5.0)(@emotion/is-prop-valid@1.4.0)(@types/react-dom@18.3.0)(@types/react@18.3.28)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
       '@wordpress/a11y':
         specifier: ^5.1.0
         version: 5.1.0
@@ -17014,7 +17015,7 @@ snapshots:
       moment-timezone: 0.5.45
       qs: 6.16.1
 
-  '@woocommerce/email-editor@3.0.0(@date-fns/tz@1.5.0)(@emotion/is-prop-valid@1.4.0)(@types/react-dom@18.3.0)(@types/react@18.3.28)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)':
+  '@woocommerce/email-editor@3.0.0(patch_hash=b4b786dafdb498766c2ae4c1d1f016bae7eec8eab58c2ac2f1056729025eef84)(@date-fns/tz@1.5.0)(@emotion/is-prop-valid@1.4.0)(@types/react-dom@18.3.0)(@types/react@18.3.28)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)':
     dependencies:
       '@wordpress/api-fetch': 8.1.0
       '@wordpress/base-styles': 15.0.0

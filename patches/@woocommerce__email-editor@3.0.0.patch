@@ -1,0 +1,31 @@
+diff --git a/build/hacks/index.js b/build/hacks/index.js
+index 701df8dcb12ccd95aec972c75ecfddf0aa5c5a87..57d35ff650acc030f6282d412b947ffcea346e50 100644
+--- a/build/hacks/index.js
++++ b/build/hacks/index.js
+@@ -23,7 +23,11 @@ __export(hacks_exports, {
+ module.exports = __toCommonJS(hacks_exports);
+ var import_modify_template_actions = require("./modify-template-actions");
+ var import_move_to_trash = require("./move-to-trash");
++var import_private_apis = require("../private-apis");
+ function initHacks() {
++  if (typeof import_private_apis.registerEntityAction !== "function" || typeof import_private_apis.unregisterEntityAction !== "function") {
++    return;
++  }
+   (0, import_move_to_trash.modifyMoveToTrashAction)();
+   (0, import_modify_template_actions.modifyTemplateActions)();
+ }
+diff --git a/build-module/hacks/index.js b/build-module/hacks/index.js
+index 2e08d4a543c39968ef5668651dd1adc27199296b..09637fbf30678aae9c3bde54e2f6c064e9837d79 100644
+--- a/build-module/hacks/index.js
++++ b/build-module/hacks/index.js
+@@ -1,6 +1,10 @@
+ import { modifyTemplateActions } from "./modify-template-actions";
+ import { modifyMoveToTrashAction } from "./move-to-trash";
++import { registerEntityAction, unregisterEntityAction } from "../private-apis";
+ function initHacks() {
++  if (typeof registerEntityAction !== "function" || typeof unregisterEntityAction !== "function") {
++    return;
++  }
+   modifyMoveToTrashAction();
+   modifyTemplateActions();
+ }

@@ -8,6 +8,7 @@ patchedDependencies:
   'parsleyjs@2.9.2': patches/parsleyjs@2.9.2.patch
   'spectrum-colorpicker@1.8.1': patches/spectrum-colorpicker@1.8.1.patch
   '@woocommerce/number@2.5.0': patches/@woocommerce__number@2.5.0.patch
+  '@woocommerce/email-editor@3.0.0': patches/@woocommerce__email-editor@3.0.0.patch
 
 overrides:
   '@tanstack/react-router': 1.95.0
