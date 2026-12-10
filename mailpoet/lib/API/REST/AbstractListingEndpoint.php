@@ -54,12 +54,16 @@ abstract class AbstractListingEndpoint extends Endpoint {
     $perPage = $definition->getLimit() ?: self::DEFAULT_PER_PAGE;
     $pages = $count === 0 ? 0 : (int)ceil($count / max(1, $perPage));
 
+    $meta = ['count' => $count, 'pages' => $pages];
+    // The column checks cover all pages, so the page asks for them only when
+    // the group or filters change, not on every page or sort change.
+    if (filter_var($request->getParam('column_meta'), FILTER_VALIDATE_BOOLEAN)) {
+      $meta += $this->getExtraMeta($this->withoutSearch($definition));
+    }
+
     return new Response([
       'items' => $this->buildItems($rows, $definition),
-      'meta' => [
-        'count' => $count,
-        'pages' => $pages,
-      ] + $this->getExtraMeta($this->withoutSearch($definition)),
+      'meta' => $meta,
       'filters' => $repository->getFilters($definition),
       'groups' => $countAndGroups['groups'],
     ]);
@@ -120,6 +124,7 @@ abstract class AbstractListingEndpoint extends Endpoint {
       'search' => Builder::string(),
       'group' => Builder::string(),
       'filter' => Builder::object(),
+      'column_meta' => Builder::boolean(),
     ];
   }
 

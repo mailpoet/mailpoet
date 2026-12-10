@@ -27,6 +27,13 @@ type UseDataViewsQueryOptions<T> = {
    * Return undefined to omit the param from the request.
    */
   extraParams?: (view: View) => Partial<ListingQueryParams>;
+  /**
+   * Ask the endpoint for the column checks in `meta` (has_tags,
+   * has_several_lists). They cover all pages, so they are requested only on
+   * the first load, a refresh, or a change of the listing-specific params
+   * (group, filters), and kept for page, sort and per-page changes.
+   */
+  columnMeta?: boolean;
 };
 
 type UseDataViewsQueryResult<T> = {
@@ -49,6 +56,17 @@ type UseDataViewsQueryResult<T> = {
 };
 
 const EMPTY_META: ListingMeta = { count: 0, pages: 0 };
+
+/**
+ * A response that didn't ask for the column checks leaves them out of
+ * `meta`; keep the previous ones instead of losing them.
+ */
+export function mergeListingMeta(
+  previous: ListingMeta,
+  received: ListingMeta,
+): ListingMeta {
+  return { ...previous, ...received };
+}
 const EMPTY_FILTERS: ListingFilters = {};
 
 /**
@@ -84,6 +102,7 @@ export function useDataViewsQuery<T>({
   initialView,
   load,
   extraParams,
+  columnMeta = false,
 }: UseDataViewsQueryOptions<T>): UseDataViewsQueryResult<T> {
   const [view, setView] = useState<View>(initialView);
   const [items, setItems] = useState<T[]>([]);
@@ -98,6 +117,8 @@ export function useDataViewsQuery<T>({
   const [refreshToken, setRefreshToken] = useState(0);
   const latestRequestIdRef = useRef(0);
   const completedInitialRequestRef = useRef(false);
+  // The params and refresh the current column checks were computed for.
+  const columnMetaKeyRef = useRef<string | null>(null);
   // Stash `extraParams` in a ref so a non-memoized callback from the caller
   // doesn't retrigger the fetch effect on every render. Reading from the ref
   // also lets us keep `extraParams` out of the effect's dependency array
@@ -154,6 +175,9 @@ export function useDataViewsQuery<T>({
     let refetching = false;
 
     const requestedPage = queryPage;
+    const columnMetaKey = `${extraQueryParamsKey}|${refreshToken}`;
+    const requestsColumnMeta =
+      columnMeta && columnMetaKeyRef.current !== columnMetaKey;
     const params: ListingQueryParams = {
       page: requestedPage,
       per_page: queryPerPage,
@@ -161,6 +185,7 @@ export function useDataViewsQuery<T>({
       order: queryOrder,
       search: querySearch,
       ...extraQueryParams,
+      ...(requestsColumnMeta ? { column_meta: 1 } : {}),
     };
 
     load(params, controller.signal)
@@ -182,7 +207,10 @@ export function useDataViewsQuery<T>({
           return;
         }
         setItems(result.items);
-        setMeta(result.meta);
+        setMeta((previous) => mergeListingMeta(previous, result.meta));
+        if (requestsColumnMeta) {
+          columnMetaKeyRef.current = columnMetaKey;
+        }
         setFilters(result.filters ?? EMPTY_FILTERS);
         setGroups(result.groups);
         setError(null);
