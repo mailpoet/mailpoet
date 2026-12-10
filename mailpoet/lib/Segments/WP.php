@@ -193,8 +193,8 @@ class WP {
 
   private function unlinkSubscriberFromWpUser(SubscriberEntity $subscriber, \WP_User $wpUser, bool $isLinkUnconfirmed, bool $ownsSubscriber): void {
     // Backwards-compat escape hatch for sites that need the legacy hard-delete behavior
-    // (e.g. GDPR-driven account deletion flows). Returning true reproduces pre-STOMAIL-8018 behavior.
-    // Someone else's subscriber is never deleted with the account.
+    // (e.g. GDPR-driven account deletion flows). Returning true deletes the user's own subscriber;
+    // someone else's subscriber is never deleted with the account, see WPUserSubscriberLink::ownsSubscriber().
     $hardDelete = $ownsSubscriber && (bool)$this->wp->applyFilters(
       'mailpoet_delete_subscriber_on_wp_user_delete',
       false,
