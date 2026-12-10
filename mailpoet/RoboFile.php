@@ -508,7 +508,7 @@ class RoboFile extends \Robo\Tasks {
       ->run();
   }
 
-  public function testAcceptanceMultisite($opts = ['file' => null, 'skip-deps' => false, 'group' => null, 'timeout' => null, 'disable-hpos' => false, 'enable-hpos-sync' => false, 'enable-hpos' => false]) {
+  public function testAcceptanceMultisite($opts = ['file' => null, 'skip-deps' => false, 'group' => null, 'timeout' => null, 'disable-hpos' => false, 'enable-hpos-sync' => false, 'enable-hpos' => false, 'gutenberg-version' => null]) {
     return $this->runTestsInContainer(array_merge($opts, ['multisite' => true]));
   }
 
