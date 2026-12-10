@@ -9,7 +9,14 @@ type RecipientCountProps = {
   item: NewsLetter;
 };
 
-function configString(segmentIds: string[], filterSegmentId?: string) {
+function configString(
+  isAllSubscribers: boolean,
+  segmentIds: string[],
+  filterSegmentId?: string,
+) {
+  if (isAllSubscribers) {
+    return 'allSubscribers';
+  }
   return `segments:${segmentIds.join(',')}|filterSegmentId:${filterSegmentId}`;
 }
 
@@ -26,16 +33,21 @@ export function RecipientCount(props: RecipientCountProps) {
     () => props.item.options?.filterSegmentId || null,
     [props.item.options?.filterSegmentId],
   );
+  const isAllSubscribers = props.item.options?.sendToAllSubscribers === '1';
 
   const configBeforeRef = useRef('');
 
   const apiResponseCache = useRef({});
 
   useEffect(() => {
-    const currentConfigString = configString(segmentIds, filterSegmentId);
+    const currentConfigString = configString(
+      isAllSubscribers,
+      segmentIds,
+      filterSegmentId,
+    );
     configBeforeRef.current = currentConfigString;
 
-    if (segmentIds.length < 1) {
+    if (!isAllSubscribers && segmentIds.length < 1) {
       setRecipientCount(0);
       setHasError(false);
       setIsLoading(false);
@@ -57,16 +69,19 @@ export function RecipientCount(props: RecipientCountProps) {
       api_version: window.mailpoet_api_version,
       endpoint: 'segments',
       action: 'subscriberCount',
-      data: {
-        segmentIds,
-        filterSegmentId,
-      },
+      data: isAllSubscribers
+        ? { allSubscribers: true }
+        : { segmentIds, filterSegmentId },
     })
       .done((response) => {
         const calculatedCount = response.data.count;
         apiResponseCache.current[currentConfigString] =
           calculatedCount as number;
-        const configAfter = configString(segmentIds, filterSegmentId);
+        const configAfter = configString(
+          isAllSubscribers,
+          segmentIds,
+          filterSegmentId,
+        );
         if (configBeforeRef.current === configAfter) {
           setRecipientCount(calculatedCount as number);
         }
@@ -74,13 +89,17 @@ export function RecipientCount(props: RecipientCountProps) {
       .fail(() => {
         // Show an "Unavailable" label instead of dropping to zero, and don't
         // cache the failure so a later selection change retries.
-        const configAfter = configString(segmentIds, filterSegmentId);
+        const configAfter = configString(
+          isAllSubscribers,
+          segmentIds,
+          filterSegmentId,
+        );
         if (configBeforeRef.current === configAfter) {
           setHasError(true);
         }
       })
       .always(() => setIsLoading(false));
-  }, [segmentIds, filterSegmentId]);
+  }, [isAllSubscribers, segmentIds, filterSegmentId]);
 
   return (
     <div>

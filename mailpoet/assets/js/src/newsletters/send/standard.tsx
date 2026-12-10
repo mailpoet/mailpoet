@@ -552,7 +552,9 @@ export const StandardNewsletterFields = {
   getFields: (newsletter?: Partial<NewsLetter>): typeof fields =>
     newsletter?.options?.sendToAllSubscribers === '1'
       ? fields.map((field) =>
-          field === SendToFieldWithCount ? AllSubscribersSendToField : field,
+          field.name === SendToFieldWithCount.name
+            ? AllSubscribersSendToField
+            : field,
         )
       : fields,
   getSendButtonOptions: (
