@@ -351,6 +351,10 @@ class WP {
         $this->syncCreatedSubscriber[$wpUserId] = $this->subscribersRepository->findOneBy(['email' => $wpUser->user_email]) === null; // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
       } elseif ($isAddressUnconfirmed && strtolower($wpUser->user_email) !== $subscriberEmail) { // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
         // The subscriber keeps its confirmed address until the user confirms the new one
+        if (!$this->wpUserSubscriberLink->isUnconfirmed($wpUserId)) {
+          // and stays the user's own meanwhile
+          $this->wpUserSubscriberLink->markOwnSubscriber($wpUserId, (int)$subscriber->getId());
+        }
         $this->wpUserSubscriberLink->markUnconfirmed($wpUserId, $wpUser->user_email); // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
       } else {
         $this->wpUserSubscriberLink->clear($wpUserId);
@@ -477,6 +481,9 @@ class WP {
       $subscriber = $this->createOrUpdateSubscriber($data, $subscriber);
     } catch (\Exception $e) {
       return; // fails silently as this was the behavior before the Doctrine refactor.
+    }
+    if ($this->wasSubscriberCreatedBySync($wpUserId) && $this->wpUserSubscriberLink->isUnconfirmed($wpUserId)) {
+      $this->wpUserSubscriberLink->markOwnSubscriber($wpUserId, (int)$subscriber->getId());
     }
 
     // add subscriber to the WP Users segment
@@ -767,10 +774,24 @@ class WP {
       $this->getUnconfirmedLinkParams()
     )));
     $linkingUserIds = array_flip($this->toUserIds(array_column($linkingUsers, 'id')));
+    $createdForUserIds = [];
     foreach ($insertedUserIds as $insertedUser) {
       $userId = is_numeric($insertedUser['id']) ? (int)$insertedUser['id'] : 0;
       if (isset($markedUserIds[$userId]) && !isset($linkingUserIds[$userId]) && is_string($insertedUser['email'])) {
         $this->wpUserSubscriberLink->markUnconfirmed($userId, $insertedUser['email']);
+        $createdForUserIds[] = $userId;
+      }
+    }
+    if ($createdForUserIds) {
+      $createdSubscribers = $this->databaseConnection->fetchAllAssociative(
+        "SELECT id, wp_user_id FROM {$this->subscribersTable} WHERE wp_user_id IN (:userIds)",
+        ['userIds' => $createdForUserIds],
+        ['userIds' => ArrayParameterType::INTEGER]
+      );
+      foreach ($createdSubscribers as $createdSubscriber) {
+        if (is_numeric($createdSubscriber['wp_user_id']) && is_numeric($createdSubscriber['id'])) {
+          $this->wpUserSubscriberLink->markOwnSubscriber((int)$createdSubscriber['wp_user_id'], (int)$createdSubscriber['id']);
+        }
       }
     }
 
