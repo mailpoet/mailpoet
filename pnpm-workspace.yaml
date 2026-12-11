@@ -38,7 +38,9 @@ overrides:
   '@wp-playground/tools>ajv': 8.18.0
   'browserslist@<4.28.9': 4.28.9
   'colord@<2.10.0': 2.10.0
+  'css-what@<8.1.0': 8.1.0
   'd3-color@<3.1.0': 3.1.0
+  'diff@>=6.0.0 <8.0.3': 8.0.4
   'fast-uri@<3.1.9': 3.1.9
   'ip-address@<=10.1.0': 10.1.1
   'isomorphic-git@<1.38.6': 1.38.6
