@@ -730,27 +730,24 @@ class WooCommerce {
       ->where('mps.is_woocommerce_user = 1')
       ->andWhere('wctmp.email IS NULL')
       ->andWhere('mps.wp_user_id IS NULL');
-    $formerCustomersSql = "SELECT id FROM ({$subQb->getSQL()}) AS sq";
-
     $segmentsTable = $this->entityManager->getClassMetadata(SegmentEntity::class)->getTableName();
     $this->connection->executeStatement(
       "
       UPDATE {$subscribersTable} s
-      SET s.deleted_at = :now
-      WHERE s.id IN ({$formerCustomersSql})
-        AND s.deleted_at IS NULL
-        AND NOT EXISTS (
-          SELECT 1 FROM {$subscriberSegmentsTable} otherMpss
-          JOIN {$segmentsTable} otherSegment ON otherSegment.id = otherMpss.segment_id
-          WHERE otherMpss.subscriber_id = s.id AND otherMpss.segment_id != :segmentId AND otherSegment.deleted_at IS NULL
+      SET
+        s.is_woocommerce_user = 0,
+        s.deleted_at = IF(
+          s.deleted_at IS NULL AND NOT EXISTS (
+            SELECT 1 FROM {$subscriberSegmentsTable} otherMpss
+            JOIN {$segmentsTable} otherSegment ON otherSegment.id = otherMpss.segment_id
+            WHERE otherMpss.subscriber_id = s.id AND otherMpss.segment_id != :segmentId AND otherSegment.deleted_at IS NULL
+          ),
+          :now,
+          s.deleted_at
         )
+      WHERE s.id IN (SELECT id FROM ({$subQb->getSQL()}) AS sq)
     ",
       ['segmentId' => $wcSegment->getId(), 'now' => Carbon::now()->format('Y-m-d H:i:s')],
-      ['segmentId' => ParameterType::INTEGER]
-    );
-    $this->connection->executeStatement(
-      "UPDATE {$subscribersTable} SET is_woocommerce_user = 0 WHERE id IN ({$formerCustomersSql})",
-      ['segmentId' => $wcSegment->getId()],
       ['segmentId' => ParameterType::INTEGER]
     );
 
