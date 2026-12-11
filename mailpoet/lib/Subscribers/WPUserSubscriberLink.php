@@ -17,8 +17,9 @@ use MailPoet\WP\Functions as WPFunctions;
 class WPUserSubscriberLink {
   private const UNCONFIRMED_OPTION = 'mailpoet_subscriber_link_unconfirmed';
   private const OWN_SUBSCRIBER_OPTION = 'mailpoet_subscriber_link_own_subscriber';
-  // How soon after registration a subscriber counts as created at sign-up, for links without a record
-  private const SIGN_UP_SECONDS = 300;
+  // The sync creates the subscriber in the sign-up request, so a link without a list (5.48.0)
+  // counts as the user's own only a subscriber created this soon after registration
+  private const SIGN_UP_SECONDS = 30;
 
   /** @var WPFunctions */
   private $wp;
@@ -78,11 +79,11 @@ class WPUserSubscriberLink {
     if ($ownSubscriberIds !== null) {
       return in_array($subscriber->getId(), $ownSubscriberIds, true);
     }
-    // Links made before the record existed (5.48.0): own only a subscriber created at sign-up
+    // Links made by 5.48.0 have no list: own only a subscriber created at sign-up
     $createdAt = $subscriber->getCreatedAt();
     // WordPress saves the registration date in UTC
     $registeredAt = date_create_immutable($wpUser->user_registered, new \DateTimeZone('UTC')); // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
-    if ($createdAt === null || $registeredAt === false) {
+    if ($createdAt === null || $registeredAt === false || !in_array($subscriber->getSource(), [Source::WORDPRESS_USER, Source::WOOCOMMERCE_USER], true)) {
       return false;
     }
     $secondsAfterSignUp = $createdAt->getTimestamp() - $registeredAt->getTimestamp();
