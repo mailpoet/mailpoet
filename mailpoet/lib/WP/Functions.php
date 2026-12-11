@@ -382,10 +382,6 @@ class Functions {
     return get_post_type($post);
   }
 
-  public function getPostStati(): array {
-    return get_post_stati();
-  }
-
   /**
    * @param string $status
    * @return object|null
