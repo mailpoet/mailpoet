@@ -673,10 +673,11 @@ class WPTest extends \MailPoetTest {
 
   public function testItKeepsExistingSubscriberTheFullSyncLinksWithHardDeleteFilter(): void {
     $randomNumber = rand();
-    // The test user registered on 2017-01-02 12:31:12, a minute before this subscriber signed up
+    // The test user registered on 2017-01-02 12:31:12, ten seconds before this guest order
     $subscriberId = (int)$this->subscriberFactory
       ->withEmail('user-sync-test' . $randomNumber . '@example.com')
-      ->withCreatedAt(new Carbon('2017-01-02 12:32:12'))
+      ->withCreatedAt(new Carbon('2017-01-02 12:31:22'))
+      ->withSource(Source::WOOCOMMERCE_USER)
       ->create()
       ->getId();
     $id = $this->insertUser($randomNumber);
@@ -706,7 +707,8 @@ class WPTest extends \MailPoetTest {
     $laterEmail = 'joined-later' . $randomNumber . '@example.com';
     $laterSubscriberId = (int)$this->subscriberFactory
       ->withEmail($laterEmail)
-      ->withCreatedAt(Carbon::now()->addMinute())
+      ->withCreatedAt(Carbon::now()->addSeconds(10))
+      ->withSource(Source::WOOCOMMERCE_USER)
       ->create()
       ->getId();
     $this->setCurrentUser('self', $id);
@@ -737,7 +739,8 @@ class WPTest extends \MailPoetTest {
     $laterEmail = 'joined-later' . $randomNumber . '@example.com';
     $laterSubscriberId = (int)$this->subscriberFactory
       ->withEmail($laterEmail)
-      ->withCreatedAt(Carbon::now()->addMinute())
+      ->withCreatedAt(Carbon::now()->addSeconds(10))
+      ->withSource(Source::WOOCOMMERCE_USER)
       ->create()
       ->getId();
     $this->setCurrentUser('self', $id);
