@@ -114,6 +114,7 @@ class WPUserDeleteNoticeTest extends \MailPoetTest {
       'recorded as the user\'s own' => ['2020-05-01 10:00:00', Source::FORM, true, false],
       'no record, existed before the account' => ['2016-12-01 10:00:00', Source::WORDPRESS_USER, false, true],
       'no record, created at sign-up' => ['2017-01-02 12:31:13', Source::WORDPRESS_USER, false, false],
+      'no record, created at sign-up, later opted in at checkout' => ['2017-01-02 12:31:13', Source::WOOCOMMERCE_CHECKOUT, false, false],
       'no record, form sign-up at the same time' => ['2017-01-02 12:31:13', Source::FORM, false, true],
       'no record, created long after sign-up' => ['2017-01-02 12:32:12', Source::WORDPRESS_USER, false, true],
     ];
