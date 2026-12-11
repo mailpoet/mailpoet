@@ -703,6 +703,158 @@ class WooCommerceTest extends \MailPoetTest {
     verify($subscribers)->arrayCount(2);
   }
 
+  public function testItTrashesFormerGuestCustomersInsteadOfDeletingThem(): void {
+    $trashedAt = new Carbon('2026-01-15 10:00:00');
+    $active = $this->createFormerGuestCustomer();
+    $trashed = $this->createFormerGuestCustomer();
+    $trashed->setDeletedAt($trashedAt);
+    $onOtherList = $this->createFormerGuestCustomer();
+    $otherList = $this->createSegment();
+    $this->createSubscriberSegment($onOtherList, $otherList);
+    $onDeletedList = $this->createFormerGuestCustomer();
+    $deletedList = new SegmentEntity('Deleted', SegmentEntity::TYPE_DEFAULT, '');
+    $deletedList->setDeletedAt(Carbon::now());
+    $this->segmentsRepository->persist($deletedList);
+    $this->segmentsRepository->flush();
+    $this->createSubscriberSegment($onDeletedList, $deletedList);
+
+    $this->synchronizeAllCustomers();
+
+    $active = $this->reloadSubscriber($active);
+    $this->assertNotWooCustomer($active);
+    $this->assertNotNull($active->getDeletedAt());
+    $this->assertSame(SubscriberEntity::STATUS_SUBSCRIBED, $active->getStatus());
+
+    $trashed = $this->reloadSubscriber($trashed);
+    $this->assertNotWooCustomer($trashed);
+    $this->assertInstanceOf(\DateTimeInterface::class, $trashed->getDeletedAt());
+    $this->assertSame('2026-01-15 10:00:00', $trashed->getDeletedAt()->format('Y-m-d H:i:s'));
+
+    $onOtherList = $this->reloadSubscriber($onOtherList);
+    $this->assertNotWooCustomer($onOtherList);
+    $this->assertNull($onOtherList->getDeletedAt());
+    $this->assertNotNull($this->subscriberSegmentsRepository->findOneBy(['subscriber' => $onOtherList->getId(), 'segment' => $otherList->getId()]));
+
+    $this->assertNotNull($this->reloadSubscriber($onDeletedList)->getDeletedAt());
+  }
+
+  public function testItTakesFormerCustomerWithAnAccountOffTheListInOneSync(): void {
+    $user = $this->insertRegisteredCustomer();
+    $this->synchronizeAllCustomers();
+    $subscriber = $this->findWCSubscriberByWpUserId($user->ID);
+    $this->assertInstanceOf(SubscriberEntity::class, $subscriber);
+    $user->remove_role('customer');
+
+    $this->synchronizeAllCustomers();
+
+    $subscriber = $this->reloadSubscriber($subscriber);
+    $this->assertNotWooCustomer($subscriber);
+    $this->assertNull($subscriber->getDeletedAt());
+  }
+
+  public function testItTrashesCustomerWithoutOrdersWhenTheirAccountIsDeleted(): void {
+    $user = $this->insertRegisteredCustomer();
+    $subscriber = $this->createCustomerOfUser($user, SubscriberEntity::STATUS_SUBSCRIBED);
+
+    $this->tester->deleteWordPressUser($user->user_email); // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
+
+    $subscriber = $this->reloadSubscriber($subscriber);
+    $this->assertNotWooCustomer($subscriber);
+    $this->assertNotNull($subscriber->getDeletedAt());
+    $this->assertSame(SubscriberEntity::STATUS_SUBSCRIBED, $subscriber->getStatus());
+  }
+
+  public function testItTakesTrashedCustomerOffTheListWhenTheirAccountIsDeleted(): void {
+    $user = $this->insertRegisteredCustomer();
+    $subscriber = $this->createCustomerOfUser($user, SubscriberEntity::STATUS_SUBSCRIBED);
+    $subscriber->setDeletedAt(new Carbon('2026-01-15 10:00:00'));
+    $this->entityManager->flush();
+
+    $this->tester->deleteWordPressUser($user->user_email); // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
+
+    $subscriber = $this->reloadSubscriber($subscriber);
+    $this->assertNotWooCustomer($subscriber);
+    $this->assertInstanceOf(\DateTimeInterface::class, $subscriber->getDeletedAt());
+    $this->assertSame('2026-01-15 10:00:00', $subscriber->getDeletedAt()->format('Y-m-d H:i:s'));
+  }
+
+  public function testItTrashesCustomerOfUnconfirmedAccountWhenTheAccountIsDeleted(): void {
+    $user = $this->insertRegisteredCustomer();
+    $subscriber = $this->createCustomerOfUser($user, SubscriberEntity::STATUS_UNCONFIRMED);
+    $this->diContainer->get(WPUserSubscriberLink::class)->markUnconfirmed($user->ID, $user->user_email); // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
+
+    $this->tester->deleteWordPressUser($user->user_email); // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
+
+    $subscriber = $this->reloadSubscriber($subscriber);
+    $this->assertNotWooCustomer($subscriber);
+    $this->assertNotNull($subscriber->getDeletedAt());
+  }
+
+  public function testItKeepsCustomerWithOrdersWhenTheirAccountIsDeleted(): void {
+    $user = $this->insertRegisteredCustomerWithOrder();
+    $subscriber = $this->createCustomerOfUser($user, SubscriberEntity::STATUS_SUBSCRIBED);
+
+    $this->tester->deleteWordPressUser($user->user_email); // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
+
+    $subscriber = $this->reloadSubscriber($subscriber);
+    $this->assertNull($subscriber->getDeletedAt());
+    $this->assertTrue($subscriber->getIsWoocommerceUser());
+    $this->assertCount(1, $this->getWCSubscribersByEmails([(string)$subscriber->getEmail()]));
+  }
+
+  public function testItRestoresFormerCustomerWhoOrdersAgain(): void {
+    $subscriber = $this->createTrashedFormerCustomer();
+
+    $this->wooCommerceSegment->synchronizeGuestCustomer($this->createOrder(['email' => $subscriber->getEmail()]));
+
+    $subscriber = $this->reloadSubscriber($subscriber);
+    $this->assertNull($subscriber->getDeletedAt());
+    $this->assertTrue($subscriber->getIsWoocommerceUser());
+  }
+
+  public function testItRestoresFormerCustomerWhoCreatesAnAccount(): void {
+    $subscriber = $this->createTrashedFormerCustomer();
+    $user = $this->insertRegisteredCustomer();
+    $subscriber->setWpUserId($user->ID);
+    $this->entityManager->flush();
+
+    $this->wooCommerceSegment->synchronizeRegisteredCustomer($user->ID, 'woocommerce_created_customer');
+
+    $subscriber = $this->reloadSubscriber($subscriber);
+    $this->assertNull($subscriber->getDeletedAt());
+    $this->assertTrue($subscriber->getIsWoocommerceUser());
+  }
+
+  public function testTheSyncRestoresFormerCustomerWithANewAccount(): void {
+    $subscriber = $this->createTrashedFormerCustomer();
+    $user = $this->insertRegisteredCustomer();
+    $subscriber->setWpUserId($user->ID);
+    $this->entityManager->flush();
+
+    $this->synchronizeAllCustomers();
+
+    $subscriber = $this->reloadSubscriber($subscriber);
+    $this->assertNull($subscriber->getDeletedAt());
+    $this->assertTrue($subscriber->getIsWoocommerceUser());
+  }
+
+  public function testTheSyncKeepsTrashedWpUserWithAGuestOrderInTheTrash(): void {
+    // The order makes the sync flag the subscriber as a customer and, with another role, unflag it again
+    $user = $this->insertRegisteredCustomer();
+    $user->set_role('editor');
+    $subscriber = $this->subscribersRepository->findOneBy(['wpUserId' => $user->ID]);
+    $this->assertInstanceOf(SubscriberEntity::class, $subscriber);
+    $subscriber->setDeletedAt(Carbon::now());
+    $this->entityManager->flush();
+    $this->createOrder(['email' => $user->user_email]); // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
+
+    $this->synchronizeAllCustomers();
+
+    $subscriber = $this->reloadSubscriber($subscriber);
+    $this->assertFalse($subscriber->getIsWoocommerceUser());
+    $this->assertNotNull($subscriber->getDeletedAt());
+  }
+
   public function testItDoesntDeleteNonWCData(): void {
     $this->insertRegisteredCustomer();
     $this->insertGuestCustomer();
@@ -1216,6 +1368,57 @@ class WooCommerceTest extends \MailPoetTest {
     }
     $order->save();
     return $order->get_id();
+  }
+
+  /**
+   * A subscriber on the WooCommerce Customers list without an account or orders
+   */
+  private function createFormerGuestCustomer(): SubscriberEntity {
+    $subscriber = $this->createSubscriber('Former', 'Customer', 'user-sync-test' . mt_rand() . '@example.com', SubscriberEntity::STATUS_SUBSCRIBED, null, Source::WOOCOMMERCE_USER);
+    $subscriber->setIsWoocommerceUser(true);
+    $subscriber->setConfirmedAt(Carbon::now());
+    $this->createSubscriberSegment($subscriber, $this->segmentsRepository->getWooCommerceSegment());
+    return $subscriber;
+  }
+
+  private function createTrashedFormerCustomer(): SubscriberEntity {
+    $subscriber = $this->createFormerGuestCustomer();
+    $this->synchronizeAllCustomers();
+    $subscriber = $this->reloadSubscriber($subscriber);
+    $this->assertNotNull($subscriber->getDeletedAt());
+    return $subscriber;
+  }
+
+  private function createCustomerOfUser(WPTestUser $user, string $status): SubscriberEntity {
+    $subscriber = $this->subscribersRepository->findOneBy(['email' => $user->user_email]) // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
+      ?? $this->createSubscriber('Registered', 'Customer', $user->user_email, $status); // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
+    $subscriber->setWpUserId($user->ID);
+    $subscriber->setStatus($status);
+    $subscriber->setSource(Source::WOOCOMMERCE_USER);
+    $subscriber->setIsWoocommerceUser(true);
+    $this->entityManager->flush();
+    foreach ([$this->segmentsRepository->getWPUsersSegment(), $this->segmentsRepository->getWooCommerceSegment()] as $segment) {
+      if (!$this->subscriberSegmentsRepository->findOneBy(['subscriber' => $subscriber, 'segment' => $segment])) {
+        $this->createSubscriberSegment($subscriber, $segment);
+      }
+    }
+    $this->diContainer->get(WPUserSubscriberLink::class)->clear($user->ID);
+    return $subscriber;
+  }
+
+  private function reloadSubscriber(SubscriberEntity $subscriber): SubscriberEntity {
+    $this->entityManager->clear();
+    $reloaded = $this->subscribersRepository->findOneById($subscriber->getId());
+    $this->assertInstanceOf(SubscriberEntity::class, $reloaded);
+    return $reloaded;
+  }
+
+  private function assertNotWooCustomer(SubscriberEntity $subscriber): void {
+    $this->assertFalse($subscriber->getIsWoocommerceUser());
+    $this->assertCount(0, $this->subscriberSegmentsRepository->findBy([
+      'subscriber' => $subscriber->getId(),
+      'segment' => $this->segmentsRepository->getWooCommerceSegment()->getId(),
+    ]));
   }
 
   private function clearEmail(SubscriberEntity $subscriber): void {
