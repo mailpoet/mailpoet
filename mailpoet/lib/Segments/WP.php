@@ -481,22 +481,22 @@ class WP {
     $wpSubscriberSegment = $this->subscriberSegmentRepository->findOneBy(['subscriber' => $subscriber, 'segment' => $wpSegment]);
     $isMembershipStatusUnknown = $wpSubscriberSegment instanceof SubscriberSegmentEntity && $wpSubscriberSegment->getStatus() === '';
 
-    // add subscriber to the WP Users segment
     if (!$isMembershipStatusUnknown) {
+      // add subscriber to the WP Users segment
       $this->subscriberSegmentRepository->subscribeToSegments(
         $subscriber,
         [$wpSegment]
       );
-    }
 
-    if (!$isMembershipStatusUnknown && !$signupConfirmationEnabled && $subscriber->getStatus() === SubscriberEntity::STATUS_SUBSCRIBED && $currentFilter === 'user_register') {
-      $subscriberSegment = $this->subscriberSegmentRepository->findOneBy([
-        'subscriber' => $subscriber->getId(),
-        'segment' => $wpSegment->getId(),
-      ]);
+      if (!$signupConfirmationEnabled && $subscriber->getStatus() === SubscriberEntity::STATUS_SUBSCRIBED && $currentFilter === 'user_register') {
+        $subscriberSegment = $this->subscriberSegmentRepository->findOneBy([
+          'subscriber' => $subscriber->getId(),
+          'segment' => $wpSegment->getId(),
+        ]);
 
-      if (!is_null($subscriberSegment)) {
-        $this->wp->doAction('mailpoet_segment_subscribed', $subscriberSegment);
+        if (!is_null($subscriberSegment)) {
+          $this->wp->doAction('mailpoet_segment_subscribed', $subscriberSegment);
+        }
       }
     }
 
