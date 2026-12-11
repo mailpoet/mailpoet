@@ -802,6 +802,32 @@ class WooCommerceTest extends \MailPoetTest {
     $this->assertCount(1, $this->getWCSubscribersByEmails([(string)$subscriber->getEmail()]));
   }
 
+  /**
+   * @dataProvider providerHiddenOrderStatuses
+   */
+  public function testItKeepsCustomerWithHiddenOrderWhenTheirAccountIsDeleted(string $status): void {
+    $user = $this->insertRegisteredCustomerWithOrder();
+    $subscriber = $this->createCustomerOfUser($user, SubscriberEntity::STATUS_SUBSCRIBED);
+    $order = wc_get_order((int)$user->orderId);
+    $this->assertInstanceOf(\WC_Order::class, $order);
+    if ($status === 'trash') {
+      $order->delete();
+    } else {
+      $order->set_status($status);
+      $order->save();
+    }
+
+    $this->tester->deleteWordPressUser($user->user_email); // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
+
+    $subscriber = $this->reloadSubscriber($subscriber);
+    $this->assertTrue($subscriber->getIsWoocommerceUser());
+    $this->assertNull($subscriber->getDeletedAt());
+  }
+
+  public static function providerHiddenOrderStatuses(): array {
+    return ['trashed' => ['trash'], 'unfinished checkout' => ['checkout-draft']];
+  }
+
   public function testItRestoresFormerCustomerWhoOrdersAgain(): void {
     $subscriber = $this->createTrashedFormerCustomer();
 
@@ -810,6 +836,39 @@ class WooCommerceTest extends \MailPoetTest {
     $subscriber = $this->reloadSubscriber($subscriber);
     $this->assertNull($subscriber->getDeletedAt());
     $this->assertTrue($subscriber->getIsWoocommerceUser());
+  }
+
+  public function testItKeepsTrashedSubscriberFromAFormInTheTrashAfterTheyOrder(): void {
+    $subscriber = $this->createSubscriber('Form', 'Subscriber', 'user-sync-test' . mt_rand() . '@example.com', SubscriberEntity::STATUS_SUBSCRIBED, null, Source::FORM);
+    $subscriber->setDeletedAt(Carbon::now());
+    $this->entityManager->flush();
+
+    $this->wooCommerceSegment->synchronizeGuestCustomer($this->createOrder(['email' => $subscriber->getEmail()]));
+    $this->assertNotNull($this->reloadSubscriber($subscriber)->getDeletedAt());
+  }
+
+  /**
+   * @dataProvider providerAccountSyncs
+   */
+  public function testItKeepsTrashedSubscriberFromAFormInTheTrashWithANewAccount(bool $isFullSync): void {
+    $user = $this->insertRegisteredCustomer();
+    $subscriber = $this->createCustomerOfUser($user, SubscriberEntity::STATUS_SUBSCRIBED);
+    $subscriber->setSource(Source::FORM);
+    $subscriber->setIsWoocommerceUser(false);
+    $subscriber->setDeletedAt(Carbon::now());
+    $this->entityManager->flush();
+
+    if ($isFullSync) {
+      $this->synchronizeAllCustomers();
+    } else {
+      $this->wooCommerceSegment->synchronizeRegisteredCustomer($user->ID, 'woocommerce_created_customer');
+    }
+
+    $this->assertNotNull($this->reloadSubscriber($subscriber)->getDeletedAt());
+  }
+
+  public static function providerAccountSyncs(): array {
+    return ['account created' => [false], 'full sync' => [true]];
   }
 
   public function testItRestoresFormerCustomerWhoCreatesAnAccount(): void {

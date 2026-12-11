@@ -26,6 +26,16 @@ use MailPoetVendor\Doctrine\ORM\EntityManager;
 
 class WooCommerce {
   /**
+   * Sources of the subscribers that come back from the trash when they become customers again. Others,
+   * e.g. a form sign-up, may have been trashed by an admin. No data tells who trashed the subscriber.
+   */
+  private const RESTORABLE_SOURCES = [
+    Source::WOOCOMMERCE_USER,
+    Source::WOOCOMMERCE_CHECKOUT,
+    Source::WORDPRESS_USER_DELETED,
+  ];
+
+  /**
    * Per-email record of whether synchronizeGuestCustomer() inserted a brand new
    * subscriber row this request, or found one that already existed.
    * insertSubscribers() uses INSERT IGNORE, so a caller looking at the row
@@ -171,7 +181,7 @@ class WooCommerce {
           $data['last_name'] = $wpUser->last_name; // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
         }
         // A former customer who creates an account again comes back from the trash
-        if (!empty($newCustomer) && !$subscriber->getIsWoocommerceUser()) {
+        if (!empty($newCustomer) && !$subscriber->getIsWoocommerceUser() && in_array($subscriber->getSource(), self::RESTORABLE_SOURCES, true)) {
           $subscriber->setDeletedAt(null);
         }
         $subscriber = $this->subscriberSaveController->createOrUpdate($data, $subscriber);
@@ -328,7 +338,8 @@ class WooCommerce {
         JOIN {$wpdb->usermeta} wpum ON mps.wp_user_id = wpum.user_id AND wpum.meta_key = :capabilities
       SET mps.deleted_at = NULL
         WHERE wpum.meta_value LIKE '%\"customer\"%' AND mps.is_woocommerce_user = 0 AND mps.deleted_at IS NOT NULL
-    ", ['capabilities' => $wpdb->prefix . 'capabilities']);
+          AND mps.source IN (:sources)
+    ", ['capabilities' => $wpdb->prefix . 'capabilities', 'sources' => self::RESTORABLE_SOURCES], ['sources' => ArrayParameterType::STRING]);
     // Users who haven't confirmed the address of their linked subscriber keep its source,
     // unless the WP user sync created that subscriber for them
     $this->connection->executeQuery("
@@ -425,7 +436,8 @@ class WooCommerce {
       UPDATE ' . $subscribersTable . ' mps
       SET mps.deleted_at = NULL
       WHERE mps.email IN (:emails) AND mps.is_woocommerce_user = 0 AND mps.wp_user_id IS NULL AND mps.deleted_at IS NOT NULL
-    ', ['emails' => $emails], ['emails' => ArrayParameterType::STRING]);
+        AND mps.source IN (:sources)
+    ', ['emails' => $emails, 'sources' => self::RESTORABLE_SOURCES], ['emails' => ArrayParameterType::STRING, 'sources' => ArrayParameterType::STRING]);
     // Update existing subscribers
     $this->connection->executeQuery('
       UPDATE ' . $subscribersTable . ' mps
