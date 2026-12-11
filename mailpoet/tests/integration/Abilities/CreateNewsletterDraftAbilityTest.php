@@ -2,15 +2,12 @@
 
 namespace MailPoet\Test\Abilities;
 
-use MailPoet\Abilities\AbilitiesRegistrar;
 use MailPoet\EmailEditor\Integrations\MailPoet\EmailEditor;
 use MailPoet\Entities\NewsletterEntity;
-use MailPoet\Features\FeaturesController;
 use MailPoet\Newsletter\NewsletterSaveController;
 use MailPoet\Newsletter\NewslettersRepository;
 use MailPoet\Newsletter\Sending\SendingQueuesRepository;
 use MailPoet\Settings\SettingsController;
-use MailPoet\Test\DataFactories\Features;
 use MailPoet\Test\DataFactories\Segment;
 
 require_once __DIR__ . '/AbilitiesTestHelper.php';
@@ -21,45 +18,20 @@ require_once __DIR__ . '/AbilitiesTestHelper.php';
 class CreateNewsletterDraftAbilityTest extends \MailPoetTest {
   private const ABILITY = 'mailpoet/create-newsletter-draft';
 
-  /** @var AbilitiesRegistrar */
-  private $registrar;
-
   /** @var NewslettersRepository */
   private $newslettersRepository;
 
   public function _before(): void {
-    $this->registrar = $this->diContainer->get(AbilitiesRegistrar::class);
     $this->newslettersRepository = $this->diContainer->get(NewslettersRepository::class);
     wp_set_current_user((int)$this->tester->createWordPressUser('draft-admin@example.com', 'administrator'));
-    AbilitiesTestHelper::enableDraftAbilities();
+    AbilitiesTestHelper::registerAll();
   }
 
   public function _after(): void {
-    AbilitiesTestHelper::disableDraftAbilities();
+    AbilitiesTestHelper::unregisterAll();
     wp_set_current_user(0);
     $this->tester->deleteCreatedUsers();
     parent::_after();
-  }
-
-  public function testItIsNotRegisteredWhenTheFlagIsOff(): void {
-    (new Features())->withFeatureDisabled(FeaturesController::FEATURE_MCP_WRITE_ABILITIES);
-    AbilitiesTestHelper::resetFeatureCache();
-
-    AbilitiesTestHelper::register($this->registrar);
-
-    verify(array_filter(AbilitiesTestHelper::DRAFT_ABILITY_NAMES, 'wp_has_ability'))->empty();
-    verify(wp_has_ability('mailpoet/get-sending-status'))->true();
-  }
-
-  public function testItIsRegisteredAsAPublicWriteToolWhenTheFlagIsOn(): void {
-    $ability = wp_get_ability(self::ABILITY);
-
-    $this->assertInstanceOf(\WP_Ability::class, $ability);
-    verify($ability->get_category())->equals('mailpoet');
-    verify($ability->get_meta()['mcp'])->equals(['public' => true, 'type' => 'tool']);
-    verify($ability->get_meta()['annotations'])->equals(['readonly' => false, 'destructive' => false, 'idempotent' => false]);
-    // MCP clients load every description into the model's context on each request.
-    $this->assertLessThanOrEqual(500, strlen($ability->get_description()));
   }
 
   public function testItCreatesAStandardDraftInTheBlockEditorAndSendsNothing(): void {
@@ -300,7 +272,7 @@ class CreateNewsletterDraftAbilityTest extends \MailPoetTest {
     ]);
 
     $this->assertInstanceOf(\WP_Error::class, $result);
-    verify($result->get_error_code())->equals('mailpoet_invalid_blocks');
+    verify($result->get_error_code())->equals('mailpoet_invalid_input');
     $data = $result->get_error_data();
     $this->assertIsArray($data);
     verify($data['status'])->equals(400);

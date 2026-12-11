@@ -3,33 +3,16 @@
 namespace MailPoet\Test\Abilities;
 
 use MailPoet\Abilities\AbilitiesRegistrar;
-use MailPoet\Abilities\CreateNewsletterDraftAbility;
-use MailPoet\Abilities\GetNewsletterDraftAbility;
-use MailPoet\Abilities\NewsletterDraftOptionsAbility;
-use MailPoet\Abilities\SendTestEmailAbility;
-use MailPoet\Abilities\UpdateNewsletterDraftAbility;
 use MailPoet\DI\ContainerWrapper;
 use MailPoet\Features\FeaturesController;
-use MailPoet\Test\DataFactories\Features;
 
 class AbilitiesTestHelper {
-  public const DRAFT_ABILITY_NAMES = [
-    CreateNewsletterDraftAbility::NAME,
-    NewsletterDraftOptionsAbility::NAME,
-    GetNewsletterDraftAbility::NAME,
-    UpdateNewsletterDraftAbility::NAME,
-    SendTestEmailAbility::NAME,
-  ];
-
-  public static function enableDraftAbilities(): void {
-    (new Features())->withFeatureEnabled(FeaturesController::FEATURE_MCP_WRITE_ABILITIES);
-    self::resetFeatureCache();
+  public static function registerAll(): void {
     self::register(ContainerWrapper::getInstance()->get(AbilitiesRegistrar::class));
   }
 
-  public static function disableDraftAbilities(): void {
+  public static function unregisterAll(): void {
     self::unregister();
-    self::resetFeatureCache();
     self::deleteEmailPosts();
   }
 
@@ -66,7 +49,7 @@ class AbilitiesTestHelper {
   }
 
   private static function removeRegistrations(): void {
-    foreach (array_merge(AbilitiesRegistrar::ABILITY_NAMES, self::DRAFT_ABILITY_NAMES) as $name) {
+    foreach (AbilitiesRegistrar::ABILITY_NAMES as $name) {
       if (wp_has_ability($name)) {
         wp_unregister_ability($name);
       }
