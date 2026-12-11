@@ -8,6 +8,7 @@ import { Button } from 'common';
 import { withNpsPoll } from 'nps-poll.jsx';
 import {
   getDataViewsPreference,
+  hasSeveralLists,
   useHiddenEmptyFields,
   usePersistedDataViewsPreference,
   useDataViewsQuery,
@@ -15,7 +16,7 @@ import {
   type ListingQueryParams,
 } from 'common/dataviews';
 import { FormsHeading, onAddNewForm } from './heading';
-import { listFields } from './fields';
+import { listFields, shownSegments } from './fields';
 import { viewFiltersToRequestFilter } from './filters';
 import {
   bulkAction,
@@ -107,7 +108,11 @@ function FormListComponent(): JSX.Element {
   } = useDataViewsQuery<FormListingItem>({
     initialView,
     load,
-    columnMeta: true,
+    columnMeta: (rows) => ({
+      has_several_lists: hasSeveralLists(
+        rows.map((row) => shownSegments(row).map(({ id }) => id)),
+      ),
+    }),
     extraParams: (currentView) =>
       filterToExtraParams(viewFiltersToRequestFilter(currentView.filters)),
   });

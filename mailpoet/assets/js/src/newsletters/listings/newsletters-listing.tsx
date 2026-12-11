@@ -27,6 +27,7 @@ import {
   groupsToTabs,
   getDataViewsPreference,
   hasActiveFilter,
+  hasSeveralLists,
   useHiddenEmptyFields,
   usePersistedDataViewsPreference,
   useDataViewsQuery,
@@ -316,7 +317,11 @@ export function NewslettersListing({
   } = useDataViewsQuery<NewsletterListingItem>({
     initialView,
     load,
-    columnMeta: true,
+    columnMeta: (rows) => ({
+      has_several_lists: hasSeveralLists(
+        rows.map((row) => row.segments.map(({ id }) => id)),
+      ),
+    }),
     extraParams: (currentView) =>
       filterToExtraParams(toRequestFilter(currentView.filters)),
   });

@@ -49,6 +49,14 @@ function renderDateTime(value: string | null): JSX.Element {
   );
 }
 
+// The lists the Lists column shows; deleted lists are not among the page's.
+export function shownSegments(form: FormListingItem) {
+  const formSegmentIds = new Set(form.segments.map((id) => String(id)));
+  return window.mailpoet_segments.filter((segment) =>
+    formSegmentIds.has(String(segment.id)),
+  );
+}
+
 export const listFields: Field<FormListingItem>[] = [
   {
     id: 'name',
@@ -74,14 +82,10 @@ export const listFields: Field<FormListingItem>[] = [
     label: __('Lists', 'mailpoet'),
     enableSorting: false,
     enableGlobalSearch: false,
-    render: ({ item }) => {
-      const formSegmentIds = new Set(item.segments.map((id) => String(id)));
-      const segments = window.mailpoet_segments.filter((segment) =>
-        formSegmentIds.has(String(segment.id)),
-      );
-      return createElement(
+    render: ({ item }) =>
+      createElement(
         SegmentTags,
-        { segments, dimension: 'large' },
+        { segments: shownSegments(item), dimension: 'large' },
         item.settings?.segments_selected_by === 'user'
           ? createElement(
               'span',
@@ -89,8 +93,7 @@ export const listFields: Field<FormListingItem>[] = [
               __('User choice:', 'mailpoet'),
             )
           : null,
-      );
-    },
+      ),
   },
   {
     id: 'type',

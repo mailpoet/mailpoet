@@ -96,7 +96,7 @@ function getSegmentsById(): Map<string, Segment> {
   return segmentsById;
 }
 
-function subscribedSegments(subscriber: Subscriber): Segment[] {
+export function subscribedSegments(subscriber: Subscriber): Segment[] {
   const segmentIndex = getSegmentsById();
   return subscriber.subscriptions.reduce<Segment[]>(
     (segments, subscription) => {

@@ -47,6 +47,13 @@ export function hasActiveFilter(
   });
 }
 
+// Whether more than one list appears across the rows.
+export function hasSeveralLists(
+  listIdsByRow: ReadonlyArray<ReadonlyArray<number | string>>,
+): boolean {
+  return new Set(listIdsByRow.flat().map(String)).size > 1;
+}
+
 export function getHiddenEmptyFieldIds(
   fields: readonly string[],
   emptyFieldIds: readonly string[],

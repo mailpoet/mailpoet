@@ -14,9 +14,12 @@ export type ListingQueryParams = {
   column_meta?: 1;
 };
 
-export type ListingMeta = {
+export type ListingMeta = ColumnMeta & {
   count: number;
   pages: number;
+};
+
+export type ColumnMeta = {
   // Whether a column has content anywhere in the filtered result, not only
   // on the current page. Sent only by the listings that hide empty columns.
   has_tags?: boolean;
