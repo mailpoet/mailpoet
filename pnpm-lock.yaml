@@ -119,8 +119,8 @@ importers:
         specifier: ^4.3.0
         version: 4.3.0(lodash@4.18.1)
       '@woocommerce/email-editor':
-        specifier: 3.0.0
-        version: 3.0.0(@date-fns/tz@1.5.0)(@emotion/is-prop-valid@1.4.0)(@types/react-dom@18.3.0)(@types/react@18.3.28)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
+        specifier: 3.0.2
+        version: 3.0.2(@date-fns/tz@1.5.0)(@emotion/is-prop-valid@1.4.0)(@types/react-dom@18.3.0)(@types/react@18.3.28)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
       '@wordpress/a11y':
         specifier: ^5.1.0
         version: 5.1.0
@@ -4220,8 +4220,8 @@ packages:
     peerDependencies:
       lodash: ^4.17.0
 
-  '@woocommerce/email-editor@3.0.0':
-    resolution: {integrity: sha512-QnWhOh5rtIuqSlC6cnNvyEX1jANFJGvAWn0uJx+NN5MwVdvKx97qPcq8kdraV28hF7eqARzv0zSgVRKYG1NM8g==}
+  '@woocommerce/email-editor@3.0.2':
+    resolution: {integrity: sha512-PW7hB8sTlJgRqeXUYtF94jQghTJZyTysViZOQaBGENnfD0S1obFO6PMG7kV0MDOlSSS4AG72u3F5PdMdw3VwQA==}
     peerDependencies:
       react: 18.3.x
       react-dom: 18.3.x
@@ -17014,7 +17014,7 @@ snapshots:
       moment-timezone: 0.5.45
       qs: 6.16.1
 
-  '@woocommerce/email-editor@3.0.0(@date-fns/tz@1.5.0)(@emotion/is-prop-valid@1.4.0)(@types/react-dom@18.3.0)(@types/react@18.3.28)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)':
+  '@woocommerce/email-editor@3.0.2(@date-fns/tz@1.5.0)(@emotion/is-prop-valid@1.4.0)(@types/react-dom@18.3.0)(@types/react@18.3.28)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)':
     dependencies:
       '@wordpress/api-fetch': 8.1.0
       '@wordpress/base-styles': 15.0.0
