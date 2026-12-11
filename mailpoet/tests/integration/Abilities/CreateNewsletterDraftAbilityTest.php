@@ -217,6 +217,71 @@ class CreateNewsletterDraftAbilityTest extends \MailPoetTest {
     verify($result->get_error_code())->equals('ability_invalid_input');
   }
 
+  public function testColumnsAreOnlyAllowedAtTheTopLevel(): void {
+    $columns = ['type' => 'columns', 'columns' => [['blocks' => [['type' => 'paragraph', 'text' => 'a']]], ['blocks' => [['type' => 'paragraph', 'text' => 'b']]]]];
+    $inputs = [
+      'columns in a section' => [['type' => 'section', 'blocks' => [$columns]]],
+      'columns in a column' => [['type' => 'columns', 'columns' => [['blocks' => [$columns]], ['blocks' => [['type' => 'paragraph', 'text' => 'b']]]]]],
+      'section in a column' => [['type' => 'columns', 'columns' => [['blocks' => [['type' => 'section', 'blocks' => [['type' => 'paragraph', 'text' => 'a']]]]], ['blocks' => [['type' => 'paragraph', 'text' => 'b']]]]]],
+      'one column' => [['type' => 'columns', 'columns' => [['blocks' => [['type' => 'paragraph', 'text' => 'a']]]]]],
+      'four columns' => [['type' => 'columns', 'columns' => array_fill(0, 4, ['blocks' => [['type' => 'paragraph', 'text' => 'a']]])]],
+      'unknown social service' => [['type' => 'social_links', 'links' => [['service' => 'myspace', 'url' => 'https://myspace.com/a']]]],
+      'image too wide' => [['type' => 'image', 'url' => 'https://example.com/a.png', 'alt' => 'A', 'width' => 2000]],
+    ];
+    foreach ($inputs as $name => $blocks) {
+      $result = $this->execute(['subject' => 'Invalid', 'blocks' => $blocks]);
+      $this->assertInstanceOf(\WP_Error::class, $result, $name);
+      verify($result->get_error_code())->equals('ability_invalid_input');
+    }
+  }
+
+  public function testItRejectsLinksAndVideosItCannotUse(): void {
+    $result = $this->execute([
+      'subject' => 'Invalid links',
+      'blocks' => [
+        ['type' => 'social_links', 'links' => [['service' => 'x', 'url' => 'https://x.com/a'], ['service' => 'facebook', 'url' => 'javascript:alert(1)']]],
+        ['type' => 'image', 'url' => 'https://example.com/a.png', 'alt' => 'A', 'link' => 'ftp://example.com/a'],
+        ['type' => 'video', 'url' => 'https://example.com/video.mp4'],
+        ['type' => 'table', 'rows' => [['Head'], ['Foot']], 'header' => true, 'footer' => true],
+        ['type' => 'columns', 'columns' => [['blocks' => [['type' => 'paragraph', 'text' => 'fine']]], ['blocks' => [['type' => 'heading']]]]],
+      ],
+    ]);
+
+    $this->assertInstanceOf(\WP_Error::class, $result);
+    verify($result->get_error_code())->equals('mailpoet_invalid_blocks');
+    $data = $result->get_error_data();
+    $this->assertIsArray($data);
+    $this->assertIsArray($data['errors']);
+    verify(array_column($data['errors'], 'field'))->equals(['blocks[0]', 'blocks[1]', 'blocks[2]', 'blocks[3]', 'blocks[4].columns[1].blocks[0]']);
+    verify($this->newslettersRepository->findAll())->empty();
+  }
+
+  public function testItRemovesTagsFromNewLinksAndWarnsAboutEachField(): void {
+    $result = $this->createDraft([
+      'subject' => 'Tags in links',
+      'blocks' => [
+        ['type' => 'social_links', 'links' => [['service' => 'x', 'url' => 'https://x.com/[mailpoet/subscriber-firstname]']]],
+        ['type' => 'columns', 'columns' => [
+          ['blocks' => [['type' => 'paragraph', 'text' => 'Clean']]],
+          ['blocks' => [['type' => 'image', 'url' => 'https://example.com/a.png', 'alt' => 'A', 'link' => 'https://example.com/?e=[subscriber:email]']]],
+        ]],
+        ['type' => 'table', 'rows' => [['Cell [subscriber:email]']], 'caption' => 'Caption <!-- wp:html -->'],
+        ['type' => 'preformatted', 'text' => 'Pre <script>x</script>'],
+      ],
+    ]);
+
+    $content = $this->getPostContent($result);
+    verify($content)->stringNotContainsString('mailpoet/subscriber-firstname');
+    verify($content)->stringNotContainsString('subscriber:email');
+    verify($content)->stringNotContainsString('wp:html');
+    verify($content)->stringNotContainsString('<script');
+    verify($this->getInnerBlockNames($content))->equals(['core/social-links', 'core/columns', 'core/table', 'core/preformatted']);
+    $warnings = implode("\n", $result['warnings']);
+    verify($warnings)->stringContainsString('blocks[0]');
+    verify($warnings)->stringContainsString('blocks[1].columns[1].blocks[0]');
+    verify($warnings)->stringContainsString('blocks[2]');
+  }
+
   public function testItReadsLooseValuesTheInputSchemaLetsThrough(): void {
     $list = (new Segment())->withName('Loose')->create();
 

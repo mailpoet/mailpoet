@@ -28,7 +28,27 @@ class NewsletterDraftEditingAbilitiesTest extends \MailPoetTest {
     ['type' => 'section', 'background_color' => '#eef2ff', 'text_color' => '#111144', 'blocks' => [
       ['type' => 'paragraph', 'text' => 'Inside'],
       ['type' => 'button', 'text' => 'Go', 'url' => 'https://example.com/go'],
+      ['type' => 'separator', 'color' => '#111144'],
+      ['type' => 'social_links', 'links' => [['service' => 'x', 'url' => 'https://x.com/mailpoet']]],
     ]],
+    ['type' => 'image', 'url' => 'https://example.com/b.png', 'alt' => 'Linked', 'link' => 'https://example.com/b?x=1&y=2', 'width' => 300],
+    ['type' => 'separator'],
+    ['type' => 'separator', 'color' => '#cf2e2e'],
+    ['type' => 'columns', 'columns' => [
+      ['blocks' => [['type' => 'heading', 'text' => 'Left', 'level' => 3], ['type' => 'image', 'url' => 'https://example.com/c.png', 'alt' => 'C', 'width' => 150]]],
+      ['blocks' => [['type' => 'paragraph', 'text' => 'Middle'], ['type' => 'separator']]],
+      ['blocks' => [['type' => 'video', 'url' => 'https://vimeo.com/76979871']]],
+    ]],
+    ['type' => 'social_links', 'links' => [
+      ['service' => 'facebook', 'url' => 'https://facebook.com/mailpoet?a=1&b=--2'],
+      ['service' => 'instagram', 'url' => 'https://instagram.com/mailpoet'],
+    ]],
+    ['type' => 'preformatted', 'text' => "  Line one\n    Line <strong>two</strong> &amp; more", 'text_color' => '#111111'],
+    ['type' => 'table', 'rows' => [['Name', 'Price'], ['Tea', '<strong>3</strong>'], ['', 'empty first cell'], ['Total', '3']], 'header' => true, 'footer' => true, 'caption' => 'Prices'],
+    ['type' => 'table', 'rows' => [['Only', 'body']]],
+    ['type' => 'site_title', 'level' => 2, 'align' => 'center'],
+    ['type' => 'site_logo', 'width' => 120, 'align' => 'center'],
+    ['type' => 'video', 'url' => 'https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=10'],
   ];
 
   /** @var NewslettersRepository */
@@ -173,6 +193,118 @@ class NewsletterDraftEditingAbilitiesTest extends \MailPoetTest {
       ['type' => 'list', 'items' => ['Item'], 'text_color' => '#7a003c'],
       ['type' => 'section', 'background_color' => '#eef2ff', 'text_color' => '#111144', 'blocks' => [['type' => 'paragraph', 'text' => 'Inside']]],
     ]);
+  }
+
+  public function testBlocksInsertedInTheEditorCanBeRead(): void {
+    $created = $this->createDraft();
+    // Based on real saves of blocks inserted in the email editor.
+    $saved = '<!-- wp:group {"style":{"spacing":{"padding":{"right":"var:preset|spacing|40","left":"var:preset|spacing|40"}}},"layout":{"type":"constrained"}} -->
+<div class="wp-block-group" style="padding-right:var(--wp--preset--spacing--40);padding-left:var(--wp--preset--spacing--40)"><!-- wp:separator -->
+<hr class="wp-block-separator has-alpha-channel-opacity"/>
+<!-- /wp:separator -->
+
+<!-- wp:separator {"style":{"color":{"background":"#cf2e2e"}}} -->
+<hr class="wp-block-separator has-text-color has-alpha-channel-opacity has-background" style="background-color:#cf2e2e;color:#cf2e2e"/>
+<!-- /wp:separator -->
+
+<!-- wp:social-links {"openInNewTab":true,"align":"center","className":"is-style-logos-only"} -->
+<ul class="wp-block-social-links aligncenter is-style-logos-only"><!-- wp:social-link {"url":"https://www.facebook.com/WordPress/?a=1\u0026b=\u002d\u002d2","service":"facebook"} /-->
+
+<!-- wp:social-link {"url":"https://x.com/WordPress","service":"x"} /--></ul>
+<!-- /wp:social-links -->
+
+<!-- wp:columns -->
+<div class="wp-block-columns"><!-- wp:column -->
+<div class="wp-block-column"><!-- wp:paragraph -->
+<p>A</p>
+<!-- /wp:paragraph --></div>
+<!-- /wp:column -->
+
+<!-- wp:column -->
+<div class="wp-block-column"><!-- wp:paragraph -->
+<p>B</p>
+<!-- /wp:paragraph --></div>
+<!-- /wp:column --></div>
+<!-- /wp:columns -->
+
+<!-- wp:image {"width":"300px","linkDestination":"custom"} -->
+<figure class="wp-block-image is-resized"><a href="https://example.com/go"><img src="https://example.com/a.png" alt="A" style="width:300px;height:auto"/></a></figure>
+<!-- /wp:image -->
+
+<!-- wp:preformatted -->
+<pre class="wp-block-preformatted">a<br>b <strong>c</strong></pre>
+<!-- /wp:preformatted -->
+
+<!-- wp:table -->
+<figure class="wp-block-table"><table class="has-fixed-layout"><thead><tr><th>H1</th><th>H2</th></tr></thead><tbody><tr><td>a</td><td>b</td></tr></tbody><tfoot><tr><td>f1</td><td>f2</td></tr></tfoot></table><figcaption class="wp-element-caption">Cap</figcaption></figure>
+<!-- /wp:table -->
+
+<!-- wp:site-title {"level":2,"style":{"typography":{"textAlign":"center"}}} /-->
+
+<!-- wp:site-logo {"width":120,"align":"center"} /-->
+
+<!-- wp:embed {"url":"https://www.youtube.com/watch?v=dQw4w9WgXcQ","type":"video","providerNameSlug":"youtube"} -->
+<figure class="wp-block-embed is-type-video is-provider-youtube wp-block-embed-youtube"><div class="wp-block-embed__wrapper">
+https://www.youtube.com/watch?v=dQw4w9WgXcQ
+</div></figure>
+<!-- /wp:embed --></div>
+<!-- /wp:group -->';
+    $this->setContent($created['wp_post_id'], $saved);
+
+    verify($this->get($created['id'])['blocks'])->equals([
+      ['type' => 'separator'],
+      ['type' => 'separator', 'color' => '#cf2e2e'],
+      ['type' => 'social_links', 'links' => [
+        ['service' => 'facebook', 'url' => 'https://www.facebook.com/WordPress/?a=1&b=--2'],
+        ['service' => 'x', 'url' => 'https://x.com/WordPress'],
+      ]],
+      ['type' => 'columns', 'columns' => [
+        ['blocks' => [['type' => 'paragraph', 'text' => 'A']]],
+        ['blocks' => [['type' => 'paragraph', 'text' => 'B']]],
+      ]],
+      ['type' => 'image', 'url' => 'https://example.com/a.png', 'alt' => 'A', 'link' => 'https://example.com/go', 'width' => 300],
+      ['type' => 'preformatted', 'text' => "a\nb <strong>c</strong>"],
+      ['type' => 'table', 'rows' => [['H1', 'H2'], ['a', 'b'], ['f1', 'f2']], 'header' => true, 'footer' => true, 'caption' => 'Cap'],
+      ['type' => 'site_title', 'level' => 2, 'align' => 'center'],
+      ['type' => 'site_logo', 'width' => 120, 'align' => 'center'],
+      ['type' => 'video', 'url' => 'https://www.youtube.com/watch?v=dQw4w9WgXcQ'],
+    ]);
+  }
+
+  /**
+   * A person can save these in the editor. They go beyond the format, so the draft can't be
+   * edited, and reading it must not fail.
+   */
+  public function testNewBlocksWithSettingsTheFormatCannotHoldMakeADraftNotEditable(): void {
+    $column = "<!-- wp:column -->\n<div class=\"wp-block-column\"><!-- wp:paragraph -->\n<p>x</p>\n<!-- /wp:paragraph --></div>\n<!-- /wp:column -->";
+    $blocks = [
+      'one column' => "<!-- wp:columns -->\n<div class=\"wp-block-columns\">$column</div>\n<!-- /wp:columns -->",
+      'four columns' => "<!-- wp:columns -->\n<div class=\"wp-block-columns\">" . str_repeat($column, 4) . "</div>\n<!-- /wp:columns -->",
+      'empty column' => "<!-- wp:columns -->\n<div class=\"wp-block-columns\">$column<!-- wp:column -->\n<div class=\"wp-block-column\"></div>\n<!-- /wp:column --></div>\n<!-- /wp:columns -->",
+      'column width' => "<!-- wp:columns -->\n<div class=\"wp-block-columns\">$column<!-- wp:column {\"width\":\"66.66%\"} -->\n<div class=\"wp-block-column\" style=\"flex-basis:66.66%\"><!-- wp:paragraph -->\n<p>x</p>\n<!-- /wp:paragraph --></div>\n<!-- /wp:column --></div>\n<!-- /wp:columns -->",
+      'section in a column' => "<!-- wp:columns -->\n<div class=\"wp-block-columns\">$column<!-- wp:column -->\n<div class=\"wp-block-column\"><!-- wp:group {\"layout\":{\"type\":\"constrained\"}} -->\n<div class=\"wp-block-group\"><!-- wp:paragraph -->\n<p>x</p>\n<!-- /wp:paragraph --></div>\n<!-- /wp:group --></div>\n<!-- /wp:column --></div>\n<!-- /wp:columns -->",
+      'wide separator' => "<!-- wp:separator {\"className\":\"is-style-wide\"} -->\n<hr class=\"wp-block-separator has-alpha-channel-opacity is-style-wide\"/>\n<!-- /wp:separator -->",
+      'unknown service' => "<!-- wp:social-links {\"openInNewTab\":true,\"align\":\"center\",\"className\":\"is-style-logos-only\"} -->\n<ul class=\"wp-block-social-links aligncenter is-style-logos-only\"><!-- wp:social-link {\"url\":\"https://myspace.com/a\",\"service\":\"myspace\"} /--></ul>\n<!-- /wp:social-links -->",
+      'social link without url' => "<!-- wp:social-links {\"openInNewTab\":true,\"align\":\"center\",\"className\":\"is-style-logos-only\"} -->\n<ul class=\"wp-block-social-links aligncenter is-style-logos-only\"><!-- wp:social-link {\"service\":\"x\"} /--></ul>\n<!-- /wp:social-links -->",
+      'empty social links' => "<!-- wp:social-links {\"openInNewTab\":true,\"align\":\"center\",\"className\":\"is-style-logos-only\"} -->\n<ul class=\"wp-block-social-links aligncenter is-style-logos-only\"></ul>\n<!-- /wp:social-links -->",
+      'image in percent' => "<!-- wp:image {\"width\":\"50%\"} -->\n<figure class=\"wp-block-image is-resized\"><img src=\"https://example.com/a.png\" alt=\"A\" style=\"width:50%;height:auto\"/></figure>\n<!-- /wp:image -->",
+      'empty table' => "<!-- wp:table -->\n<figure class=\"wp-block-table\"><table class=\"has-fixed-layout\"></table></figure>\n<!-- /wp:table -->",
+      'table cell alignment' => "<!-- wp:table -->\n<figure class=\"wp-block-table\"><table class=\"has-fixed-layout\"><tbody><tr><td class=\"has-text-align-center\" data-align=\"center\">a</td></tr></tbody></table></figure>\n<!-- /wp:table -->",
+      'other video host' => "<!-- wp:embed {\"url\":\"https://example.com/video\",\"type\":\"video\",\"providerNameSlug\":\"example\"} -->\n<figure class=\"wp-block-embed is-type-video is-provider-example wp-block-embed-example\"><div class=\"wp-block-embed__wrapper\">\nhttps://example.com/video\n</div></figure>\n<!-- /wp:embed -->",
+      'site title as paragraph' => '<!-- wp:site-title {"level":0} /-->',
+      'wide site title' => '<!-- wp:site-title {"align":"wide"} /-->',
+    ];
+    $created = $this->createDraft();
+    $group = '<!-- wp:group {"style":{"spacing":{"padding":{"right":"var:preset|spacing|40","left":"var:preset|spacing|40"}}},"layout":{"type":"constrained"}} -->' . "\n"
+      . '<div class="wp-block-group" style="padding-right:var(--wp--preset--spacing--40);padding-left:var(--wp--preset--spacing--40)">%s</div>' . "\n"
+      . '<!-- /wp:group -->';
+
+    foreach ($blocks as $name => $block) {
+      $this->setContent($created['wp_post_id'], sprintf($group, $block));
+      $draft = $this->get($created['id']);
+      verify($draft['blocks'])->null($name);
+      verify($draft['editable'])->false($name);
+    }
   }
 
   public function testUpdateIsRefusedWhenThePersonChangedTheDraftSinceItWasRead(): void {
