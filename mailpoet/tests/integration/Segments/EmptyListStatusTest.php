@@ -3,6 +3,7 @@
 namespace MailPoet\Test\Segments;
 
 use MailPoet\CustomFields\CustomFieldsRepository;
+use MailPoet\Entities\SegmentEntity;
 use MailPoet\Entities\SubscriberEntity;
 use MailPoet\Entities\SubscriberSegmentEntity;
 use MailPoet\Newsletter\Options\NewsletterOptionsRepository;
@@ -52,7 +53,7 @@ class EmptyListStatusTest extends \MailPoetTest {
 
     wp_update_user(['ID' => $subscriber->getWpUserId(), 'first_name' => 'Jana']);
 
-    $this->assertSame([null], $this->getStatuses((int)$wpSegment->getId()));
+    $this->assertSame([null], $this->getStatuses($subscriber, $wpSegment));
     $this->assertSame(0, $subscribedCalls);
   }
 
@@ -63,27 +64,27 @@ class EmptyListStatusTest extends \MailPoetTest {
 
     $this->diContainer->get(SubscriberSegmentRepository::class)->subscribeToSegments($subscriber, [$segment]);
 
-    $this->assertSame(['subscribed'], $this->getStatuses((int)$segment->getId()));
+    $this->assertSame(['subscribed'], $this->getStatuses($subscriber, $segment));
   }
 
   public function testUsersSyncWritesListStatus(): void {
-    $this->createSubscriber();
+    $subscriber = $this->createSubscriber();
     $this->truncateEntity(SubscriberSegmentEntity::class);
 
     $this->diContainer->get(WP::class)->synchronizeUsers();
 
     $wpSegment = $this->diContainer->get(SegmentsRepository::class)->getWPUsersSegment();
-    $this->assertSame(['subscribed'], array_values(array_unique($this->getStatuses((int)$wpSegment->getId()))));
+    $this->assertSame(['subscribed'], $this->getStatuses($subscriber, $wpSegment));
   }
 
   public function testCustomersSyncWritesListStatus(): void {
     // A confirmed subscriber, because the sync resets the status of unconfirmed ones
-    $this->createSubscriber((new SubscriberFactory())->withIsWooCommerceUser()->withConfirmedIp('127.0.0.1'));
+    $subscriber = $this->createSubscriber((new SubscriberFactory())->withIsWooCommerceUser()->withConfirmedIp('127.0.0.1'));
 
     $this->diContainer->get(WooCommerce::class)->synchronizeCustomers();
 
     $wcSegment = $this->diContainer->get(SegmentsRepository::class)->getWooCommerceSegment();
-    $this->assertSame(['subscribed'], $this->getStatuses((int)$wcSegment->getId()));
+    $this->assertSame(['subscribed'], $this->getStatuses($subscriber, $wcSegment));
   }
 
   public function testImportWritesListStatus(): void {
@@ -97,7 +98,7 @@ class EmptyListStatusTest extends \MailPoetTest {
       $this->diContainer->get(TagRepository::class),
       $this->diContainer->get(Validator::class),
       [
-        'subscribers' => [['list-status@example.com']],
+        'subscribers' => [['list-status-import@example.com']],
         'columns' => ['email' => ['index' => 0]],
         'segments' => [$segment->getId()],
         'tags' => [],
@@ -110,7 +111,9 @@ class EmptyListStatusTest extends \MailPoetTest {
 
     $import->process();
 
-    $this->assertSame(['subscribed'], $this->getStatuses((int)$segment->getId()));
+    $subscriber = $this->diContainer->get(SubscribersRepository::class)->findOneBy(['email' => 'list-status-import@example.com']);
+    $this->assertInstanceOf(SubscriberEntity::class, $subscriber);
+    $this->assertSame(['subscribed'], $this->getStatuses($subscriber, $segment));
   }
 
   private function createSubscriber(?SubscriberFactory $factory = null): SubscriberEntity {
@@ -124,7 +127,10 @@ class EmptyListStatusTest extends \MailPoetTest {
       ->create();
   }
 
-  private function getStatuses(int $segmentId): array {
-    return $this->connection->fetchFirstColumn("SELECT status FROM {$this->table} WHERE segment_id = ?", [$segmentId]);
+  private function getStatuses(SubscriberEntity $subscriber, SegmentEntity $segment): array {
+    return $this->connection->fetchFirstColumn(
+      "SELECT status FROM {$this->table} WHERE subscriber_id = ? AND segment_id = ?",
+      [$subscriber->getId(), $segment->getId()]
+    );
   }
 }
