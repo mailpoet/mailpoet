@@ -361,6 +361,7 @@ interface Window {
     name: string;
     subscribers: string;
     type: 'default' | 'wp_users' | 'woocommerce_users' | 'dynamic';
+    deleted_at?: string | null;
   }>;
   mailpoet_admin_plugins_url: string;
   mailpoet_is_dotcom: boolean;

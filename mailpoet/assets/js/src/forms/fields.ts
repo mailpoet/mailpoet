@@ -49,7 +49,7 @@ function renderDateTime(value: string | null): JSX.Element {
   );
 }
 
-// The lists the Lists column shows; deleted lists are not among the page's.
+// The lists the Lists column shows, including those in the trash.
 export function shownSegments(form: FormListingItem) {
   const formSegmentIds = new Set(form.segments.map((id) => String(id)));
   return window.mailpoet_segments.filter((segment) =>

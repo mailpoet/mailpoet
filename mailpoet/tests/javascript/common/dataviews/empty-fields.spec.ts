@@ -2,6 +2,7 @@ import {
   applyFieldsChange,
   getHiddenEmptyFieldIds,
   hasActiveFilter,
+  hasSeveralLists,
 } from '../../../../assets/js/src/common/dataviews/empty-fields';
 
 describe('DataViews columns hidden while empty', () => {
@@ -63,6 +64,11 @@ describe('DataViews columns hidden while empty', () => {
       shownFieldIds: ['tags'],
     });
     expect(result).to.deep.equal({ fields: ['status'], shownFieldIds: [] });
+  });
+
+  it('counts the different lists across rows', () => {
+    expect(hasSeveralLists([[1], ['1'], []])).to.equal(false);
+    expect(hasSeveralLists([[1], [2]])).to.equal(true);
   });
 
   it('treats a list filter as active unless it holds only ignored values', () => {
