@@ -258,8 +258,8 @@ class WooCommerce {
     $processedOrders = $this->insertSubscribersFromOrders($orders);
     $this->updateNames($processedOrders);
 
-    // An incomplete batch means there are no more orders to check
-    $lastOrder = count($orders) < $batchSize ? false : end($orders);
+    // An empty batch means there are no more orders to check
+    $lastOrder = end($orders);
     $lastCheckedOrderId = $lastOrder ? $lastOrder['order_id'] : max($lastCheckedOrderId, (int)$highestOrderId);
     if (!$highestOrderId || $lastCheckedOrderId >= $highestOrderId) {
       $this->insertUsersToSegment();
