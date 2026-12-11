@@ -660,6 +660,7 @@ class WooCommerceTest extends \MailPoetTest {
     $subscriber->setDeletedAt(Carbon::now());
     $this->subscribersRepository->flush();
     $this->synchronizeAllCustomers();
+    $this->entityManager->clear();
     $subscriber = $this->subscribersRepository->findOneBy([
       'email' => $user->user_email, // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
       'isWoocommerceUser' => true,
@@ -679,6 +680,7 @@ class WooCommerceTest extends \MailPoetTest {
     $subscriber->setDeletedAt(Carbon::now());
     $this->entityManager->flush();
     $this->synchronizeAllCustomers();
+    $this->entityManager->clear();
     $subscriber = $this->subscribersRepository->findOneBy([
       'email' => $guest['email'],
       'isWoocommerceUser' => true,
