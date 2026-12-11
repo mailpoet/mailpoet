@@ -781,6 +781,9 @@ class WooCommerceTest extends \MailPoetTest {
     $this->entityManager->clear();
     $this->synchronizeAllCustomers();
     verify($this->subscriberSegmentsRepository->findOneById($association->getId()))->empty();
+    $subscriber = $this->subscribersRepository->findOneById($subscriber->getId());
+    $this->assertInstanceOf(SubscriberEntity::class, $subscriber);
+    verify($subscriber->getStatus())->equals(SubscriberEntity::STATUS_UNSUBSCRIBED);
   }
 
   public function testItSetGlobalStatusUnsubscribedForUsersUnsyncedFromWooCommerceSegment(): void {
