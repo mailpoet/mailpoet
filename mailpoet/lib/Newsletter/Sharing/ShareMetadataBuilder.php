@@ -221,10 +221,11 @@ class ShareMetadataBuilder {
       . 'function openDialog(dialog){if(!dialog||dialog.open){return;}if(typeof dialog.showModal==="function"){dialog.showModal();}else{dialog.setAttribute("open","");}dialog.focus();}'
       . 'function closeDialog(dialog){if(typeof dialog.close==="function"){dialog.close();}else{dialog.removeAttribute("open");}}'
       // Share opens the device's own share sheet; the dialog is the fallback where there is none or it fails.
+      // AbortError means the reader cancelled, InvalidStateError that a share sheet is already open (a second tap).
       . 'function bindHost(host){'
       . 'var shareButton=host.querySelector("[data-mailpoet-web-share]");var dialog=host.querySelector("[data-mailpoet-share-dialog]");var closeButton=host.querySelector("[data-mailpoet-share-close]");'
       . 'if(!shareButton||shareButton.dataset.mailpoetShareBound){return;}shareButton.dataset.mailpoetShareBound="1";'
-      . 'shareButton.addEventListener("click",function(){if(!navigator.share){openDialog(dialog);return;}navigator.share({title:shareButton.getAttribute("data-mailpoet-web-share-title"),url:shareButton.getAttribute("data-mailpoet-web-share")}).catch(function(error){if(!error||error.name!=="AbortError"){openDialog(dialog);}});});'
+      . 'shareButton.addEventListener("click",function(){if(!navigator.share){openDialog(dialog);return;}navigator.share({title:shareButton.getAttribute("data-mailpoet-web-share-title"),url:shareButton.getAttribute("data-mailpoet-web-share")}).catch(function(error){if(!error||(error.name!=="AbortError"&&error.name!=="InvalidStateError")){openDialog(dialog);}});});'
       . 'if(closeButton&&dialog){closeButton.addEventListener("click",function(){closeDialog(dialog);});}'
       // Without showModal() the browser doesn't close the panel on Escape, and focus can leave it, so listen on the whole page.
       . 'if(dialog){document.addEventListener("keydown",function(event){if(event.key==="Escape"&&dialog.hasAttribute("open")&&typeof dialog.showModal!=="function"){closeDialog(dialog);shareButton.focus();}});}'
