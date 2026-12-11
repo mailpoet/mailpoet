@@ -61,8 +61,15 @@ class WPUserSubscriberLink {
    */
   public function markLinkedToExistingSubscriber(int $wpUserId): void {
     if ($this->getOwnSubscriberIds($wpUserId) === null) {
-      $this->wp->updateUserOption($wpUserId, self::OWN_SUBSCRIBER_OPTION, []);
+      $this->resetOwnSubscribers($wpUserId);
     }
+  }
+
+  /**
+   * Writes an empty list without reading the current one, for the full sync.
+   */
+  public function resetOwnSubscribers(int $wpUserId): void {
+    $this->wp->updateUserOption($wpUserId, self::OWN_SUBSCRIBER_OPTION, []);
   }
 
   /**
