@@ -212,11 +212,7 @@ class WP {
       return;
     }
 
-    // On multisite, this may run switched to another site and its orders, so the next sync checks the customer
-    global $wpdb;
-    $isOwnSite = Env::$dbPrefix === $wpdb->prefix . Env::$pluginPrefix;
     $isFormerCustomer = $subscriber->getIsWoocommerceUser()
-      && $isOwnSite
       && $this->wooHelper->isWooCommerceActive()
       && !$this->hasWooCommerceOrders((string)$subscriber->getEmail());
 
@@ -263,6 +259,12 @@ class WP {
   private function hasWooCommerceOrders(string $email): bool {
     if (!$this->wooHelper->isWooCommerceActive() || $email === '') {
       return false;
+    }
+    // On multisite, WordPress may be switched to another site and its orders. The customer
+    // can't be checked there, so it counts as having orders and is left to the next sync.
+    global $wpdb;
+    if (Env::$dbPrefix !== $wpdb->prefix . Env::$pluginPrefix) {
+      return true;
     }
     // All statuses, as in the WooCommerce Customers sync; 'any' leaves out trashed and draft orders
     $statuses = array_values($this->wp->getPostStati());
