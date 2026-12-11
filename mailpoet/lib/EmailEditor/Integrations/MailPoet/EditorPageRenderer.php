@@ -3,6 +3,7 @@
 namespace MailPoet\EmailEditor\Integrations\MailPoet;
 
 use Automattic\WooCommerce\EmailEditor\Email_Editor_Container;
+use Automattic\WooCommerce\EmailEditor\Engine\Post_Lock;
 use Automattic\WooCommerce\EmailEditor\Engine\Settings_Controller;
 use Automattic\WooCommerce\EmailEditor\Engine\Theme_Controller;
 use Automattic\WooCommerce\EmailEditor\Engine\User_Theme;
@@ -35,6 +36,8 @@ class EditorPageRenderer {
   private WPFunctions $wp;
 
   private Settings_Controller $settingsController;
+
+  private Post_Lock $postLock;
 
   private Theme_Controller $themeController;
 
@@ -99,6 +102,7 @@ class EditorPageRenderer {
   ) {
     $this->wp = $wp;
     $this->settingsController = Email_Editor_Container::container()->get(Settings_Controller::class);
+    $this->postLock = Email_Editor_Container::container()->get(Post_Lock::class);
     $this->cdnAssetUrl = $cdnAssetUrl;
     $this->servicesChecker = $servicesChecker;
     $this->subscribersFeature = $subscribersFeature;
@@ -141,7 +145,7 @@ class EditorPageRenderer {
         return;
       }
     }
-    $this->dependencyNotice->checkDependenciesAndEventuallyShowNotice();
+    $dependenciesMissing = $this->dependencyNotice->checkDependenciesAndEventuallyShowNotice();
 
     // load analytics (mixpanel) library
     if ($this->analytics->isEnabled()) {
@@ -190,6 +194,11 @@ class EditorPageRenderer {
 
     $editorSettings = $this->settingsController->get_settings();
     $editorSettings['displaySendEmailButton'] = true;
+    if (!$dependenciesMissing) {
+      // Core takes the post lock on load only for its own editor, and replace_editor returns
+      // before that, so the email would have no lock until the first heartbeat.
+      $editorSettings = array_merge($editorSettings, $this->postLock->lock_post($post));
+    }
 
     $currentUserEmail = $this->wp->wpGetCurrentUser()->user_email;
 
