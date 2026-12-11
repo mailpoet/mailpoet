@@ -829,6 +829,29 @@ class WooCommerceTest extends \MailPoetTest {
     return ['trashed' => ['trash'], 'unfinished checkout' => ['checkout-draft']];
   }
 
+  public function testItKeepsCustomerWithACustomOrderStatusWhenTheirAccountIsDeleted(): void {
+    $addStatus = function (array $statuses): array {
+      return $statuses + ['wc-mp-packed' => 'Packed'];
+    };
+    $user = $this->insertRegisteredCustomerWithOrder();
+    $subscriber = $this->createCustomerOfUser($user, SubscriberEntity::STATUS_SUBSCRIBED);
+    $order = wc_get_order((int)$user->orderId);
+    $this->assertInstanceOf(\WC_Order::class, $order);
+
+    add_filter('wc_order_statuses', $addStatus);
+    try {
+      $order->set_status('mp-packed');
+      $order->save();
+      $this->tester->deleteWordPressUser($user->user_email); // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
+    } finally {
+      remove_filter('wc_order_statuses', $addStatus);
+    }
+
+    $subscriber = $this->reloadSubscriber($subscriber);
+    $this->assertTrue($subscriber->getIsWoocommerceUser());
+    $this->assertNull($subscriber->getDeletedAt());
+  }
+
   /**
    * @dataProvider providerLinks
    */

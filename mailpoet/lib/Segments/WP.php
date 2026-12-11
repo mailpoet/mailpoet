@@ -266,10 +266,15 @@ class WP {
     if (Env::$dbPrefix !== $wpdb->prefix . Env::$pluginPrefix) {
       return true;
     }
-    // All statuses, as in the WooCommerce Customers sync; 'any' leaves out trashed and draft orders
-    $statuses = array_values($this->wp->getPostStati());
-    $orderIds = $this->wooHelper->wcGetOrders(['billing_email' => $email, 'type' => 'shop_order', 'status' => $statuses, 'limit' => 1, 'return' => 'ids']);
-    return is_array($orderIds) && count($orderIds) > 0;
+    // The same orders as in the WooCommerce Customers sync, in any status. WooCommerce's order queries leave some out.
+    if ($this->wooHelper->isWooCommerceCustomOrdersTableEnabled()) {
+      $query = "SELECT 1 FROM {$this->wooHelper->getOrdersTableName()} WHERE type = 'shop_order' AND billing_email = :email LIMIT 1";
+    } else {
+      $query = "SELECT 1 FROM {$wpdb->postmeta} wppm
+        JOIN {$wpdb->posts} wpp ON wppm.post_id = wpp.ID AND wpp.post_type = 'shop_order'
+        WHERE wppm.meta_key = '_billing_email' AND wppm.meta_value = :email LIMIT 1";
+    }
+    return $this->databaseConnection->fetchOne($query, ['email' => $email]) !== false;
   }
 
   /**
