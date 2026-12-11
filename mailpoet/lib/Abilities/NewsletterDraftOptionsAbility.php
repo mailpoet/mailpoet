@@ -45,7 +45,7 @@ class NewsletterDraftOptionsAbility implements Ability {
   public function getRegistrationArgs(): array {
     return [
       'label' => __('Get MailPoet newsletter draft options', 'mailpoet'),
-      'description' => __('Call this before writing a newsletter draft. Returns the subscriber lists with their subscribed counts, so you can ask the user which list the draft is for, the site colors to design with (on block themes, it starts with the colors used for the background, text, buttons and links, and leaves out those that are not set or have no hex value; go by name, not by position, take the first one when a name repeats, and prefer these over the rest of the palette), and recent drafts to open with mailpoet/get-newsletter-draft.', 'mailpoet'),
+      'description' => __('Call this before writing a newsletter draft. Returns the subscriber lists with subscribed counts, so you can ask which list the draft is for, site colors to design with (on block themes, it starts with the colors used for the background, text, buttons and links, and leaves out those that are unset or have no hex value; go by name, not by position, take the first one when a name repeats, and prefer these over the rest of the palette), and recent drafts to open with mailpoet/get-newsletter-draft.', 'mailpoet'),
       'input_schema' => [
         'type' => 'object',
         'additionalProperties' => false,

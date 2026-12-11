@@ -25,12 +25,12 @@ class NewsletterDraftOptionsAbilityTest extends \MailPoetTest {
   private const ABILITY = 'mailpoet/get-newsletter-draft-options';
 
   public function _before(): void {
-    AbilitiesTestHelper::enableDraftAbilities();
+    AbilitiesTestHelper::registerAll();
     wp_set_current_user((int)$this->tester->createWordPressUser('options-editor@example.com', 'editor'));
   }
 
   public function _after(): void {
-    AbilitiesTestHelper::disableDraftAbilities();
+    AbilitiesTestHelper::unregisterAll();
     wp_clean_theme_json_cache();
     wp_set_current_user(0);
     $this->tester->deleteCreatedUsers();

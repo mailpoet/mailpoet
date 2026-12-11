@@ -15,8 +15,8 @@ use MailPoet\WP\Functions as WPFunctions;
 
 if (!defined('ABSPATH')) exit;
 
-class SendTestEmailAbility implements Ability {
-  public const NAME = 'mailpoet/send-test-email';
+class SendNewsletterDraftTestAbility implements Ability {
+  public const NAME = 'mailpoet/send-newsletter-draft-test';
 
   /** @var NewsletterDrafts */
   private $drafts;
