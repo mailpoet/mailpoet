@@ -31,8 +31,8 @@ class SubscriberSegmentEntity {
   private $subscriber;
 
   /**
-   * @ORM\Column(type="string")
-   * @var string
+   * @ORM\Column(type="string", nullable=true)
+   * @var string|null On some sites the database column is nullable.
    */
   private $status;
 
@@ -63,10 +63,10 @@ class SubscriberSegmentEntity {
   }
 
   /**
-   * @return string
+   * An empty string when the database has no status.
    */
   public function getStatus(): string {
-    return $this->status;
+    return $this->status ?? '';
   }
 
   /**
