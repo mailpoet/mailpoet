@@ -20,6 +20,8 @@ class WPUserSubscriberLink {
   // The sync creates the subscriber in the sign-up request, so a link without a list (5.48.0)
   // counts as the user's own only a subscriber created this soon after registration
   private const SIGN_UP_SECONDS = 30;
+  // A marketing opt-in at checkout changes the source to the checkout
+  private const SIGN_UP_SOURCES = [Source::WORDPRESS_USER, Source::WOOCOMMERCE_USER, Source::WOOCOMMERCE_CHECKOUT];
 
   /** @var WPFunctions */
   private $wp;
@@ -105,7 +107,7 @@ class WPUserSubscriberLink {
     $createdAt = $subscriber->getCreatedAt();
     // WordPress saves the registration date in UTC
     $registeredAt = date_create_immutable($wpUser->user_registered, new \DateTimeZone('UTC')); // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
-    if ($createdAt === null || $registeredAt === false || !in_array($subscriber->getSource(), [Source::WORDPRESS_USER, Source::WOOCOMMERCE_USER], true)) {
+    if ($createdAt === null || $registeredAt === false || !in_array($subscriber->getSource(), self::SIGN_UP_SOURCES, true)) {
       return false;
     }
     $secondsAfterSignUp = $createdAt->getTimestamp() - $registeredAt->getTimestamp();
