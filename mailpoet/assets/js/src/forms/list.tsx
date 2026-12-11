@@ -110,7 +110,12 @@ function FormListComponent(): JSX.Element {
     load,
     columnMeta: (rows) => ({
       has_several_lists: hasSeveralLists(
-        rows.map((row) => shownSegments(row).map(({ id }) => id)),
+        // Trashed lists don't count, as in the server's check.
+        rows.map((row) =>
+          shownSegments(row)
+            .filter((segment) => !segment.deleted_at)
+            .map(({ id }) => id),
+        ),
       ),
     }),
     extraParams: (currentView) =>

@@ -37,9 +37,24 @@ describe('useDataViewsQuery mergeListingMeta', () => {
     // E.g. an automation tagged a subscriber after the page was opened.
     expect(
       mergeListingMeta(
-        { count: 40, pages: 2, has_tags: false, has_several_lists: true },
+        { count: 40, pages: 2, has_tags: false, has_several_lists: false },
         { count: 1, pages: 1 },
-        { has_tags: true, has_several_lists: false },
+        { has_tags: true, has_several_lists: true },
+      ),
+    ).to.deep.equal({
+      count: 1,
+      pages: 1,
+      has_tags: true,
+      has_several_lists: true,
+    });
+  });
+
+  it('keeps a column shown when the loaded rows have nothing in it', () => {
+    expect(
+      mergeListingMeta(
+        { count: 40, pages: 2, has_tags: true, has_several_lists: true },
+        { count: 1, pages: 1 },
+        { has_tags: false, has_several_lists: false },
       ),
     ).to.deep.equal({
       count: 1,
