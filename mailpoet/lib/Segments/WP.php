@@ -2,6 +2,7 @@
 
 namespace MailPoet\Segments;
 
+use MailPoet\Config\Env;
 use MailPoet\Config\SubscriberChangesNotifier;
 use MailPoet\DI\ContainerWrapper;
 use MailPoet\Doctrine\WPDB\Connection;
@@ -211,9 +212,11 @@ class WP {
       return;
     }
 
-    // On multisite, remove_user_from_blog may run with another site's orders, so the next sync checks the customer
+    // On multisite, this may run switched to another site and its orders, so the next sync checks the customer
+    global $wpdb;
+    $isOwnSite = Env::$dbPrefix === $wpdb->prefix . Env::$pluginPrefix;
     $isFormerCustomer = $subscriber->getIsWoocommerceUser()
-      && $this->wp->currentFilter() === 'delete_user'
+      && $isOwnSite
       && $this->wooHelper->isWooCommerceActive()
       && !$this->hasWooCommerceOrders((string)$subscriber->getEmail());
 
@@ -261,7 +264,9 @@ class WP {
     if (!$this->wooHelper->isWooCommerceActive() || $email === '') {
       return false;
     }
-    $orderIds = $this->wooHelper->wcGetOrders(['billing_email' => $email, 'type' => 'shop_order', 'status' => 'any', 'limit' => 1, 'return' => 'ids']);
+    // All statuses, as in the WooCommerce Customers sync; 'any' leaves out trashed and draft orders
+    $statuses = array_values($this->wp->getPostStati());
+    $orderIds = $this->wooHelper->wcGetOrders(['billing_email' => $email, 'type' => 'shop_order', 'status' => $statuses, 'limit' => 1, 'return' => 'ids']);
     return is_array($orderIds) && count($orderIds) > 0;
   }
 
