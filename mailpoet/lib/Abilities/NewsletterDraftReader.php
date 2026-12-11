@@ -100,6 +100,7 @@ class NewsletterDraftReader {
    * or ">" in text, kses adds a space before "/>", and since WordPress 7.2 kses writes the
    * attributes in another order and leaves out the "/" of tags like <img>. Alignment has several
    * spellings in the attributes across WordPress versions, while its class stays in the HTML.
+   * When the saving user can't post unfiltered HTML, kses also encodes "&" in attribute values.
    *
    * @param array<int, array<string, mixed>> $blocks
    * @return array<int, array<string, mixed>>
@@ -151,6 +152,9 @@ class NewsletterDraftReader {
   private function sortKeys(array $values): array {
     ksort($values);
     return array_map(function ($value) {
+      if (is_string($value)) {
+        return $this->decode($value);
+      }
       return is_array($value) ? $this->sortKeys($value) : $value;
     }, $values);
   }
@@ -195,6 +199,22 @@ class NewsletterDraftReader {
         return $this->readSpacer($block);
       case 'core/group':
         return $this->readSection($block);
+      case 'core/separator':
+        return $this->readSeparator($block);
+      case 'core/social-links':
+        return $this->readSocialLinks($block);
+      case 'core/columns':
+        return $this->readColumns($block);
+      case 'core/preformatted':
+        return $this->readPreformatted($block);
+      case 'core/table':
+        return $this->readTable($block);
+      case 'core/site-title':
+        return $this->readSiteTitle($block);
+      case 'core/site-logo':
+        return $this->readSiteLogo($block);
+      case 'core/embed':
+        return $this->readVideo($block);
       default:
         return null;
     }
@@ -236,7 +256,189 @@ class NewsletterDraftReader {
     }
     $url = $processor->get_attribute('src');
     $alt = $processor->get_attribute('alt');
-    return ['type' => NewsletterDraftBlocks::TYPE_IMAGE, 'url' => is_string($url) ? $url : '', 'alt' => is_string($alt) ? $alt : ''];
+    $flat = ['type' => NewsletterDraftBlocks::TYPE_IMAGE, 'url' => is_string($url) ? $url : '', 'alt' => is_string($alt) ? $alt : ''];
+    $link = $this->getLink($this->getHtml($block));
+    if ($link !== null) {
+      $flat['link'] = $link;
+    }
+    $width = $this->getAttribute($block, ['width']);
+    if ($width !== null) {
+      // Other units than pixels give another width when built again, so read() returns null.
+      $flat['width'] = is_string($width) || is_int($width) ? (int)$width : 0;
+    }
+    return $flat;
+  }
+
+  private function getLink(string $html): ?string {
+    $processor = new \WP_HTML_Tag_Processor($html);
+    if (!$processor->next_tag('a')) {
+      return null;
+    }
+    $href = $processor->get_attribute('href');
+    return is_string($href) ? $href : '';
+  }
+
+  /**
+   * @param array<string, mixed> $block
+   * @return array<string, mixed>
+   */
+  private function readSeparator(array $block): array {
+    $flat = ['type' => NewsletterDraftBlocks::TYPE_SEPARATOR];
+    $color = $this->getAttribute($block, ['style', 'color', 'background']);
+    if (is_string($color)) {
+      $flat['color'] = $color;
+    }
+    return $flat;
+  }
+
+  /**
+   * @param array<string, mixed> $block
+   * @return array<string, mixed>
+   */
+  private function readSocialLinks(array $block): array {
+    $links = [];
+    foreach ($this->getInnerBlocks($block) as $link) {
+      $service = $this->getAttribute($link, ['service']);
+      $url = $this->getAttribute($link, ['url']);
+      $links[] = ['service' => is_string($service) ? $service : '', 'url' => is_string($url) ? $this->decode($url) : ''];
+    }
+    return ['type' => NewsletterDraftBlocks::TYPE_SOCIAL_LINKS, 'links' => $links];
+  }
+
+  /**
+   * @param array<string, mixed> $block
+   * @return array<string, mixed>|null
+   */
+  private function readColumns(array $block): ?array {
+    $columns = [];
+    foreach ($this->getInnerBlocks($block) as $column) {
+      $inner = ($column['blockName'] ?? '') === 'core/column' ? $this->toFlatBlocks($this->getInnerBlocks($column)) : null;
+      if ($inner === null) {
+        return null;
+      }
+      $columns[] = ['blocks' => $inner];
+    }
+    return ['type' => NewsletterDraftBlocks::TYPE_COLUMNS, 'columns' => $columns];
+  }
+
+  /**
+   * @param array<string, mixed> $block
+   * @return array<string, mixed>
+   */
+  private function readPreformatted(array $block): array {
+    return array_merge(
+      ['type' => NewsletterDraftBlocks::TYPE_PREFORMATTED, 'text' => str_replace(['<br>', '<br/>', '<br />'], "\n", $this->getContent($this->getHtml($block)))],
+      $this->readColors($block)
+    );
+  }
+
+  /**
+   * Reads the cells as written in the HTML. Anything the format can't hold, such as attributes on
+   * a cell, gives other markup when built again, so read() returns null.
+   *
+   * @param array<string, mixed> $block
+   * @return array<string, mixed>
+   */
+  private function readTable(array $block): array {
+    $html = $this->getHtml($block);
+    $flat = ['type' => NewsletterDraftBlocks::TYPE_TABLE, 'rows' => []];
+    $header = $this->getElementContent($html, 'thead');
+    $body = $this->getElementContent($html, 'tbody');
+    $footer = $this->getElementContent($html, 'tfoot');
+    foreach ([$header, $body, $footer] as $section) {
+      $flat['rows'] = array_merge($flat['rows'], $this->getTableRows((string)$section));
+    }
+    if ($header !== null) {
+      $flat['header'] = true;
+    }
+    if ($footer !== null) {
+      $flat['footer'] = true;
+    }
+    $caption = $this->getElementContent($html, 'figcaption');
+    if ($caption !== null) {
+      $flat['caption'] = $caption;
+    }
+    return $flat;
+  }
+
+  /** @return string[][] */
+  private function getTableRows(string $html): array {
+    $rows = [];
+    foreach (explode('</tr>', $html) as $row) {
+      $start = strpos($row, '<tr>');
+      if ($start === false) {
+        continue;
+      }
+      $cells = [];
+      $rest = substr($row, $start + strlen('<tr>'));
+      while (($cellStart = strpos($rest, '<t')) !== false) {
+        $tag = substr($rest, $cellStart + 1, 2);
+        $contentStart = strpos($rest, '>', $cellStart);
+        $end = strpos($rest, "</$tag>", $cellStart);
+        if ($contentStart === false || $end === false) {
+          break;
+        }
+        $cells[] = substr($rest, $contentStart + 1, $end - $contentStart - 1);
+        $rest = substr($rest, $end + strlen("</$tag>"));
+      }
+      $rows[] = $cells;
+    }
+    return $rows;
+  }
+
+  /** The content of the first element with this tag, or null when there is none. */
+  private function getElementContent(string $html, string $tag): ?string {
+    $start = strpos($html, "<$tag");
+    $end = strpos($html, "</$tag>");
+    if ($start === false || $end === false || $end < $start) {
+      return null;
+    }
+    $contentStart = strpos($html, '>', $start);
+    return $contentStart === false || $contentStart > $end ? null : (string)substr($html, $contentStart + 1, $end - $contentStart - 1);
+  }
+
+  /**
+   * @param array<string, mixed> $block
+   * @return array<string, mixed>
+   */
+  private function readSiteTitle(array $block): array {
+    $flat = ['type' => NewsletterDraftBlocks::TYPE_SITE_TITLE];
+    $level = $this->getAttribute($block, ['level']);
+    if ($level !== null) {
+      $flat['level'] = is_int($level) ? $level : -1;
+    }
+    // A block alignment, such as wide, isn't in the format and would be lost, so it's read as the align
+    // field: the draft then isn't editable.
+    $align = $this->getAttribute($block, ['align'])
+      ?? $this->getAttribute($block, ['style', 'typography', 'textAlign'])
+      ?? $this->getAttribute($block, ['textAlign']);
+    if (is_string($align)) {
+      $flat['align'] = $align;
+    }
+    return $flat;
+  }
+
+  /**
+   * @param array<string, mixed> $block
+   * @return array<string, mixed>
+   */
+  private function readSiteLogo(array $block): array {
+    $width = $this->getAttribute($block, ['width']);
+    $align = $this->getAttribute($block, ['align']);
+    return [
+      'type' => NewsletterDraftBlocks::TYPE_SITE_LOGO,
+      'width' => is_int($width) ? $width : -1,
+      'align' => is_string($align) ? $align : '',
+    ];
+  }
+
+  /**
+   * @param array<string, mixed> $block
+   * @return array<string, mixed>
+   */
+  private function readVideo(array $block): array {
+    $url = $this->getAttribute($block, ['url']);
+    return ['type' => NewsletterDraftBlocks::TYPE_VIDEO, 'url' => is_string($url) ? $this->decode($url) : ''];
   }
 
   /**
