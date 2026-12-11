@@ -207,22 +207,9 @@ class CreateNewsletterDraftAbilityTest extends \MailPoetTest {
     verify(implode("\n", $result['warnings']))->stringContainsString('blocks[0].blocks[1]');
   }
 
-  public function testASectionCannotHoldAnotherSection(): void {
-    $result = $this->execute([
-      'subject' => 'Too deep',
-      'blocks' => [['type' => 'section', 'blocks' => [['type' => 'section', 'blocks' => [['type' => 'paragraph', 'text' => 'x']]]]]],
-    ]);
-
-    $this->assertInstanceOf(\WP_Error::class, $result);
-    verify($result->get_error_code())->equals('ability_invalid_input');
-  }
-
   public function testColumnsAreOnlyAllowedAtTheTopLevel(): void {
     $columns = ['type' => 'columns', 'columns' => [['blocks' => [['type' => 'paragraph', 'text' => 'a']]], ['blocks' => [['type' => 'paragraph', 'text' => 'b']]]]];
     $inputs = [
-      'columns in a section' => [['type' => 'section', 'blocks' => [$columns]]],
-      'columns in a column' => [['type' => 'columns', 'columns' => [['blocks' => [$columns]], ['blocks' => [['type' => 'paragraph', 'text' => 'b']]]]]],
-      'section in a column' => [['type' => 'columns', 'columns' => [['blocks' => [['type' => 'section', 'blocks' => [['type' => 'paragraph', 'text' => 'a']]]]], ['blocks' => [['type' => 'paragraph', 'text' => 'b']]]]]],
       'one column' => [['type' => 'columns', 'columns' => [['blocks' => [['type' => 'paragraph', 'text' => 'a']]]]]],
       'four columns' => [['type' => 'columns', 'columns' => array_fill(0, 4, ['blocks' => [['type' => 'paragraph', 'text' => 'a']]])]],
       'unknown social service' => [['type' => 'social_links', 'links' => [['service' => 'myspace', 'url' => 'https://myspace.com/a']]]],
@@ -233,6 +220,26 @@ class CreateNewsletterDraftAbilityTest extends \MailPoetTest {
       $this->assertInstanceOf(\WP_Error::class, $result, $name);
       verify($result->get_error_code())->equals('ability_invalid_input');
     }
+
+    // Blocks in sections and columns are checked against the same block schema when the draft is built.
+    $nestedInputs = [
+      'section in a section' => [[['type' => 'section', 'blocks' => [['type' => 'section', 'blocks' => [['type' => 'paragraph', 'text' => 'x']]]]]], 'blocks[0].blocks[0]'],
+      'columns in a section' => [[['type' => 'section', 'blocks' => [$columns]]], 'blocks[0].blocks[0]'],
+      'columns in a column' => [[['type' => 'columns', 'columns' => [['blocks' => [$columns]], ['blocks' => [['type' => 'paragraph', 'text' => 'b']]]]]], 'blocks[0].columns[0].blocks[0]'],
+      'section in a column' => [[['type' => 'columns', 'columns' => [['blocks' => [['type' => 'paragraph', 'text' => 'a']]], ['blocks' => [['type' => 'section', 'blocks' => [['type' => 'paragraph', 'text' => 'a']]]]]]]], 'blocks[0].columns[1].blocks[0]'],
+      'image too wide in a section' => [[['type' => 'section', 'blocks' => [['type' => 'image', 'url' => 'https://example.com/a.png', 'alt' => 'A', 'width' => 2000]]]], 'blocks[0].blocks[0]'],
+      'unknown field in a column' => [[['type' => 'columns', 'columns' => [['blocks' => [['type' => 'paragraph', 'text' => 'a', 'size' => 3]]], ['blocks' => [['type' => 'paragraph', 'text' => 'b']]]]]], 'blocks[0].columns[0].blocks[0]'],
+    ];
+    foreach ($nestedInputs as $name => [$blocks, $field]) {
+      $result = $this->execute(['subject' => 'Invalid', 'blocks' => $blocks]);
+      $this->assertInstanceOf(\WP_Error::class, $result, $name);
+      verify($result->get_error_code())->equals('mailpoet_invalid_blocks');
+      $data = $result->get_error_data();
+      $this->assertIsArray($data);
+      $this->assertIsArray($data['errors']);
+      verify(array_column($data['errors'], 'field'))->equals([$field]);
+    }
+    verify($this->newslettersRepository->findAll())->empty();
   }
 
   public function testItRejectsLinksAndVideosItCannotUse(): void {
@@ -288,7 +295,10 @@ class CreateNewsletterDraftAbilityTest extends \MailPoetTest {
     $result = $this->createDraft([
       'subject' => 'Loose',
       'list_ids' => (string)$list->getId(),
-      'blocks' => [['type' => 'list', 'items' => 'One, Two', 'ordered' => 'false']],
+      'blocks' => [
+        ['type' => 'list', 'items' => 'One, Two', 'ordered' => 'false'],
+        ['type' => 'section', 'blocks' => [['type' => 'list', 'items' => 'Three', 'ordered' => 'false']]],
+      ],
     ]);
 
     verify($result['list_ids'])->equals([$list->getId()]);
@@ -296,6 +306,8 @@ class CreateNewsletterDraftAbilityTest extends \MailPoetTest {
     verify($content)->stringContainsString('<ul class="wp-block-list">');
     verify($content)->stringContainsString('<li>One</li>');
     verify($content)->stringContainsString('<li>Two</li>');
+    verify($content)->stringContainsString('<li>Three</li>');
+    verify($content)->stringNotContainsString('<ol');
   }
 
   public function testItRemovesShortcodesTheEmailRendererWouldRun(): void {
