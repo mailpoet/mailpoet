@@ -870,6 +870,7 @@ class Import {
     $columns = [
       'subscriber_id',
       'segment_id',
+      'status',
       'created_at',
     ];
     foreach ($segmentsIds as $segmentId) {
@@ -879,6 +880,7 @@ class Import {
           return [
             $subscriberId,
             $segmentId,
+            SubscriberEntity::STATUS_SUBSCRIBED,
             $this->createdAt,
           ];
         }, $subscriberIdsChunk));
