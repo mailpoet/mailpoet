@@ -670,7 +670,7 @@ class WooCommerce {
         AND (mps.email = '' OR mps.email IS NULL)
     ",
       ['statusUnsubscribed' => SubscriberEntity::STATUS_UNSUBSCRIBED],
-      ['statusUnsubscribed' => ParameterType::INTEGER]
+      ['statusUnsubscribed' => ParameterType::STRING]
     );
     // SET global status unsubscribed to all woocommerce users who have only 1 segment and it is woocommerce segment and they are not subscribed
     // You can't specify target table 'mps' for update in FROM clause
