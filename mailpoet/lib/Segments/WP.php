@@ -211,29 +211,43 @@ class WP {
       return;
     }
 
-    $this->entityManager->wrapInTransaction(function() use ($subscriber, $wpUser): void {
+    // On multisite, remove_user_from_blog may run with another site's orders, so the next sync checks the customer
+    $isFormerCustomer = $subscriber->getIsWoocommerceUser()
+      && $this->wp->currentFilter() === 'delete_user'
+      && $this->wooHelper->isWooCommerceActive()
+      && !$this->hasWooCommerceOrders((string)$subscriber->getEmail());
+
+    $this->entityManager->wrapInTransaction(function() use ($subscriber, $wpUser, $isFormerCustomer): void {
       $wpSegment = $this->segmentsRepository->getWPUsersSegment();
 
-      // Remove only the WP-Users segment membership; other list subscriptions stay intact.
+      // Remove the WP-Users segment membership and, for a customer without orders, the
+      // WooCommerce one; other list subscriptions stay intact.
+      $segments = $isFormerCustomer ? [$wpSegment, $this->segmentsRepository->getWooCommerceSegment()] : [$wpSegment];
       $this->entityManager->createQueryBuilder()
         ->delete(SubscriberSegmentEntity::class, 'ss')
-        ->where('ss.subscriber = :subscriber AND ss.segment = :segment')
+        ->where('ss.subscriber = :subscriber AND ss.segment IN (:segments)')
         ->setParameter('subscriber', $subscriber)
-        ->setParameter('segment', $wpSegment)
+        ->setParameter('segments', $segments)
         ->getQuery()
         ->execute();
 
       $subscriber->setWpUserId(null);
       $subscriber->setSource(Source::WORDPRESS_USER_DELETED);
+      if ($isFormerCustomer) {
+        $subscriber->setIsWoocommerceUser(false);
+      }
 
       // If the subscriber was only on the WP-Users list and is not a WC customer,
       // they had no list of their own to remain on — trash them instead of leaving a floating row.
       // Skip when the subscriber was already trashed (e.g. manually by an admin) so we keep
       // the original deleted_at and status as audit information.
       $hasOtherActiveSegments = $this->hasOtherActiveSegments($subscriber);
-      $isWooCustomer = $this->wooHelper->isWooCommerceActive() && in_array('customer', $wpUser->roles, true); // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
+      $isWooCustomer = !$isFormerCustomer && $this->wooHelper->isWooCommerceActive() && in_array('customer', $wpUser->roles, true); // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
       if (!$hasOtherActiveSegments && !$isWooCustomer && $subscriber->getDeletedAt() === null) {
-        $subscriber->setStatus(SubscriberEntity::STATUS_UNCONFIRMED);
+        // A former customer keeps the status, as in the WooCommerce Customers sync
+        if (!$isFormerCustomer) {
+          $subscriber->setStatus(SubscriberEntity::STATUS_UNCONFIRMED);
+        }
         $subscriber->setDeletedAt(Carbon::now()->millisecond(0));
       }
 
@@ -266,8 +280,8 @@ class WP {
    * Unlinks the subscriber and takes it off the WP Users list. It also leaves
    * the WooCommerce Customers list unless its email has orders. Its status,
    * other lists and custom fields stay. A subscriber with the WP user source
-   * gets the deleted WP user source and, without lists left, goes to the
-   * trash, as on a regular unlink.
+   * or, without orders, the WooCommerce customer source gets the deleted WP
+   * user source and, without lists left, goes to the trash, as on a regular unlink.
    */
   private function releaseSubscriber(SubscriberEntity $subscriber): void {
     $hasOrders = $this->hasWooCommerceOrders((string)$subscriber->getEmail());
@@ -287,7 +301,9 @@ class WP {
         $subscriber->setIsWoocommerceUser(false);
       }
       // The link set this source on a subscriber of an earlier deleted WP user, e.g. one taken out of the trash
-      if ($subscriber->getSource() === Source::WORDPRESS_USER) {
+      $source = $subscriber->getSource();
+      $isFormerCustomer = $source === Source::WOOCOMMERCE_USER && !$hasOrders && $this->wooHelper->isWooCommerceActive();
+      if ($source === Source::WORDPRESS_USER || $isFormerCustomer) {
         $subscriber->setSource(Source::WORDPRESS_USER_DELETED);
         if (!$this->hasOtherActiveSegments($subscriber) && $subscriber->getDeletedAt() === null) {
           $subscriber->setDeletedAt(Carbon::now()->millisecond(0));
