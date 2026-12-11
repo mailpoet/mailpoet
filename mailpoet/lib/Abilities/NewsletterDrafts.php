@@ -249,7 +249,7 @@ class NewsletterDrafts {
       return $error['field'] . ': ' . $error['message'];
     }, $errors);
     return new \WP_Error(
-      'mailpoet_invalid_blocks',
+      'mailpoet_invalid_input',
       __('Nothing was saved. Fix these fields and try again.', 'mailpoet') . ' ' . implode(' ', $messages),
       ['status' => 400, 'errors' => $errors]
     );

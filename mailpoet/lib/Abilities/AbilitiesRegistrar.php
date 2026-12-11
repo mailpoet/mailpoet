@@ -3,15 +3,13 @@
 namespace MailPoet\Abilities;
 
 use MailPoet\DI\ContainerWrapper;
-use MailPoet\Features\FeaturesController;
 use MailPoet\WP\Functions as WPFunctions;
 
 if (!defined('ABSPATH')) exit;
 
 /**
  * Registers MailPoet abilities through the core Abilities API, independent of
- * WooCommerce. The abilities for newsletter drafts stay behind the
- * mcp_write_abilities feature flag.
+ * WooCommerce.
  */
 class AbilitiesRegistrar {
   public const CATEGORY = 'mailpoet';
@@ -20,11 +18,17 @@ class AbilitiesRegistrar {
     SendingStatusAbility::NAME,
     UnsubscribeTrendAbility::NAME,
     RecentNewslettersAbility::NAME,
+    NewsletterDraftOptionsAbility::NAME,
+    CreateNewsletterDraftAbility::NAME,
+    GetNewsletterDraftAbility::NAME,
+    UpdateNewsletterDraftAbility::NAME,
+    SendTestEmailAbility::NAME,
   ];
 
-  private const EXPERIMENTAL_ABILITIES = [
-    CreateNewsletterDraftAbility::class,
+  // Resolved only when the abilities are registered, so other requests don't build their services.
+  private const DRAFT_ABILITIES = [
     NewsletterDraftOptionsAbility::class,
+    CreateNewsletterDraftAbility::class,
     GetNewsletterDraftAbility::class,
     UpdateNewsletterDraftAbility::class,
     SendTestEmailAbility::class,
@@ -32,9 +36,6 @@ class AbilitiesRegistrar {
 
   /** @var WPFunctions */
   private $wp;
-
-  /** @var FeaturesController */
-  private $featuresController;
 
   /** @var Ability[] */
   private $abilities;
@@ -47,7 +48,6 @@ class AbilitiesRegistrar {
 
   public function __construct(
     WPFunctions $wp,
-    FeaturesController $featuresController,
     SendingStatusAbility $sendingStatusAbility,
     UnsubscribeTrendAbility $unsubscribeTrendAbility,
     RecentNewslettersAbility $recentNewslettersAbility,
@@ -55,7 +55,6 @@ class AbilitiesRegistrar {
     AbilityUsageTracker $usageTracker
   ) {
     $this->wp = $wp;
-    $this->featuresController = $featuresController;
     $this->abilities = [
       $sendingStatusAbility,
       $unsubscribeTrendAbility,
@@ -74,17 +73,14 @@ class AbilitiesRegistrar {
   public function registerCategory(): void {
     $this->wp->registerAbilityCategory(self::CATEGORY, [
       'label' => __('MailPoet', 'mailpoet'),
-      'description' => __('MailPoet email marketing: sending health, subscriber limits and email statistics.', 'mailpoet'),
+      'description' => __('MailPoet email marketing: sending health, subscriber limits, email statistics and newsletter drafts.', 'mailpoet'),
     ]);
   }
 
   public function registerAbilities(): void {
     $abilities = $this->abilities;
-    // Built only here, so a site with the flag off doesn't load them on every request.
-    if ($this->featuresController->isSupported(FeaturesController::FEATURE_MCP_WRITE_ABILITIES)) {
-      foreach (self::EXPERIMENTAL_ABILITIES as $class) {
-        $abilities[] = $this->container->get($class);
-      }
+    foreach (self::DRAFT_ABILITIES as $class) {
+      $abilities[] = $this->container->get($class);
     }
     foreach ($abilities as $ability) {
       $args = $ability->getRegistrationArgs();

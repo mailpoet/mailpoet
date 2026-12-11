@@ -21,7 +21,7 @@ class AbilityUsageTrackerTest extends \MailPoetTest {
     parent::_before();
     $this->tracker = $this->diContainer->get(AbilityUsageTracker::class);
     $this->diContainer->get(SettingsController::class)->set('analytics', ['enabled' => '1']);
-    AbilitiesTestHelper::enableDraftAbilities();
+    AbilitiesTestHelper::registerAll();
     add_filter('pre_http_request', [$this, 'captureRequest'], 10, 3);
   }
 
@@ -31,7 +31,7 @@ class AbilityUsageTrackerTest extends \MailPoetTest {
     // The tracker is a shared DI service.
     $this->tracker->reset();
     remove_filter('pre_http_request', [$this, 'captureRequest'], 10);
-    AbilitiesTestHelper::disableDraftAbilities();
+    AbilitiesTestHelper::unregisterAll();
     wp_set_current_user(0);
     parent::_after();
   }

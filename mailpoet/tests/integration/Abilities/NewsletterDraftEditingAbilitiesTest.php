@@ -36,12 +36,12 @@ class NewsletterDraftEditingAbilitiesTest extends \MailPoetTest {
 
   public function _before(): void {
     $this->newslettersRepository = $this->diContainer->get(NewslettersRepository::class);
-    AbilitiesTestHelper::enableDraftAbilities();
+    AbilitiesTestHelper::registerAll();
     wp_set_current_user((int)$this->tester->createWordPressUser('editing-editor@example.com', 'editor'));
   }
 
   public function _after(): void {
-    AbilitiesTestHelper::disableDraftAbilities();
+    AbilitiesTestHelper::unregisterAll();
     wp_set_current_user(0);
     $this->tester->deleteCreatedUsers();
     parent::_after();
@@ -208,7 +208,7 @@ class NewsletterDraftEditingAbilitiesTest extends \MailPoetTest {
     ]);
 
     $this->assertInstanceOf(\WP_Error::class, $result);
-    verify($result->get_error_code())->equals('mailpoet_invalid_blocks');
+    verify($result->get_error_code())->equals('mailpoet_invalid_input');
     $draft = $this->get($created['id']);
     verify($draft['subject'])->equals('Original');
     verify($draft['version'])->equals($created['version']);

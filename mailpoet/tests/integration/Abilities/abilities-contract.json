@@ -1,0 +1,994 @@
+{
+  "mailpoet/get-sending-status": {
+    "input_schema": {
+      "type": "object",
+      "additionalProperties": false,
+      "default": []
+    },
+    "output_schema": {
+      "type": "object",
+      "properties": {
+        "sending_method": {
+          "type": "string",
+          "description": "How emails are sent: MailPoet (MailPoet Sending Service), SMTP, PHPMail, AmazonSES, or SendGrid."
+        },
+        "mailpoet_sending_service": {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "key_state": {
+              "type": ["string", "null"],
+              "description": "valid, invalid, expiring, already_used, valid_underprivileged, or null when no key is set."
+            },
+            "access_restriction": {
+              "type": ["string", "null"],
+              "description": "Why the service refuses to send: email_volume_limit_reached, subscribers_limit_reached, insufficient_privileges, or null."
+            }
+          }
+        },
+        "premium_key_state": {
+          "type": ["string", "null"]
+        },
+        "subscribers": {
+          "type": "object",
+          "properties": {
+            "count": {
+              "type": "integer"
+            },
+            "limit": {
+              "type": ["integer", "null"],
+              "description": "Plan subscriber limit, null when unlimited."
+            },
+            "limit_reached": {
+              "type": "boolean",
+              "description": "When true, MailPoet stops sending until the plan is upgraded or subscribers are removed."
+            }
+          }
+        },
+        "email_volume": {
+          "type": "object",
+          "properties": {
+            "sent": {
+              "type": "integer",
+              "description": "Emails sent in the current billing period, as last reported by the MailPoet Sending Service."
+            },
+            "limit": {
+              "type": ["integer", "null"]
+            },
+            "limit_reached": {
+              "type": "boolean"
+            }
+          }
+        },
+        "sending": {
+          "type": "object",
+          "properties": {
+            "status": {
+              "type": "string",
+              "enum": [
+                "active",
+                "paused",
+                "waiting_for_retry",
+                "frequency_limit_reached"
+              ],
+              "description": "paused: sending stopped after an error and needs action in MailPoet settings. waiting_for_retry: a temporary error, MailPoet retries automatically. frequency_limit_reached: the configured sending frequency is used up and sending resumes on its own."
+            },
+            "retry_at": {
+              "type": ["string", "null"],
+              "format": "date-time"
+            },
+            "retry_attempt": {
+              "type": ["integer", "null"]
+            },
+            "last_error": {
+              "type": ["object", "null"],
+              "properties": {
+                "operation": {
+                  "type": "string",
+                  "description": "What failed, e.g. send, connect, authorization, pending_approval, email_limit_reached, subscriber_limit_reached."
+                },
+                "message": {
+                  "type": "string",
+                  "description": "Error message with subscriber names replaced by [subscriber] and email addresses by [email]."
+                },
+                "code": {
+                  "type": ["string", "null"]
+                }
+              }
+            }
+          }
+        },
+        "cron": {
+          "type": "object",
+          "description": "The background task runner that sends emails. A last run long ago means emails are queued but not sent.",
+          "properties": {
+            "trigger_method": {
+              "type": ["string", "null"]
+            },
+            "daemon_status": {
+              "type": ["string", "null"]
+            },
+            "last_run_started_at": {
+              "type": ["string", "null"],
+              "format": "date-time"
+            },
+            "last_run_completed_at": {
+              "type": ["string", "null"],
+              "format": "date-time"
+            },
+            "last_errors": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "worker": {
+                    "type": "string"
+                  },
+                  "message": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "last_error_at": {
+              "type": ["string", "null"],
+              "format": "date-time"
+            }
+          }
+        }
+      }
+    },
+    "annotations": {
+      "readonly": true,
+      "destructive": false,
+      "idempotent": true
+    },
+    "mcp": {
+      "public": true,
+      "type": "tool"
+    },
+    "show_in_rest": true
+  },
+  "mailpoet/get-unsubscribe-trend": {
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "months": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 12,
+          "default": 6,
+          "description": "Number of calendar months to return, including the current one."
+        }
+      },
+      "additionalProperties": false,
+      "default": {
+        "months": 6
+      }
+    },
+    "output_schema": {
+      "type": "object",
+      "properties": {
+        "months": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "month": {
+                "type": "string",
+                "description": "Calendar month as YYYY-MM."
+              },
+              "total": {
+                "type": "integer"
+              },
+              "by_method": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "integer"
+                },
+                "description": "Counts per method: link (the unsubscribe link in an email), one_click (the unsubscribe button of the email client), unknown (not from an email, e.g. by an admin or through the API, or from before methods were tracked)."
+              },
+              "by_source": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "integer"
+                },
+                "description": "Counts per source: newsletter (from an email), manage (the subscription management page), admin (an administrator), order_checkout (unchecked at WooCommerce checkout), automation, mp_api (another plugin through the MailPoet API), unknown."
+              },
+              "by_reason": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "integer"
+                },
+                "description": "Counts per reason: normal (no longer interested), nosignup (did not sign up), inappropriate (inappropriate content), spam, other, unspecified (no reason given). Reasons are optional and one-click unsubscribes never have one, so a high unspecified count is normal."
+              }
+            }
+          }
+        },
+        "detailed_statistics_available": {
+          "type": "boolean",
+          "description": "False when the plan does not include detailed analytics, so by_method, by_source and by_reason are left out."
+        }
+      }
+    },
+    "annotations": {
+      "readonly": true,
+      "destructive": false,
+      "idempotent": true
+    },
+    "mcp": {
+      "public": true,
+      "type": "tool"
+    },
+    "show_in_rest": true
+  },
+  "mailpoet/list-recent-newsletters": {
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 20,
+          "default": 10,
+          "description": "How many newsletters to return."
+        }
+      },
+      "additionalProperties": false,
+      "default": {
+        "limit": 10
+      }
+    },
+    "output_schema": {
+      "type": "object",
+      "properties": {
+        "newsletters": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "integer"
+              },
+              "subject": {
+                "type": "string"
+              },
+              "sent_at": {
+                "type": ["string", "null"],
+                "format": "date-time"
+              },
+              "stats_url": {
+                "type": "string",
+                "format": "uri",
+                "description": "The campaign report in MailPoet."
+              },
+              "total_sent": {
+                "type": "integer"
+              },
+              "tracked_sent": {
+                "type": "integer",
+                "description": "Recipients whose opens and clicks could be measured; the base for the rates."
+              },
+              "clicks": {
+                "type": "integer",
+                "description": "Unique subscribers who clicked a link."
+              },
+              "click_rate": {
+                "type": ["number", "null"],
+                "description": "Percent of tracked_sent, null when nothing was tracked."
+              },
+              "revenue": {
+                "type": ["object", "null"],
+                "description": "WooCommerce revenue attributed to the email, as in MailPoet stats: the totals of its orders in the store currency, including shipping and tax, minus refunds. Only orders with a status MailPoet counts as a purchase are included. Null when WooCommerce is not active or no order was attributed to the email.",
+                "properties": {
+                  "value": {
+                    "type": "number"
+                  },
+                  "currency": {
+                    "type": "string"
+                  },
+                  "orders": {
+                    "type": "integer"
+                  }
+                }
+              },
+              "opens": {
+                "type": "integer",
+                "description": "Unique subscribers who opened the email."
+              },
+              "open_rate": {
+                "type": ["number", "null"],
+                "description": "Percent of tracked_sent, null when nothing was tracked."
+              },
+              "machine_opens": {
+                "type": "integer",
+                "description": "Opens MailPoet identified as automatic image loading rather than a person reading."
+              },
+              "unsubscribes": {
+                "type": "integer"
+              },
+              "bounces": {
+                "type": "integer"
+              },
+              "unsubscribe_reasons": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "integer"
+                },
+                "description": "Counts per reason: normal (no longer interested), nosignup, inappropriate, spam, other, unspecified."
+              }
+            }
+          }
+        },
+        "detailed_statistics_available": {
+          "type": "boolean",
+          "description": "False when the plan does not include detailed analytics, so unsubscribe_reasons is left out."
+        }
+      }
+    },
+    "annotations": {
+      "readonly": true,
+      "destructive": false,
+      "idempotent": true
+    },
+    "mcp": {
+      "public": true,
+      "type": "tool"
+    },
+    "show_in_rest": true
+  },
+  "mailpoet/get-newsletter-draft-options": {
+    "input_schema": {
+      "type": "object",
+      "additionalProperties": false,
+      "default": []
+    },
+    "output_schema": {
+      "type": "object",
+      "required": ["lists", "site_colors", "recent_drafts"],
+      "additionalProperties": false,
+      "properties": {
+        "lists": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "integer"
+              },
+              "name": {
+                "type": "string"
+              },
+              "type": {
+                "type": "string"
+              },
+              "subscribers": {
+                "type": "integer"
+              }
+            }
+          }
+        },
+        "site_colors": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "color": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "recent_drafts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "integer"
+              },
+              "subject": {
+                "type": "string"
+              },
+              "updated_at": {
+                "type": ["string", "null"]
+              }
+            }
+          }
+        }
+      }
+    },
+    "annotations": {
+      "readonly": true,
+      "destructive": false,
+      "idempotent": true
+    },
+    "mcp": {
+      "public": true,
+      "type": "tool"
+    },
+    "show_in_rest": true
+  },
+  "mailpoet/create-newsletter-draft": {
+    "input_schema": {
+      "type": "object",
+      "required": ["subject", "blocks"],
+      "additionalProperties": false,
+      "properties": {
+        "subject": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 250
+        },
+        "preheader": {
+          "type": "string",
+          "maxLength": 250
+        },
+        "blocks": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 50,
+          "items": {
+            "type": "object",
+            "required": ["type"],
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "heading",
+                  "paragraph",
+                  "button",
+                  "image",
+                  "list",
+                  "quote",
+                  "spacer",
+                  "section"
+                ],
+                "description": "heading: text (at most 300 characters), optional level, align. paragraph: text, which may use strong, em and a href, optional align. button: text (at most 100 characters), url, optional align. image: url, alt. list: items, each may use strong, em and a href, optional ordered. quote: text. spacer: height in pixels. section: blocks, one level, shown on a shared background. text_color and background_color work on all but image and spacer. Other fields are rejected."
+              },
+              "text": {
+                "type": "string",
+                "maxLength": 5000
+              },
+              "level": {
+                "type": "integer",
+                "enum": [1, 2, 3]
+              },
+              "url": {
+                "type": "string",
+                "format": "uri"
+              },
+              "alt": {
+                "type": "string",
+                "maxLength": 300
+              },
+              "align": {
+                "type": "string",
+                "enum": ["left", "center", "right"]
+              },
+              "text_color": {
+                "type": "string",
+                "maxLength": 7
+              },
+              "background_color": {
+                "type": "string",
+                "maxLength": 7
+              },
+              "items": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 50,
+                "items": {
+                  "type": "string",
+                  "maxLength": 1000
+                }
+              },
+              "ordered": {
+                "type": "boolean"
+              },
+              "height": {
+                "type": "integer",
+                "minimum": 4,
+                "maximum": 120
+              },
+              "blocks": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 20,
+                "items": {
+                  "type": "object",
+                  "required": ["type"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "heading",
+                        "paragraph",
+                        "button",
+                        "image",
+                        "list",
+                        "quote",
+                        "spacer"
+                      ]
+                    },
+                    "text": {
+                      "type": "string",
+                      "maxLength": 5000
+                    },
+                    "level": {
+                      "type": "integer",
+                      "enum": [1, 2, 3]
+                    },
+                    "url": {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    "alt": {
+                      "type": "string",
+                      "maxLength": 300
+                    },
+                    "align": {
+                      "type": "string",
+                      "enum": ["left", "center", "right"]
+                    },
+                    "text_color": {
+                      "type": "string",
+                      "maxLength": 7
+                    },
+                    "background_color": {
+                      "type": "string",
+                      "maxLength": 7
+                    },
+                    "items": {
+                      "type": "array",
+                      "minItems": 1,
+                      "maxItems": 50,
+                      "items": {
+                        "type": "string",
+                        "maxLength": 1000
+                      }
+                    },
+                    "ordered": {
+                      "type": "boolean"
+                    },
+                    "height": {
+                      "type": "integer",
+                      "minimum": 4,
+                      "maximum": 120
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "list_ids": {
+          "type": "array",
+          "uniqueItems": true,
+          "minItems": 1,
+          "maxItems": 20,
+          "items": {
+            "type": "integer"
+          },
+          "description": "Lists to preselect, from mailpoet/get-newsletter-draft-options. Ask the user which lists they want. A person still confirms the recipients when sending. Without lists, the draft goes to all subscribers."
+        },
+        "client_reference": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "Your own ID for this draft. A repeated call with the same value returns the same draft instead of creating another."
+        }
+      }
+    },
+    "output_schema": {
+      "type": "object",
+      "required": [
+        "id",
+        "wp_post_id",
+        "subject",
+        "status",
+        "edit_url",
+        "created",
+        "list_ids",
+        "version",
+        "warnings"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "integer"
+        },
+        "wp_post_id": {
+          "type": "integer"
+        },
+        "subject": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string",
+          "description": "The newsletter status. A new draft is always draft, but a repeated client_reference returns the current status."
+        },
+        "edit_url": {
+          "type": "string"
+        },
+        "list_ids": {
+          "type": "array",
+          "items": {
+            "type": "integer"
+          }
+        },
+        "send_to_all_subscribers": {
+          "type": "boolean",
+          "description": "True when the draft goes to all subscribers instead of the lists in list_ids."
+        },
+        "version": {
+          "type": "string",
+          "description": "Pass this to mailpoet/update-newsletter-draft."
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Which fields lost personalization tags, shortcodes or HTML comments. Tell the user about them."
+        },
+        "created": {
+          "type": "boolean",
+          "description": "False when client_reference matched an existing newsletter."
+        }
+      }
+    },
+    "annotations": {
+      "readonly": false,
+      "destructive": false,
+      "idempotent": false
+    },
+    "mcp": {
+      "public": true,
+      "type": "tool"
+    },
+    "show_in_rest": true
+  },
+  "mailpoet/get-newsletter-draft": {
+    "input_schema": {
+      "type": "object",
+      "required": ["id"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "integer"
+        }
+      }
+    },
+    "output_schema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "integer"
+        },
+        "wp_post_id": {
+          "type": "integer"
+        },
+        "subject": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        },
+        "edit_url": {
+          "type": "string"
+        },
+        "list_ids": {
+          "type": "array",
+          "items": {
+            "type": "integer"
+          }
+        },
+        "send_to_all_subscribers": {
+          "type": "boolean",
+          "description": "True when the draft goes to all subscribers instead of the lists in list_ids."
+        },
+        "version": {
+          "type": "string",
+          "description": "Pass this to mailpoet/update-newsletter-draft."
+        },
+        "preheader": {
+          "type": "string"
+        },
+        "editable": {
+          "type": "boolean"
+        },
+        "reason": {
+          "type": ["string", "null"]
+        },
+        "blocks": {
+          "type": ["array", "null"]
+        }
+      }
+    },
+    "annotations": {
+      "readonly": true,
+      "destructive": false,
+      "idempotent": true
+    },
+    "mcp": {
+      "public": true,
+      "type": "tool"
+    },
+    "show_in_rest": true
+  },
+  "mailpoet/update-newsletter-draft": {
+    "input_schema": {
+      "type": "object",
+      "required": ["id", "version"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "integer"
+        },
+        "version": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "subject": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 250
+        },
+        "preheader": {
+          "type": "string",
+          "maxLength": 250
+        },
+        "blocks": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 50,
+          "items": {
+            "type": "object",
+            "required": ["type"],
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "heading",
+                  "paragraph",
+                  "button",
+                  "image",
+                  "list",
+                  "quote",
+                  "spacer",
+                  "section"
+                ],
+                "description": "heading: text (at most 300 characters), optional level, align. paragraph: text, which may use strong, em and a href, optional align. button: text (at most 100 characters), url, optional align. image: url, alt. list: items, each may use strong, em and a href, optional ordered. quote: text. spacer: height in pixels. section: blocks, one level, shown on a shared background. text_color and background_color work on all but image and spacer. Other fields are rejected."
+              },
+              "text": {
+                "type": "string",
+                "maxLength": 5000
+              },
+              "level": {
+                "type": "integer",
+                "enum": [1, 2, 3]
+              },
+              "url": {
+                "type": "string",
+                "format": "uri"
+              },
+              "alt": {
+                "type": "string",
+                "maxLength": 300
+              },
+              "align": {
+                "type": "string",
+                "enum": ["left", "center", "right"]
+              },
+              "text_color": {
+                "type": "string",
+                "maxLength": 7
+              },
+              "background_color": {
+                "type": "string",
+                "maxLength": 7
+              },
+              "items": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 50,
+                "items": {
+                  "type": "string",
+                  "maxLength": 1000
+                }
+              },
+              "ordered": {
+                "type": "boolean"
+              },
+              "height": {
+                "type": "integer",
+                "minimum": 4,
+                "maximum": 120
+              },
+              "blocks": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 20,
+                "items": {
+                  "type": "object",
+                  "required": ["type"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "heading",
+                        "paragraph",
+                        "button",
+                        "image",
+                        "list",
+                        "quote",
+                        "spacer"
+                      ]
+                    },
+                    "text": {
+                      "type": "string",
+                      "maxLength": 5000
+                    },
+                    "level": {
+                      "type": "integer",
+                      "enum": [1, 2, 3]
+                    },
+                    "url": {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    "alt": {
+                      "type": "string",
+                      "maxLength": 300
+                    },
+                    "align": {
+                      "type": "string",
+                      "enum": ["left", "center", "right"]
+                    },
+                    "text_color": {
+                      "type": "string",
+                      "maxLength": 7
+                    },
+                    "background_color": {
+                      "type": "string",
+                      "maxLength": 7
+                    },
+                    "items": {
+                      "type": "array",
+                      "minItems": 1,
+                      "maxItems": 50,
+                      "items": {
+                        "type": "string",
+                        "maxLength": 1000
+                      }
+                    },
+                    "ordered": {
+                      "type": "boolean"
+                    },
+                    "height": {
+                      "type": "integer",
+                      "minimum": 4,
+                      "maximum": 120
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "list_ids": {
+          "type": "array",
+          "uniqueItems": true,
+          "minItems": 1,
+          "maxItems": 20,
+          "items": {
+            "type": "integer"
+          },
+          "description": "Lists to preselect, from mailpoet/get-newsletter-draft-options. Ask the user which lists they want. A person still confirms the recipients when sending."
+        }
+      }
+    },
+    "output_schema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "integer"
+        },
+        "wp_post_id": {
+          "type": "integer"
+        },
+        "subject": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        },
+        "edit_url": {
+          "type": "string"
+        },
+        "list_ids": {
+          "type": "array",
+          "items": {
+            "type": "integer"
+          }
+        },
+        "send_to_all_subscribers": {
+          "type": "boolean",
+          "description": "True when the draft goes to all subscribers instead of the lists in list_ids."
+        },
+        "version": {
+          "type": "string",
+          "description": "Pass this to mailpoet/update-newsletter-draft."
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Which fields lost personalization tags, shortcodes or HTML comments. Tell the user about them."
+        }
+      }
+    },
+    "annotations": {
+      "readonly": false,
+      "destructive": true,
+      "idempotent": false
+    },
+    "mcp": {
+      "public": true,
+      "type": "tool"
+    },
+    "show_in_rest": true
+  },
+  "mailpoet/send-newsletter-draft-test": {
+    "input_schema": {
+      "type": "object",
+      "required": ["id"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "integer"
+        }
+      }
+    },
+    "output_schema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "integer"
+        },
+        "subject": {
+          "type": "string"
+        },
+        "sent_to": {
+          "type": "string",
+          "description": "The address the test email went to."
+        }
+      }
+    },
+    "annotations": {
+      "readonly": false,
+      "destructive": false,
+      "idempotent": false
+    },
+    "mcp": {
+      "public": true,
+      "type": "tool"
+    },
+    "show_in_rest": true
+  }
+}

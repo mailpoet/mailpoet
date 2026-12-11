@@ -21,27 +21,19 @@ use MailPoet\Test\DataFactories\Newsletter;
 require_once __DIR__ . '/AbilitiesTestHelper.php';
 
 class SendTestEmailAbilityTest extends \MailPoetTest {
-  private const ABILITY = 'mailpoet/send-test-email';
+  private const ABILITY = 'mailpoet/send-newsletter-draft-test';
 
   public function _before(): void {
-    AbilitiesTestHelper::enableDraftAbilities();
+    AbilitiesTestHelper::registerAll();
     wp_set_current_user((int)$this->tester->createWordPressUser('draft-tester@example.com', 'editor'));
   }
 
   public function _after(): void {
-    AbilitiesTestHelper::disableDraftAbilities();
+    AbilitiesTestHelper::unregisterAll();
     MailerLog::resetMailerLog();
     wp_set_current_user(0);
     $this->tester->deleteCreatedUsers();
     parent::_after();
-  }
-
-  public function testItIsRegisteredAsAWriteToolThatIsNotDestructive(): void {
-    $ability = $this->ability();
-
-    verify($ability->get_meta()['annotations'])->equals(['readonly' => false, 'destructive' => false, 'idempotent' => false]);
-    // MCP clients load every description into the model's context on each request.
-    $this->assertLessThanOrEqual(500, strlen($ability->get_description()));
   }
 
   public function testItSendsTheDraftOnlyToTheCurrentUser(): void {
