@@ -2,6 +2,7 @@
 
 namespace MailPoet\Test\Segments;
 
+use MailPoet\Config\Env;
 use MailPoet\Entities\SegmentEntity;
 use MailPoet\Entities\SubscriberEntity;
 use MailPoet\Entities\SubscriberSegmentEntity;
@@ -826,6 +827,35 @@ class WooCommerceTest extends \MailPoetTest {
 
   public static function providerHiddenOrderStatuses(): array {
     return ['trashed' => ['trash'], 'unfinished checkout' => ['checkout-draft']];
+  }
+
+  /**
+   * @dataProvider providerLinks
+   */
+  public function testItLeavesTheCustomerToTheSyncOnAnotherSiteOfTheNetwork(bool $isUnconfirmed): void {
+    $user = $this->insertRegisteredCustomer();
+    $subscriber = $this->createCustomerOfUser($user, SubscriberEntity::STATUS_SUBSCRIBED);
+    if ($isUnconfirmed) {
+      $this->diContainer->get(WPUserSubscriberLink::class)->markUnconfirmed($user->ID, $user->user_email); // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
+    }
+
+    // Tables with another prefix, as when WordPress switches to another site
+    $pluginPrefix = Env::$pluginPrefix;
+    Env::$pluginPrefix = 'other_site_';
+    try {
+      $this->tester->deleteWordPressUser($user->user_email); // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
+    } finally {
+      Env::$pluginPrefix = $pluginPrefix;
+    }
+
+    $subscriber = $this->reloadSubscriber($subscriber);
+    $this->assertNull($subscriber->getWpUserId());
+    $this->assertTrue($subscriber->getIsWoocommerceUser());
+    $this->assertNull($subscriber->getDeletedAt());
+  }
+
+  public static function providerLinks(): array {
+    return ['confirmed link' => [false], 'unconfirmed link' => [true]];
   }
 
   public function testItRestoresFormerCustomerWhoOrdersAgain(): void {
