@@ -257,24 +257,16 @@ class WP {
   }
 
   private function hasWooCommerceOrders(string $email): bool {
-    if (!$this->wooHelper->isWooCommerceActive() || $email === '') {
-      return false;
-    }
     // On multisite, WordPress may be switched to another site and its orders. The customer
     // can't be checked there, so it counts as having orders and is left to the next sync.
     global $wpdb;
     if (Env::$dbPrefix !== $wpdb->prefix . Env::$pluginPrefix) {
       return true;
     }
-    // The same orders as in the WooCommerce Customers sync, in any status. WooCommerce's order queries leave some out.
-    if ($this->wooHelper->isWooCommerceCustomOrdersTableEnabled()) {
-      $query = "SELECT 1 FROM {$this->wooHelper->getOrdersTableName()} WHERE type = 'shop_order' AND billing_email = :email LIMIT 1";
-    } else {
-      $query = "SELECT 1 FROM {$wpdb->postmeta} wppm
-        JOIN {$wpdb->posts} wpp ON wppm.post_id = wpp.ID AND wpp.post_type = 'shop_order'
-        WHERE wppm.meta_key = '_billing_email' AND wppm.meta_value = :email LIMIT 1";
+    if (!$this->wooHelper->isWooCommerceActive() || $email === '') {
+      return false;
     }
-    return $this->databaseConnection->fetchOne($query, ['email' => $email]) !== false;
+    return $this->databaseConnection->fetchOne($this->wooHelper->getCustomerEmailsQuery('= :email'), ['email' => $email]) !== false;
   }
 
   /**
