@@ -8,6 +8,7 @@ import {
 } from 'react';
 import type { View } from '@wordpress/dataviews';
 import type {
+  ColumnMeta,
   ListingFilters,
   ListingMeta,
   ListingQueryParams,
@@ -31,9 +32,10 @@ type UseDataViewsQueryOptions<T> = {
    * Ask the endpoint for the column checks in `meta` (has_tags,
    * has_several_lists). They cover all pages, so they are requested only on
    * the first load, a refresh, or a change of tab (`load`) or filters, and
-   * kept for page, sort and per-page changes.
+   * kept for page, sort, per-page and search changes. Pass what the loaded
+   * rows show: it corrects a kept check that has become outdated.
    */
-  columnMeta?: boolean;
+  columnMeta?: (rows: T[]) => ColumnMeta;
 };
 
 type UseDataViewsQueryResult<T> = {
@@ -75,8 +77,14 @@ export function getColumnMetaKey(
 export function mergeListingMeta(
   previous: ListingMeta,
   received: ListingMeta,
+  shownByRows: ColumnMeta = {},
 ): ListingMeta {
-  return { ...previous, ...received };
+  const merged = { ...previous, ...received };
+  // Data can change after the check, e.g. when an automation adds a tag. A
+  // column must not stay hidden when a loaded row has something to show in it.
+  if (shownByRows.has_tags) merged.has_tags = true;
+  if (shownByRows.has_several_lists) merged.has_several_lists = true;
+  return merged;
 }
 const EMPTY_FILTERS: ListingFilters = {};
 
@@ -113,7 +121,7 @@ export function useDataViewsQuery<T>({
   initialView,
   load,
   extraParams,
-  columnMeta = false,
+  columnMeta,
 }: UseDataViewsQueryOptions<T>): UseDataViewsQueryResult<T> {
   const [view, setView] = useState<View>(initialView);
   const [items, setItems] = useState<T[]>([]);
@@ -128,6 +136,8 @@ export function useDataViewsQuery<T>({
   const [refreshToken, setRefreshToken] = useState(0);
   const latestRequestIdRef = useRef(0);
   const completedInitialRequestRef = useRef(false);
+  const columnMetaRef = useRef(columnMeta);
+  columnMetaRef.current = columnMeta;
   // The filters and refresh the current column checks were computed for.
   const columnMetaKeyRef = useRef<string | null>(null);
   // Listings pass the tab (group, email type) through `load`, so a new `load`
@@ -195,7 +205,8 @@ export function useDataViewsQuery<T>({
     }
     const columnMetaKey = getColumnMetaKey(extraQueryParams, refreshToken);
     const requestsColumnMeta =
-      columnMeta && columnMetaKeyRef.current !== columnMetaKey;
+      columnMetaRef.current !== undefined &&
+      columnMetaKeyRef.current !== columnMetaKey;
     const params: ListingQueryParams = {
       page: requestedPage,
       per_page: queryPerPage,
@@ -225,7 +236,10 @@ export function useDataViewsQuery<T>({
           return;
         }
         setItems(result.items);
-        setMeta((previous) => mergeListingMeta(previous, result.meta));
+        const shownByRows = columnMetaRef.current?.(result.items);
+        setMeta((previous) =>
+          mergeListingMeta(previous, result.meta, shownByRows),
+        );
         if (requestsColumnMeta) {
           columnMetaKeyRef.current = columnMetaKey;
         }

@@ -33,6 +33,22 @@ describe('useDataViewsQuery mergeListingMeta', () => {
     });
   });
 
+  it('corrects an outdated column check when the loaded rows prove it wrong', () => {
+    // E.g. an automation tagged a subscriber after the page was opened.
+    expect(
+      mergeListingMeta(
+        { count: 40, pages: 2, has_tags: false, has_several_lists: true },
+        { count: 1, pages: 1 },
+        { has_tags: true, has_several_lists: false },
+      ),
+    ).to.deep.equal({
+      count: 1,
+      pages: 1,
+      has_tags: true,
+      has_several_lists: true,
+    });
+  });
+
   it('takes new column checks when a filter change sends them', () => {
     expect(
       mergeListingMeta(
