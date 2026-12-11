@@ -300,7 +300,12 @@ const initializeMailPoetEmailEditor = (): void => {
     });
   }
 
-  if (isEmailPresetsEnabled && !isPreset) {
+  // WordPress 7.2 removed the private action behind registerEntityAction.
+  if (
+    isEmailPresetsEnabled &&
+    !isPreset &&
+    typeof registerEntityAction === 'function'
+  ) {
     const { saveAsPresetAction } =
       require('./email-presets/save-as-preset-action') as SaveAsPresetActionModule;
 
