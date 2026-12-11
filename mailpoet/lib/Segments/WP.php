@@ -380,7 +380,12 @@ class WP {
       if ($isAddressUnconfirmed) {
         $this->wpUserSubscriberLink->markUnconfirmed($wpUserId, $wpUser->user_email); // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
         if ($subscriber instanceof SubscriberEntity) {
-          $this->wpUserSubscriberLink->markLinkedToExistingSubscriber($wpUserId);
+          $subscriberId = (int)$subscriber->getId();
+          if ($this->wpUserSubscriberLink->wasCreatedByGuestSync($subscriberId)) {
+            $this->wpUserSubscriberLink->markOwnSubscriber($wpUserId, $subscriberId);
+          } else {
+            $this->wpUserSubscriberLink->markLinkedToExistingSubscriber($wpUserId);
+          }
         }
       } else {
         $this->wpUserSubscriberLink->clear($wpUserId);

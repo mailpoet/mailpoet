@@ -323,6 +323,44 @@ class WooCommerceTest extends \MailPoetTest {
     verify($this->wooCommerceSegment->wasNewlyCreatedByGuestSync($email))->false();
   }
 
+  /**
+   * The block checkout syncs the order's guest before WooCommerce creates the account, in one request.
+   *
+   * @dataProvider providerSubscriberExistedBeforeCheckout
+   */
+  public function testHardDeleteFilterDeletesOnlySubscriberCreatedInCheckoutOfNewAccount(bool $existedBefore): void {
+    require_once ABSPATH . 'wp-admin/includes/user.php';
+    wp_set_current_user(0);
+    $email = 'user-sync-test-checkout' . rand() . '@example.com';
+    $orderId = $this->createOrder(['email' => $email]);
+    if ($existedBefore) {
+      $this->createSubscriber('', '', $email, SubscriberEntity::STATUS_SUBSCRIBED, null, Source::WOOCOMMERCE_USER);
+    }
+    $this->wooCommerceSegment->synchronizeGuestCustomer($orderId);
+    $userId = wc_create_new_customer($email, '', 'password');
+    $this->assertIsInt($userId);
+    $subscriber = $this->findWCSubscriberByWpUserId($userId);
+    $this->assertInstanceOf(SubscriberEntity::class, $subscriber);
+    $subscriberId = $subscriber->getId();
+
+    add_filter('mailpoet_delete_subscriber_on_wp_user_delete', '__return_true');
+    try {
+      wp_delete_user($userId);
+    } finally {
+      remove_filter('mailpoet_delete_subscriber_on_wp_user_delete', '__return_true');
+    }
+
+    $this->entityManager->clear();
+    $this->assertSame($existedBefore, $this->subscribersRepository->findOneById($subscriberId) !== null);
+  }
+
+  public static function providerSubscriberExistedBeforeCheckout(): array {
+    return [
+      'subscriber created in the checkout' => [false],
+      'subscriber that existed before the checkout' => [true],
+    ];
+  }
+
   public function testItSynchronizesNewGuestCustomer(): void {
     $this->settings->set('signup_confirmation', ['enabled' => true]);
     $this->settings->set('woocommerce.optin_on_checkout', ['enabled' => false]);
