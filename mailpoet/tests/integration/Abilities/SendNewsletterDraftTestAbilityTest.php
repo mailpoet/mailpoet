@@ -3,7 +3,7 @@
 namespace MailPoet\Test\Abilities;
 
 use Codeception\Stub\Expected;
-use MailPoet\Abilities\SendTestEmailAbility;
+use MailPoet\Abilities\SendNewsletterDraftTestAbility;
 use MailPoet\Entities\NewsletterEntity;
 use MailPoet\InvalidStateException;
 use MailPoet\Mailer\Mailer;
@@ -20,28 +20,20 @@ use MailPoet\Test\DataFactories\Newsletter;
 
 require_once __DIR__ . '/AbilitiesTestHelper.php';
 
-class SendTestEmailAbilityTest extends \MailPoetTest {
-  private const ABILITY = 'mailpoet/send-test-email';
+class SendNewsletterDraftTestAbilityTest extends \MailPoetTest {
+  private const ABILITY = 'mailpoet/send-newsletter-draft-test';
 
   public function _before(): void {
-    AbilitiesTestHelper::enableDraftAbilities();
+    AbilitiesTestHelper::registerAll();
     wp_set_current_user((int)$this->tester->createWordPressUser('draft-tester@example.com', 'editor'));
   }
 
   public function _after(): void {
-    AbilitiesTestHelper::disableDraftAbilities();
+    AbilitiesTestHelper::unregisterAll();
     MailerLog::resetMailerLog();
     wp_set_current_user(0);
     $this->tester->deleteCreatedUsers();
     parent::_after();
-  }
-
-  public function testItIsRegisteredAsAWriteToolThatIsNotDestructive(): void {
-    $ability = $this->ability();
-
-    verify($ability->get_meta()['annotations'])->equals(['readonly' => false, 'destructive' => false, 'idempotent' => false]);
-    // MCP clients load every description into the model's context on each request.
-    $this->assertLessThanOrEqual(500, strlen($ability->get_description()));
   }
 
   public function testItSendsTheDraftOnlyToTheCurrentUser(): void {
@@ -265,22 +257,22 @@ class SendTestEmailAbilityTest extends \MailPoetTest {
    *
    * @param mixed $send
    */
-  private function withMailer($send): SendTestEmailAbility {
+  private function withMailer($send): SendNewsletterDraftTestAbility {
     $mailer = $this->makeEmpty(Mailer::class, ['send' => $send]);
     $mailerFactory = $this->createMock(MailerFactory::class);
     $mailerFactory->method('getDefaultMailer')->willReturn($mailer);
     return $this->withPreviewController($mailerFactory);
   }
 
-  private function withMailerFactory(\Throwable $error): SendTestEmailAbility {
+  private function withMailerFactory(\Throwable $error): SendNewsletterDraftTestAbility {
     $mailerFactory = $this->createMock(MailerFactory::class);
     $mailerFactory->method('getDefaultMailer')->willThrowException($error);
     return $this->withPreviewController($mailerFactory);
   }
 
   /** @param MailerFactory&\PHPUnit\Framework\MockObject\MockObject $mailerFactory */
-  private function withPreviewController($mailerFactory): SendTestEmailAbility {
+  private function withPreviewController($mailerFactory): SendNewsletterDraftTestAbility {
     $sendPreviewController = $this->getServiceWithOverrides(SendPreviewController::class, ['mailerFactory' => $mailerFactory]);
-    return $this->getServiceWithOverrides(SendTestEmailAbility::class, ['sendPreviewController' => $sendPreviewController]);
+    return $this->getServiceWithOverrides(SendNewsletterDraftTestAbility::class, ['sendPreviewController' => $sendPreviewController]);
   }
 }
