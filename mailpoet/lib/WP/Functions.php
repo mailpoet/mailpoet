@@ -497,6 +497,10 @@ class Functions {
     return parse_blocks($content);
   }
 
+  public function serializeBlockAttributes(array $attributes): string {
+    return serialize_block_attributes($attributes);
+  }
+
   public function isSsl(): bool {
     return is_ssl();
   }

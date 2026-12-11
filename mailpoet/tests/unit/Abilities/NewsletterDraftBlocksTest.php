@@ -104,6 +104,66 @@ class NewsletterDraftBlocksTest extends \MailPoetUnitTest {
     );
   }
 
+  /**
+   * The expected markup comes from blocks inserted in the email editor, or from the editor's own
+   * serializer for settings the inserter doesn't set.
+   */
+  public function testItBuildsTheMarkupTheEditorSavesForMoreBlocks(): void {
+    $result = $this->getDraftBlocks()->prepare([
+      ['type' => 'image', 'url' => 'https://example.com/a.png', 'alt' => 'A', 'link' => 'https://example.com/go?a=1&b=2', 'width' => 300],
+      ['type' => 'separator'],
+      ['type' => 'separator', 'color' => '#cf2e2e'],
+      ['type' => 'columns', 'columns' => [
+        ['blocks' => [['type' => 'paragraph', 'text' => 'A']]],
+        ['blocks' => [['type' => 'social_links', 'links' => [['service' => 'x', 'url' => 'https://x.com/a'], ['service' => 'facebook', 'url' => 'https://facebook.com/a?b=1&c=--x']]]]],
+      ]],
+      ['type' => 'preformatted', 'text' => "a\nb <strong>c</strong>"],
+      ['type' => 'table', 'rows' => [['H1', 'H2'], ['a', 'b'], ['f1', 'f2']], 'header' => true, 'footer' => true, 'caption' => 'Cap'],
+      ['type' => 'site_title', 'level' => 2, 'align' => 'center'],
+      ['type' => 'site_logo'],
+      ['type' => 'video', 'url' => 'https://www.youtube.com/watch?v=dQw4w9WgXcQ'],
+    ]);
+
+    verify($result['errors'])->equals([]);
+    verify($result['markup'])->stringContainsString(
+      '<!-- wp:image {"width":"300px","linkDestination":"custom"} -->' . "\n"
+      . '<figure class="wp-block-image is-resized"><a href="https://example.com/go?a=1&amp;b=2"><img src="https://example.com/a.png" alt="A" style="width:300px;height:auto"/></a></figure>' . "\n"
+      . '<!-- /wp:image -->' . "\n\n"
+      . '<!-- wp:separator -->' . "\n"
+      . '<hr class="wp-block-separator has-alpha-channel-opacity"/>' . "\n"
+      . '<!-- /wp:separator -->' . "\n\n"
+      . '<!-- wp:separator {"style":{"color":{"background":"#cf2e2e"}}} -->' . "\n"
+      . '<hr class="wp-block-separator has-text-color has-alpha-channel-opacity has-background" style="background-color:#cf2e2e;color:#cf2e2e"/>' . "\n"
+      . '<!-- /wp:separator -->' . "\n\n"
+      . '<!-- wp:columns -->' . "\n"
+      . '<div class="wp-block-columns"><!-- wp:column -->' . "\n"
+      . '<div class="wp-block-column"><!-- wp:paragraph -->' . "\n"
+      . '<p>A</p>' . "\n"
+      . '<!-- /wp:paragraph --></div>' . "\n"
+      . '<!-- /wp:column -->' . "\n\n"
+      . '<!-- wp:column -->' . "\n"
+      . '<div class="wp-block-column"><!-- wp:social-links {"openInNewTab":true,"align":"center","className":"is-style-logos-only"} -->' . "\n"
+      . '<ul class="wp-block-social-links aligncenter is-style-logos-only"><!-- wp:social-link {"url":"https://x.com/a","service":"x"} /-->' . "\n\n"
+      . '<!-- wp:social-link {"url":"https://facebook.com/a?b=1\u0026c=\u002d\u002dx","service":"facebook"} /--></ul>' . "\n"
+      . '<!-- /wp:social-links --></div>' . "\n"
+      . '<!-- /wp:column --></div>' . "\n"
+      . '<!-- /wp:columns -->' . "\n\n"
+      . '<!-- wp:preformatted -->' . "\n"
+      . '<pre class="wp-block-preformatted">a<br>b <strong>c</strong></pre>' . "\n"
+      . '<!-- /wp:preformatted -->' . "\n\n"
+      . '<!-- wp:table -->' . "\n"
+      . '<figure class="wp-block-table"><table class="has-fixed-layout"><thead><tr><th>H1</th><th>H2</th></tr></thead><tbody><tr><td>a</td><td>b</td></tr></tbody><tfoot><tr><td>f1</td><td>f2</td></tr></tfoot></table><figcaption class="wp-element-caption">Cap</figcaption></figure>' . "\n"
+      . '<!-- /wp:table -->' . "\n\n"
+      . '<!-- wp:site-title {"level":2,"style":{"typography":{"textAlign":"center"}}} /-->' . "\n\n"
+      . '<!-- wp:site-logo {"width":120,"align":"center"} /-->' . "\n\n"
+      . '<!-- wp:embed {"url":"https://www.youtube.com/watch?v=dQw4w9WgXcQ","type":"video","providerNameSlug":"youtube"} -->' . "\n"
+      . '<figure class="wp-block-embed is-type-video is-provider-youtube wp-block-embed-youtube"><div class="wp-block-embed__wrapper">' . "\n"
+      . 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' . "\n"
+      . '</div></figure>' . "\n"
+      . '<!-- /wp:embed -->'
+    );
+  }
+
   private function getDraftBlocks(): NewsletterDraftBlocks {
     $passThrough = function (string $text): string {
       return $text;
@@ -117,8 +177,16 @@ class NewsletterDraftBlocksTest extends \MailPoetUnitTest {
       'wpKses' => $passThrough,
       'forceBalanceTags' => $passThrough,
       'escUrlRaw' => $passThrough,
-      'wpParseUrl' => function (string $url) {
-        return parse_url($url);
+      'wpParseUrl' => function (string $url, int $component = -1) {
+        return parse_url($url, $component);
+      },
+      // What serialize_block_attributes() does.
+      'serializeBlockAttributes' => function (array $attributes): string {
+        return str_replace(
+          ['--', '<', '>', '&', '\\"'],
+          ['\\u002d\\u002d', '\\u003c', '\\u003e', '\\u0026', '\\u0022'],
+          (string)json_encode($attributes, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)
+        );
       },
       'escHtml' => $escape,
       'escAttr' => $escape,
