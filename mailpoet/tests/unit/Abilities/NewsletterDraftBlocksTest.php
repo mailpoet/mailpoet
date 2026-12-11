@@ -190,6 +190,11 @@ class NewsletterDraftBlocksTest extends \MailPoetUnitTest {
       },
       'escHtml' => $escape,
       'escAttr' => $escape,
+      // The schema checks are covered by the integration tests.
+      'restValidateValueFromSchema' => true,
+      'restSanitizeValueFromSchema' => function ($value) {
+        return $value;
+      },
     ]);
     return new NewsletterDraftBlocks($wp, Stub::makeEmptyExcept(Shortcodes::class, 'extract'));
   }

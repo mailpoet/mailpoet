@@ -136,11 +136,20 @@ class NewsletterDraftBlocks {
   }
 
   /**
-   * The schema of the blocks field. Sections and columns hold one level of other blocks, so the
-   * inner blocks are spelled out once: the core validator has no recursive references.
+   * The schema of the blocks field. Sections and columns hold one level of other blocks. Spelling
+   * those out in the schema would repeat the block schema in each place that holds them, since the
+   * core validator has no references, so they are only described here and prepare() checks them.
    */
   public function getBlocksSchema(): array {
-    $nestedBlocks = ['type' => 'array', 'minItems' => 1, 'maxItems' => 20, 'items' => $this->getBlockSchema(self::NESTED_TYPES)];
+    $nestedBlocks = [
+      'type' => 'array',
+      'minItems' => 1,
+      'maxItems' => 20,
+      'items' => [
+        'type' => 'object',
+        'description' => __('A block with the same fields as a top-level block, but not a section or columns.', 'mailpoet'),
+      ],
+    ];
     $block = $this->getBlockSchema(array_merge(self::NESTED_TYPES, [self::TYPE_SECTION, self::TYPE_COLUMNS]));
     $block['properties']['type']['description'] = __('heading: text (at most 300 characters), optional level, align. paragraph: text, which may use strong, em and a href, optional align. button: text (at most 100 characters), url, optional align. image: url, alt, optional link, width in pixels. list: items, each may use strong, em and a href, optional ordered. quote: text. preformatted: text, line breaks kept. table: rows of cells, which may use strong, em and a href, optional header and footer (first and last row), caption. spacer: height in pixels. separator: a short line, optional color. social_links: links, each a service and url. video: url on YouTube, Vimeo, TikTok, Dailymotion or VideoPress, shown as a linked thumbnail. site_title: the site name, optional level, align. site_logo: the site logo, if the site has one, optional width, align. section: blocks, one level, on a shared background. columns: 2 or 3 columns side by side, each with its blocks, only at the top level. text_color and background_color work on heading, paragraph, button, list, quote, preformatted and section. Text is HTML, so write < as &lt;. Other fields are rejected.', 'mailpoet');
     $block['properties']['blocks'] = $nestedBlocks;
@@ -207,7 +216,7 @@ class NewsletterDraftBlocks {
   public function prepare(array $blocks): array {
     $errors = [];
     $warnings = [];
-    $markup = $this->prepareBlocks($blocks, 'blocks', $errors, $warnings);
+    $markup = $this->prepareBlocks($blocks, 'blocks', $errors, $warnings, false);
     return [
       'markup' => $this->wrapInGroup(implode("\n\n", $markup)),
       'errors' => $errors,
@@ -221,10 +230,21 @@ class NewsletterDraftBlocks {
    * @param string[] $warnings
    * @return string[]
    */
-  private function prepareBlocks(array $blocks, string $parentField, array &$errors, array &$warnings): array {
+  private function prepareBlocks(array $blocks, string $parentField, array &$errors, array &$warnings, bool $nested): array {
     $markup = [];
+    $nestedSchema = $nested ? $this->getBlockSchema(self::NESTED_TYPES) : null;
     foreach ($blocks as $index => $block) {
       $field = $parentField . "[$index]";
+      if ($nestedSchema) {
+        $valid = $this->wp->restValidateValueFromSchema($block, $nestedSchema, $field);
+        if ($valid instanceof \WP_Error) {
+          $errors[] = ['field' => $field, 'message' => $valid->get_error_message()];
+          continue;
+        }
+        // Validation lets through values it can convert, such as "false" for a boolean.
+        /** @var array<string, mixed> $block The block schema converts an object to an array. */
+        $block = $this->wp->restSanitizeValueFromSchema($block, $nestedSchema, $field);
+      }
       $removed = false;
       $result = $this->prepareBlock($block, $field, $removed, $errors, $warnings);
       if ($removed) {
@@ -292,13 +312,13 @@ class NewsletterDraftBlocks {
       case self::TYPE_VIDEO:
         return $this->buildVideo($block, $removed);
       case self::TYPE_SECTION:
-        $inner = $this->prepareBlocks($this->arrayField($block, 'blocks'), $field . '.blocks', $errors, $warnings);
+        $inner = $this->prepareBlocks($this->arrayField($block, 'blocks'), $field . '.blocks', $errors, $warnings, true);
         return $this->buildSection($inner, $colors);
       case self::TYPE_COLUMNS:
         $columns = [];
         foreach ($this->arrayField($block, 'columns') as $index => $column) {
           $columnField = $field . ".columns[$index].blocks";
-          $columns[] = $this->prepareBlocks($this->arrayField($column, 'blocks'), $columnField, $errors, $warnings);
+          $columns[] = $this->prepareBlocks($this->arrayField($column, 'blocks'), $columnField, $errors, $warnings, true);
         }
         return $this->buildColumns($columns);
       default:
