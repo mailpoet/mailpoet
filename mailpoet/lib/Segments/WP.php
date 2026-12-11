@@ -745,7 +745,7 @@ class WP {
     foreach ($linkingUsers as $linkingUser) {
       if (is_numeric($linkingUser['id']) && is_string($linkingUser['email'])) {
         $this->wpUserSubscriberLink->markUnconfirmed((int)$linkingUser['id'], $linkingUser['email']);
-        $this->wpUserSubscriberLink->markLinkedToExistingSubscriber((int)$linkingUser['id']);
+        $this->wpUserSubscriberLink->resetOwnSubscribers((int)$linkingUser['id']);
       }
     }
 
