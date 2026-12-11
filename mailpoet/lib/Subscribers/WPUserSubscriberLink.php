@@ -24,6 +24,9 @@ class WPUserSubscriberLink {
   /** @var WPFunctions */
   private $wp;
 
+  /** @var array<int, true> */
+  private $createdByGuestSync = [];
+
   public function __construct(
     WPFunctions $wp
   ) {
@@ -53,6 +56,18 @@ class WPUserSubscriberLink {
       $ownSubscriberIds[] = $subscriberId;
     }
     $this->wp->updateUserOption($wpUserId, self::OWN_SUBSCRIBER_OPTION, $ownSubscriberIds);
+  }
+
+  /**
+   * Remembers, for this request, a subscriber the checkout created. The block checkout
+   * creates it before it creates the customer's account.
+   */
+  public function markCreatedByGuestSync(int $subscriberId): void {
+    $this->createdByGuestSync[$subscriberId] = true;
+  }
+
+  public function wasCreatedByGuestSync(int $subscriberId): bool {
+    return isset($this->createdByGuestSync[$subscriberId]);
   }
 
   /**
