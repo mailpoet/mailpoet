@@ -392,25 +392,27 @@ class WooCommerceTest extends \MailPoetTest {
 
   public function testItSynchronizesCustomersInBatches(): void {
     $user1 = $this->insertGuestCustomer();
+    $deletedUser = $this->insertGuestCustomer();
     $invalidUser = $this->insertGuestCustomer();
-    $this->setInvalidBillingEmail($invalidUser['order_id']);
     $user2 = $this->insertGuestCustomer();
+    $this->tester->deleteTestWooOrder($deletedUser['order_id']);
+    $this->setInvalidBillingEmail($invalidUser['order_id']);
+    $emails = [$user1['email'], $user2['email']];
     $highestOrderId = $user2['order_id'];
 
-    // The batch counts orders, so it skips the IDs before the first order
-    $lastOrderId = $this->wooCommerceSegment->synchronizeCustomers(0, $highestOrderId, 1);
+    $lastOrderId = $this->wooCommerceSegment->synchronizeCustomers($user1['order_id'] - 1, $highestOrderId, 1);
     $this->assertSame($user1['order_id'], $lastOrderId);
     $this->assertSame(1, $this->getSubscribersCount());
 
-    // A batch of orders with invalid emails still moves on
+    // The batch skips the ID without an order, and an order with an invalid email still moves it on
     $lastOrderId = $this->wooCommerceSegment->synchronizeCustomers($lastOrderId, $highestOrderId, 1);
     $this->assertSame($invalidUser['order_id'], $lastOrderId);
-    $this->assertCount(0, $this->getWooCommerceListMembers());
+    $this->assertSame(0, $this->getWooCommerceListMembersCount($emails));
 
     // The batch with the highest order finishes the sync
     $lastOrderId = $this->wooCommerceSegment->synchronizeCustomers($lastOrderId, $highestOrderId, 1);
     $this->assertSame($highestOrderId, $lastOrderId);
-    $this->assertCount(2, $this->getWooCommerceListMembers());
+    $this->assertSame(2, $this->getWooCommerceListMembersCount($emails));
   }
 
   public function testItFinishesSynchronizationWhenHighestOrderHasNoEmail(): void {
@@ -419,11 +421,11 @@ class WooCommerceTest extends \MailPoetTest {
 
     $lastOrderId = $this->wooCommerceSegment->synchronizeCustomers($user['order_id'] - 1, $highestOrderId, 1);
     $this->assertSame($user['order_id'], $lastOrderId);
-    $this->assertCount(0, $this->getWooCommerceListMembers());
+    $this->assertSame(0, $this->getWooCommerceListMembersCount([$user['email']]));
 
     $lastOrderId = $this->wooCommerceSegment->synchronizeCustomers($lastOrderId, $highestOrderId, 1);
     $this->assertSame($highestOrderId, $lastOrderId);
-    $this->assertCount(1, $this->getWooCommerceListMembers());
+    $this->assertSame(1, $this->getWooCommerceListMembersCount([$user['email']]));
   }
 
   public function testItSynchronizesNewCustomers(): void {
@@ -1118,9 +1120,10 @@ class WooCommerceTest extends \MailPoetTest {
     ");
   }
 
-  /** @return SubscriberSegmentEntity[] */
-  private function getWooCommerceListMembers(): array {
-    return $this->subscriberSegmentsRepository->findBy(['segment' => $this->segmentsRepository->getWooCommerceSegment()]);
+  /** @param string[] $emails */
+  private function getWooCommerceListMembersCount(array $emails): int {
+    $this->entityManager->clear();
+    return count($this->getWCSubscribersByEmails($emails));
   }
 
   private function getSubscribersCount(): int {
