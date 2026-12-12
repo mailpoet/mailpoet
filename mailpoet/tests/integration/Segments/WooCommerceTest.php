@@ -13,6 +13,7 @@ use MailPoet\Subscribers\Source;
 use MailPoet\Subscribers\SubscriberSegmentRepository;
 use MailPoet\Subscribers\SubscribersRepository;
 use MailPoet\Subscribers\WPUserSubscriberLink;
+use MailPoet\WooCommerce\Helper as WooCommerceHelper;
 use MailPoetVendor\Carbon\Carbon;
 
 require_once('WPTestUser.php');
@@ -391,29 +392,40 @@ class WooCommerceTest extends \MailPoetTest {
 
   public function testItSynchronizesCustomersInBatches(): void {
     $user1 = $this->insertGuestCustomer();
+    $deletedUser = $this->insertGuestCustomer();
+    $invalidUser = $this->insertGuestCustomer();
     $user2 = $this->insertGuestCustomer();
-    $user3 = $this->insertGuestCustomer();
-    $orderIds = [
-      $user1['order_id'],
-      $user2['order_id'],
-      $user3['order_id'],
-    ];
-    $lowestOrderId = min($orderIds);
-    $highestOrderId = max($orderIds);
-    // Check if empty batch run returns the highest order ID to an avoid infinite loop
-    $lastOrderId = $this->wooCommerceSegment->synchronizeCustomers($lowestOrderId - 2, $highestOrderId, 1);
-    $subscribersCount = $this->getSubscribersCount();
-    verify($subscribersCount)->equals(0);
-    // Check regular subscriber sync
+    $this->tester->deleteTestWooOrder($deletedUser['order_id']);
+    $this->setInvalidBillingEmail($invalidUser['order_id']);
+    $emails = [$user1['email'], $user2['email']];
+    $highestOrderId = $user2['order_id'];
+
+    $lastOrderId = $this->wooCommerceSegment->synchronizeCustomers($user1['order_id'] - 1, $highestOrderId, 1);
+    $this->assertSame($user1['order_id'], $lastOrderId);
+    $this->assertSame(1, $this->getSubscribersCount());
+
+    // The batch skips the ID without an order, and an order with an invalid email still moves it on
     $lastOrderId = $this->wooCommerceSegment->synchronizeCustomers($lastOrderId, $highestOrderId, 1);
-    $subscribersCount = $this->getSubscribersCount();
-    verify($subscribersCount)->equals(1);
+    $this->assertSame($invalidUser['order_id'], $lastOrderId);
+    $this->assertSame(0, $this->getWooCommerceListMembersCount($emails));
+
+    // The batch with the highest order finishes the sync
     $lastOrderId = $this->wooCommerceSegment->synchronizeCustomers($lastOrderId, $highestOrderId, 1);
-    $subscribersCount = $this->getSubscribersCount();
-    verify($subscribersCount)->equals(2);
-    $this->wooCommerceSegment->synchronizeCustomers($lastOrderId, $highestOrderId, 1);
-    $subscribersCount = $this->getSubscribersCount();
-    verify($subscribersCount)->equals(3);
+    $this->assertSame($highestOrderId, $lastOrderId);
+    $this->assertSame(2, $this->getWooCommerceListMembersCount($emails));
+  }
+
+  public function testItFinishesSynchronizationWhenHighestOrderHasNoEmail(): void {
+    $user = $this->insertGuestCustomer();
+    $highestOrderId = $this->createOrder([]);
+
+    $lastOrderId = $this->wooCommerceSegment->synchronizeCustomers($user['order_id'] - 1, $highestOrderId, 1);
+    $this->assertSame($user['order_id'], $lastOrderId);
+    $this->assertSame(0, $this->getWooCommerceListMembersCount([$user['email']]));
+
+    $lastOrderId = $this->wooCommerceSegment->synchronizeCustomers($lastOrderId, $highestOrderId, 1);
+    $this->assertSame($highestOrderId, $lastOrderId);
+    $this->assertSame(1, $this->getWooCommerceListMembersCount([$user['email']]));
   }
 
   public function testItSynchronizesNewCustomers(): void {
@@ -771,6 +783,9 @@ class WooCommerceTest extends \MailPoetTest {
     $this->entityManager->clear();
     $this->synchronizeAllCustomers();
     verify($this->subscriberSegmentsRepository->findOneById($association->getId()))->empty();
+    $subscriber = $this->subscribersRepository->findOneById($subscriber->getId());
+    $this->assertInstanceOf(SubscriberEntity::class, $subscriber);
+    verify($subscriber->getStatus())->equals(SubscriberEntity::STATUS_UNSUBSCRIBED);
   }
 
   public function testItSetGlobalStatusUnsubscribedForUsersUnsyncedFromWooCommerceSegment(): void {
@@ -1105,6 +1120,12 @@ class WooCommerceTest extends \MailPoetTest {
     ");
   }
 
+  /** @param string[] $emails */
+  private function getWooCommerceListMembersCount(array $emails): int {
+    $this->entityManager->clear();
+    return count($this->getWCSubscribersByEmails($emails));
+  }
+
   private function getSubscribersCount(): int {
     $subscribersCount = $this->entityManager->createQueryBuilder()
       ->select('COUNT(s.id)')
@@ -1214,6 +1235,17 @@ class WooCommerceTest extends \MailPoetTest {
     }
     $order->save();
     return $order->get_id();
+  }
+
+  // Set directly in the database because WooCommerce refuses invalid emails
+  private function setInvalidBillingEmail(int $orderId): void {
+    global $wpdb;
+    $helper = $this->diContainer->get(WooCommerceHelper::class);
+    if ($helper->isWooCommerceCustomOrdersTableEnabled()) {
+      $wpdb->update($helper->getOrdersTableName(), ['billing_email' => 'invalid'], ['id' => $orderId]);
+    } else {
+      update_post_meta($orderId, '_billing_email', 'invalid');
+    }
   }
 
   private function clearEmail(SubscriberEntity $subscriber): void {

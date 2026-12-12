@@ -254,10 +254,13 @@ class WooCommerce {
 
     $this->markRegisteredCustomers();
 
-    $processedOrders = $this->insertSubscribersFromOrders($lastCheckedOrderId, $batchSize);
+    $orders = $this->getOrdersWithEmail($lastCheckedOrderId, $batchSize);
+    $processedOrders = $this->insertSubscribersFromOrders($orders);
     $this->updateNames($processedOrders);
 
-    $lastCheckedOrderId = $lastCheckedOrderId + $batchSize;
+    // An empty batch means there are no more orders to check
+    $lastOrder = end($orders);
+    $lastCheckedOrderId = $lastOrder ? $lastOrder['order_id'] : max($lastCheckedOrderId, (int)$highestOrderId);
     if (!$highestOrderId || $lastCheckedOrderId >= $highestOrderId) {
       $this->insertUsersToSegment();
       $this->unsubscribeUsersFromSegment();
@@ -346,44 +349,52 @@ class WooCommerce {
   }
 
   /**
-   * @return array<string, int>
+   * @return array<array{order_id: int, email: string}>
    */
-  private function insertSubscribersFromOrders(int $lastProcessedOrderId, int $batchSize): array {
+  private function getOrdersWithEmail(int $lastCheckedOrderId, int $batchSize): array {
     global $wpdb;
 
-    $parameters = [
-      'lowestOrderId' => $lastProcessedOrderId,
-      'highestOrderId' => $lastProcessedOrderId + $batchSize,
-    ];
-    $parametersType = [
-      'lowestOrderId' => ParameterType::INTEGER,
-      'highestOrderId' => ParameterType::INTEGER,
-    ];
-
+    // Order IDs may have large gaps, so the batch is limited by the number of orders, not by an ID range
     if ($this->woocommerceHelper->isWooCommerceCustomOrdersTableEnabled()) {
       $ordersTable = $this->woocommerceHelper->getOrdersTableName();
       $query = "SELECT id AS order_id, billing_email AS email
         FROM `{$ordersTable}`
-        WHERE type = 'shop_order' AND billing_email != '' AND (id > :lowestOrderId AND id <= :highestOrderId)
-        ORDER BY id";
+        WHERE type = 'shop_order' AND billing_email != '' AND id > :lastCheckedOrderId
+        ORDER BY id
+        LIMIT :batchSize";
     } else {
       $query = "SELECT wpp.id AS order_id, wppm.meta_value AS email
         FROM `{$wpdb->posts}` wpp
         JOIN `{$wpdb->postmeta}` wppm ON wpp.ID = wppm.post_id AND wppm.meta_key = '_billing_email' AND wppm.meta_value != ''
-        WHERE wpp.post_type = 'shop_order'
-        AND (wpp.ID > :lowestOrderId AND wpp.ID <= :highestOrderId)
-        ORDER BY wpp.id";
+        WHERE wpp.post_type = 'shop_order' AND wpp.ID > :lastCheckedOrderId
+        ORDER BY wpp.id
+        LIMIT :batchSize";
     }
 
-    $result = $this->connection->executeQuery($query, $parameters, $parametersType)->fetchAllAssociative();
+    /** @var array<array{order_id: int|string, email: string}> $rows */
+    $rows = $this->connection->executeQuery(
+      $query,
+      ['lastCheckedOrderId' => $lastCheckedOrderId, 'batchSize' => $batchSize],
+      ['lastCheckedOrderId' => ParameterType::INTEGER, 'batchSize' => ParameterType::INTEGER]
+    )->fetchAllAssociative();
 
+    return array_map(function (array $row): array {
+      return ['order_id' => (int)$row['order_id'], 'email' => $row['email']];
+    }, $rows);
+  }
+
+  /**
+   * @param array<array{order_id: int, email: string}> $orders
+   * @return array<string, int>
+   */
+  private function insertSubscribersFromOrders(array $orders): array {
     $processedOrders = [];
-    foreach ($result as $item) {
-      if (!is_string($item['email']) || !$this->validator->validateEmail($item['email']) || !is_numeric($item['order_id'])) {
+    foreach ($orders as $order) {
+      if (!$this->validator->validateEmail($order['email'])) {
         continue;
       }
-      // because data in result are sorted by id, we can replace the previous order id
-      $processedOrders[$item['email']] = (int)$item['order_id'];
+      // because orders are sorted by id, we can replace the previous order id
+      $processedOrders[$order['email']] = $order['order_id'];
     }
 
     if (count($processedOrders)) {
@@ -584,7 +595,7 @@ class WooCommerce {
         AND mps.is_woocommerce_user = 1
     ",
       ['statusUnsubscribed' => SubscriberEntity::STATUS_UNSUBSCRIBED],
-      ['statusUnsubscribed' => ParameterType::INTEGER]
+      ['statusUnsubscribed' => ParameterType::STRING]
     );
     // SET global status unsubscribed to all woocommerce users who have only 1 segment and it is woocommerce segment and they are not subscribed
     // You can't specify target table 'mps' for update in FROM clause
