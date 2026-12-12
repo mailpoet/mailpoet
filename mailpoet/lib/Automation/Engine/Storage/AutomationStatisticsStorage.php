@@ -46,6 +46,27 @@ class AutomationStatisticsStorage {
     return $statistics;
   }
 
+  /**
+   * The run counts of the automation listing, without the email statistics getAutomationStatisticsForAutomations() adds.
+   *
+   * @param int[] $automationIds
+   * @return array<int, array{entered: int, in_progress: int}> Automation ID => counts, 0 included.
+   */
+  public function getRunCounts(array $automationIds): array {
+    if (empty($automationIds)) {
+      return [];
+    }
+    $data = $this->getStatistics($automationIds);
+    $counts = [];
+    foreach ($automationIds as $id) {
+      $counts[$id] = [
+        'entered' => (int)($data[$id]['total'] ?? 0),
+        'in_progress' => (int)($data[$id]['running'] ?? 0),
+      ];
+    }
+    return $counts;
+  }
+
   public function getAutomationStats(int $automationId, ?int $versionId = null, ?\DateTimeImmutable $after = null, ?\DateTimeImmutable $before = null): AutomationStatistics {
     $data = $this->getStatistics([$automationId], $versionId, $after, $before);
     $emailStats = $this->getEmailStatistics($automationId, $versionId, $after, $before);

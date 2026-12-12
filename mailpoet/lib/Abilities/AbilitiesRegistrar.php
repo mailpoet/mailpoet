@@ -20,6 +20,7 @@ class AbilitiesRegistrar {
     SendingStatusAbility::NAME,
     UnsubscribeTrendAbility::NAME,
     RecentNewslettersAbility::NAME,
+    ListAutomationsAbility::NAME,
   ];
 
   private const EXPERIMENTAL_ABILITIES = [
@@ -51,6 +52,7 @@ class AbilitiesRegistrar {
     SendingStatusAbility $sendingStatusAbility,
     UnsubscribeTrendAbility $unsubscribeTrendAbility,
     RecentNewslettersAbility $recentNewslettersAbility,
+    ListAutomationsAbility $listAutomationsAbility,
     ContainerWrapper $container,
     AbilityUsageTracker $usageTracker
   ) {
@@ -60,6 +62,7 @@ class AbilitiesRegistrar {
       $sendingStatusAbility,
       $unsubscribeTrendAbility,
       $recentNewslettersAbility,
+      $listAutomationsAbility,
     ];
     $this->container = $container;
     $this->usageTracker = $usageTracker;
@@ -74,7 +77,7 @@ class AbilitiesRegistrar {
   public function registerCategory(): void {
     $this->wp->registerAbilityCategory(self::CATEGORY, [
       'label' => __('MailPoet', 'mailpoet'),
-      'description' => __('MailPoet email marketing: sending health, subscriber limits and email statistics.', 'mailpoet'),
+      'description' => __('MailPoet email marketing: sending health, subscriber limits, email statistics and automations.', 'mailpoet'),
     ]);
   }
 
