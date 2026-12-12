@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "70ee7ff41af5dd618133e43ba0d3cf6d",
+    "content-hash": "b413cab185e120769bc943be26ecc089",
     "packages": [
         {
             "name": "automattic/jetpack-autoloader",
@@ -228,16 +228,16 @@
         },
         {
             "name": "woocommerce/email-editor",
-            "version": "3.1.0",
+            "version": "3.2.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/woocommerce/email-editor.git",
-                "reference": "ed63b6dafdf62a80aa48d53dcc28a498a6c5fc85"
+                "reference": "f32172b18673e0fd3cf2148f97130722aa1174df"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/woocommerce/email-editor/zipball/ed63b6dafdf62a80aa48d53dcc28a498a6c5fc85",
-                "reference": "ed63b6dafdf62a80aa48d53dcc28a498a6c5fc85",
+                "url": "https://api.github.com/repos/woocommerce/email-editor/zipball/f32172b18673e0fd3cf2148f97130722aa1174df",
+                "reference": "f32172b18673e0fd3cf2148f97130722aa1174df",
                 "shasum": ""
             },
             "require": {
@@ -279,9 +279,9 @@
             ],
             "description": "Email editor based on WordPress Gutenberg package.",
             "support": {
-                "source": "https://github.com/woocommerce/email-editor/tree/3.1.0"
+                "source": "https://github.com/woocommerce/email-editor/tree/3.2.0"
             },
-            "time": "2026-12-07T13:11:28+00:00"
+            "time": "2026-12-10T20:22:15+00:00"
         }
     ],
     "packages-dev": [
