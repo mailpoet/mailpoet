@@ -130,6 +130,7 @@ export type Settings = {
         support_tier: string;
         site_active_subscriber_limit: number;
         is_approved: boolean;
+        expire_at?: string;
       };
       code: number;
       access_restriction: AccessRestriction | null;
@@ -296,6 +297,7 @@ export type State = {
     builtInCaptcha: boolean;
     newUser: boolean;
     error: boolean;
+    errorSources?: Record<string, boolean>;
   };
   save: {
     inProgress: boolean;
@@ -336,7 +338,7 @@ export type Action =
   | { type: 'SET_SETTING'; value: any; path: string[] }
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   | { type: 'SET_SETTINGS'; value: any }
-  | { type: 'SET_ERROR_FLAG'; value: boolean }
+  | { type: 'SET_ERROR_FLAG'; value: boolean; source: string }
   | { type: 'SAVE_STARTED' }
   | { type: 'SAVE_DONE' }
   | { type: 'FULL_SAVE_DONE' }
@@ -348,3 +350,13 @@ export type Action =
   | { type: 'START_TEST_EMAIL_SENDING' }
   | { type: 'TEST_EMAIL_SUCCESS' }
   | { type: 'TEST_EMAIL_FAILED'; error: string[] };
+
+// What saveSettings returns.
+export type SaveResult = Extract<
+  Action,
+  { type: 'FULL_SAVE_DONE' | 'SAVE_FAILED' }
+>;
+
+// What actions return that report only a failure, such as recalculating
+// subscriber scores or opening the email editor.
+export type SaveFailed = Extract<Action, { type: 'SAVE_FAILED' }> | null;

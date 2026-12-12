@@ -126,6 +126,9 @@ importers:
       '@wordpress/a11y':
         specifier: ^5.1.0
         version: 5.1.0
+      '@wordpress/admin-ui':
+        specifier: ^3.1.0
+        version: 3.1.0(@date-fns/tz@1.5.0)(@emotion/is-prop-valid@1.4.0)(@types/react-dom@18.3.0)(@types/react@18.3.28)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
       '@wordpress/api-fetch':
         specifier: ^8.1.0
         version: 8.1.0

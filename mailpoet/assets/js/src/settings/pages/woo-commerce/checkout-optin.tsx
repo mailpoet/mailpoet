@@ -28,7 +28,7 @@ export function CheckoutOptin() {
   const setErrorFlag = useAction('setErrorFlag');
   const emptyMessage = message.trim() === '';
   useEffect(() => {
-    void setErrorFlag(emptyMessage);
+    void setErrorFlag(emptyMessage, 'checkout-optin');
   }, [emptyMessage, setErrorFlag]);
 
   return (

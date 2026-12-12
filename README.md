@@ -16,6 +16,8 @@
    3. [Xdebug for integration tests](#xdebug-for-integration-tests)
 5. [Husky hooks](#husky-hooks)
 6. [Code formatting](#code-formatting)
+7. [Settings page](#settings-page)
+   1. [Adding a setting](#adding-a-setting)
 
 ## MailPoet
 
@@ -243,3 +245,24 @@ We use [Prettier](https://prettier.io/) for consistent formatting:
 pnpm format          # Auto-format all files (Prettier write)
 pnpm qa:prettier     # Check formatting (read-only)
 ```
+
+## Settings page
+
+The Settings page lives in `mailpoet/assets/js/src/settings/`. It is moving from six tabs to one page of task-based sections with collapsible cards. The one-page layout is behind the `settings_one_page` feature flag (MailPoet › Experimental features), so the tabbed page is still the default.
+
+The one-page layout is built with DataForm from `@wordpress/dataviews`. Every setting is a DataForm field, described as data, so it can move to the WordPress Fields API later.
+
+- `one-page/form/sections/` – one file per section (Sending, Sign-up & forms, Subscribers, Privacy & tracking, WooCommerce, Advanced). Each card has an id, a label, a description, an optional status badge (`Status`, shown while open too), an optional value (`Value`, shown while closed), its fields and their order (`children`).
+- `one-page/form/fields.ts` – helpers that build fields: `checkboxField()` (MailPoet stores switches as strings such as `'1'` and `''`), `choiceField()`, `textField()`, `pageField()`, `customField()` for controls DataForm doesn't have, and `indented()` for settings that belong to the one above them.
+- `one-page/form/build-form.tsx` – turns the sections into DataForm cards.
+- `one-page/navigation.ts` – the card ids (`CARD_IDS`) and the old tab links (`LEGACY_TABS`). `#/<card-id>` opens one card; old links such as `#/basics` or `#/advanced` open the cards that now hold that tab’s settings.
+- `one-page/settings-page.tsx` – renders one DataForm per section, writes changes to the settings store, checks the fields and opens the cards that need attention (`form/open-cards.ts`).
+- `pages/` – the tabbed page’s setting components.
+
+### Adding a setting
+
+1. Add a field to the card where a user would look for it, in `one-page/form/sections/`. Group by what the user wants to do, not by how technical the setting is. Use the Advanced section only for settings most sites never change.
+2. Use the field id of the setting’s path, for example `subscription.pages.manage`, and list the id in the card’s `children`. Use `isVisible` to show a field only when it applies, and `indented()` when it belongs to the field above it.
+3. Validate with the field’s rules (`required`, or `validate` in `textField()`). Save stays off while a visible field is invalid.
+4. While the feature flag exists, also add the setting to the matching tab component in `pages/` (for example `pages/advanced/advanced.tsx`).
+5. For a new card, add its id to `CARD_IDS` and the card to its section with a description, and add a `Status` or `Value` when its value helps at a glance. Link to it with `admin.php?page=mailpoet-settings#/<card-id>`.

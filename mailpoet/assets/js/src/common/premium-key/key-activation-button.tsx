@@ -16,17 +16,23 @@ type KeyState = {
 type KeyActivationButtonPropType = {
   label: string;
   isFullWidth?: boolean;
+  // For pages that explain the key's state themselves.
+  hideMessages?: boolean;
 };
 
 const reloadPageAfterKeyActivation = () => {
-  if (!window.location.href.includes('/premium')) return; // only reload on settings page
+  if (!window.location.href.includes('page=mailpoet-settings')) return; // only reload on settings page
+  // Reopen the key activation on reload so the result stays visible.
+  window.history.replaceState(null, '', '#/premium');
   setTimeout(() => window.location.reload(), 100); // using setTimeout to add a little delay
 };
 
-export function KeyActivationButton({
-  label,
-  isFullWidth = false,
-}: KeyActivationButtonPropType) {
+// Verifies the entered key, then reloads the Settings page. A page that
+// shows the new key state itself turns off the reload and the full-page
+// loading overlay.
+export function useKeyVerification({
+  inPlace = false,
+}: { inPlace?: boolean } = {}) {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { notices } = useContext<any>(GlobalContext);
   const state = useSelector('getKeyActivationState');
@@ -56,7 +62,7 @@ export function KeyActivationButton({
     apiKeyState &&
     (apiKeyState as KeyState).is_approved === false;
 
-  const buttonIsDisabled = state.key === '' || state.key === null;
+  const isDisabled = state.key === '' || state.key === null;
   const [showRefreshMessage, setShowRefreshMessage] = useState(true);
 
   const verifyKey = async () => {
@@ -74,7 +80,9 @@ export function KeyActivationButton({
       premiumStatus: null,
       premiumInstallationStatus: null,
     });
-    MailPoet.Modal.loading(true);
+    if (!inPlace) {
+      MailPoet.Modal.loading(true);
+    }
     void setState({ inProgress: true });
     // Re-verifying a key that already works with MSS keeps the current sending method
     await verifyMssKey(state.key, true);
@@ -85,13 +93,37 @@ export function KeyActivationButton({
     }
     await verifyPremiumKey(state.key);
     void setState({ inProgress: false });
-    MailPoet.Modal.loading(false);
+    if (!inPlace) {
+      MailPoet.Modal.loading(false);
+    }
     saveStateFromAddressModalCanBeShown(true);
     // pending approval refresh link should only show on refresh of the page and should get hidden after the refresh button is clicked
     setShowRefreshMessage(false);
-    reloadPageAfterKeyActivation();
+    if (!inPlace) {
+      reloadPageAfterKeyActivation();
+    }
   };
 
+  const messages =
+    state.isKeyValid !== null
+      ? Messages(
+          state,
+          showPendingApprovalNotice,
+          activationCallback,
+          verifyKey,
+          showRefreshMessage,
+        )
+      : null;
+
+  return { verifyKey, isDisabled, messages };
+}
+
+export function KeyActivationButton({
+  label,
+  isFullWidth = false,
+  hideMessages = false,
+}: KeyActivationButtonPropType) {
+  const { verifyKey, isDisabled, messages } = useKeyVerification();
   return (
     <>
       <Button
@@ -99,18 +131,11 @@ export function KeyActivationButton({
         type="button"
         onClick={verifyKey}
         isFullWidth={isFullWidth}
-        isDisabled={buttonIsDisabled}
+        isDisabled={isDisabled}
       >
         {label}
       </Button>
-      {state.isKeyValid !== null &&
-        Messages(
-          state,
-          showPendingApprovalNotice,
-          activationCallback,
-          verifyKey,
-          showRefreshMessage,
-        )}
+      {!hideMessages && messages}
     </>
   );
 }
