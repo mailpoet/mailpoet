@@ -26,7 +26,8 @@ use MailPoet\WP\Functions as WPFunctions;
  *
  * Sites that opted back into the old hard-delete behaviour with the
  * `mailpoet_delete_subscriber_on_wp_user_delete` filter get what they expect already, so
- * they are not counted and the notice stays hidden.
+ * their users' own subscribers are not counted. A subscriber that belongs to someone else
+ * is still only unlinked, so it is counted.
  */
 class WPUserDeleteNotice {
   const KB_ARTICLE_URL = 'https://kb.mailpoet.com/article/133-the-wordpress-users-list#remove-users-from-wordpress-list';
@@ -125,8 +126,9 @@ class WPUserDeleteNotice {
       if ($wpUserId === null) {
         continue;
       }
-      // Never deleted, only unlinked, see WP::unlinkSubscriberFromWpUser()
-      if ($this->wpUserSubscriberLink->isUnconfirmed($wpUserId)) {
+      // Someone else's subscriber is never deleted, only unlinked, see WP::unlinkSubscriberFromWpUser()
+      $wpUser = $this->wp->getUserdata($wpUserId);
+      if (!$wpUser instanceof \WP_User || !$this->wpUserSubscriberLink->ownsSubscriber($wpUser, $subscriber)) {
         $count++;
         continue;
       }

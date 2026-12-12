@@ -170,9 +170,10 @@ class WP {
     // Delete
     if (in_array($currentFilter, ['delete_user', 'deleted_user', 'remove_user_from_blog'])) {
       $isLinkUnconfirmed = $this->wpUserSubscriberLink->isUnconfirmed($wpUserId);
+      $ownsSubscriber = $subscriber instanceof SubscriberEntity && $this->wpUserSubscriberLink->ownsSubscriber($wpUser, $subscriber);
       $this->wpUserSubscriberLink->clear($wpUserId);
       if ($subscriber instanceof SubscriberEntity) {
-        $this->unlinkSubscriberFromWpUser($subscriber, $wpUser, $isLinkUnconfirmed);
+        $this->unlinkSubscriberFromWpUser($subscriber, $wpUser, $isLinkUnconfirmed, $ownsSubscriber);
       }
       return;
     }
@@ -190,17 +191,11 @@ class WP {
     });
   }
 
-  private function unlinkSubscriberFromWpUser(SubscriberEntity $subscriber, \WP_User $wpUser, bool $isLinkUnconfirmed = false): void {
-    // The account never confirmed the subscriber's address, so only the link
-    // and the lists it added are undone. The subscriber's status stays.
-    if ($isLinkUnconfirmed) {
-      $this->releaseSubscriber($subscriber);
-      return;
-    }
-
+  private function unlinkSubscriberFromWpUser(SubscriberEntity $subscriber, \WP_User $wpUser, bool $isLinkUnconfirmed, bool $ownsSubscriber): void {
     // Backwards-compat escape hatch for sites that need the legacy hard-delete behavior
-    // (e.g. GDPR-driven account deletion flows). Returning true reproduces pre-STOMAIL-8018 behavior.
-    $hardDelete = (bool)$this->wp->applyFilters(
+    // (e.g. GDPR-driven account deletion flows). Returning true deletes the user's own subscriber;
+    // someone else's subscriber is never deleted with the account, see WPUserSubscriberLink::ownsSubscriber().
+    $hardDelete = $ownsSubscriber && (bool)$this->wp->applyFilters(
       'mailpoet_delete_subscriber_on_wp_user_delete',
       false,
       $subscriber,
@@ -208,6 +203,13 @@ class WP {
     );
     if ($hardDelete) {
       $this->deleteSubscriber($subscriber);
+      return;
+    }
+
+    // The account never confirmed the subscriber's address, so only the link
+    // and the lists it added are undone. The subscriber's status stays.
+    if ($isLinkUnconfirmed) {
+      $this->releaseSubscriber($subscriber);
       return;
     }
 
@@ -343,12 +345,20 @@ class WP {
       $subscriberEmail = strtolower((string)$subscriber->getEmail());
       if ($this->wpUserSubscriberLink->getUnconfirmedEmail($wpUserId) === $subscriberEmail) {
         // An account that never confirmed its subscriber's address doesn't take that subscriber to a new address
+        if ($this->wpUserSubscriberLink->ownsSubscriber($wpUser, $subscriber)) {
+          // Keep it on the list of the user's own, for a 5.48.0 link that has no list yet
+          $this->wpUserSubscriberLink->markOwnSubscriber($wpUserId, (int)$subscriber->getId());
+        }
         $this->releaseSubscriber($subscriber);
         $subscriber = null;
         // Only a subscriber the sync creates for the new address counts as created in this request
         $this->syncCreatedSubscriber[$wpUserId] = $this->subscribersRepository->findOneBy(['email' => $wpUser->user_email]) === null; // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
       } elseif ($isAddressUnconfirmed && strtolower($wpUser->user_email) !== $subscriberEmail) { // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
         // The subscriber keeps its confirmed address until the user confirms the new one
+        if (!$this->wpUserSubscriberLink->isUnconfirmed($wpUserId)) {
+          // and stays the user's own meanwhile
+          $this->wpUserSubscriberLink->markOwnSubscriber($wpUserId, (int)$subscriber->getId());
+        }
         $this->wpUserSubscriberLink->markUnconfirmed($wpUserId, $wpUser->user_email); // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
       } else {
         $this->wpUserSubscriberLink->clear($wpUserId);
@@ -369,6 +379,14 @@ class WP {
       }
       if ($isAddressUnconfirmed) {
         $this->wpUserSubscriberLink->markUnconfirmed($wpUserId, $wpUser->user_email); // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
+        if ($subscriber instanceof SubscriberEntity) {
+          $subscriberId = (int)$subscriber->getId();
+          if ($this->wpUserSubscriberLink->wasCreatedByGuestSync($subscriberId)) {
+            $this->wpUserSubscriberLink->markOwnSubscriber($wpUserId, $subscriberId);
+          } else {
+            $this->wpUserSubscriberLink->markLinkedToExistingSubscriber($wpUserId);
+          }
+        }
       } else {
         $this->wpUserSubscriberLink->clear($wpUserId);
       }
@@ -475,6 +493,9 @@ class WP {
       $subscriber = $this->createOrUpdateSubscriber($data, $subscriber);
     } catch (\Exception $e) {
       return; // fails silently as this was the behavior before the Doctrine refactor.
+    }
+    if ($this->wasSubscriberCreatedBySync($wpUserId) && $this->wpUserSubscriberLink->isUnconfirmed($wpUserId)) {
+      $this->wpUserSubscriberLink->markOwnSubscriber($wpUserId, (int)$subscriber->getId());
     }
 
     // add subscriber to the WP Users segment
@@ -729,6 +750,7 @@ class WP {
     foreach ($linkingUsers as $linkingUser) {
       if (is_numeric($linkingUser['id']) && is_string($linkingUser['email'])) {
         $this->wpUserSubscriberLink->markUnconfirmed((int)$linkingUser['id'], $linkingUser['email']);
+        $this->wpUserSubscriberLink->resetOwnSubscribers((int)$linkingUser['id']);
       }
     }
 
@@ -765,10 +787,29 @@ class WP {
       $this->getUnconfirmedLinkParams()
     )));
     $linkingUserIds = array_flip($this->toUserIds(array_column($linkingUsers, 'id')));
+    $createdForUserIds = [];
     foreach ($insertedUserIds as $insertedUser) {
       $userId = is_numeric($insertedUser['id']) ? (int)$insertedUser['id'] : 0;
       if (isset($markedUserIds[$userId]) && !isset($linkingUserIds[$userId]) && is_string($insertedUser['email'])) {
         $this->wpUserSubscriberLink->markUnconfirmed($userId, $insertedUser['email']);
+        $createdForUserIds[] = $userId;
+      }
+    }
+    if ($createdForUserIds) {
+      $createdSubscribers = $this->databaseConnection->fetchAllAssociative(
+        // Rows the insert created have its source; one another request created meanwhile and the insert linked doesn't
+        "SELECT id, wp_user_id FROM {$this->subscribersTable} WHERE wp_user_id IN (:userIds) AND `source` = :source",
+        ['userIds' => $createdForUserIds, 'source' => Source::WORDPRESS_USER],
+        ['userIds' => ArrayParameterType::INTEGER, 'source' => ParameterType::STRING]
+      );
+      foreach ($createdSubscribers as $createdSubscriber) {
+        if (is_numeric($createdSubscriber['wp_user_id']) && is_numeric($createdSubscriber['id'])) {
+          $this->wpUserSubscriberLink->markOwnSubscriber((int)$createdSubscriber['wp_user_id'], (int)$createdSubscriber['id']);
+        }
+      }
+      // Users the insert linked to a subscriber another request created
+      foreach ($createdForUserIds as $userId) {
+        $this->wpUserSubscriberLink->markLinkedToExistingSubscriber($userId);
       }
     }
 

@@ -226,6 +226,9 @@ class WooCommerce {
     }
     $this->guestSyncCreatedSubscriber[$email] = $wasNewlyCreated;
     $subscriber = $this->subscribersRepository->findOneBy(['email' => $email]);
+    if ($wasNewlyCreated && $subscriber) {
+      $this->wpUserSubscriberLink->markCreatedByGuestSync((int)$subscriber->getId());
+    }
 
     // Billing names are used only for a subscriber without any name
     if (!$subscriber || $subscriber->getFirstName() !== '' || $subscriber->getLastName() !== '') {

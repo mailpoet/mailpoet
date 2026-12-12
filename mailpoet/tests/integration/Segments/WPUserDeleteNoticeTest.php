@@ -7,7 +7,10 @@ use MailPoet\Entities\SubscriberEntity;
 use MailPoet\Entities\SubscriberSegmentEntity;
 use MailPoet\Segments\WP;
 use MailPoet\Segments\WPUserDeleteNotice;
+use MailPoet\Subscribers\Source;
+use MailPoet\Subscribers\SubscribersRepository;
 use MailPoet\Subscribers\WPUserSubscriberLink;
+use MailPoetVendor\Carbon\Carbon;
 
 class WPUserDeleteNoticeTest extends \MailPoetTest {
   /** @var WPUserDeleteNotice */
@@ -78,10 +81,23 @@ class WPUserDeleteNoticeTest extends \MailPoetTest {
     $this->assertSame('', $output);
   }
 
-  public function testItCountsSubscriberOfUnconfirmedLinkAsKeptWhenTheHardDeleteFilterIsEnabled(): void {
+  /**
+   * @dataProvider providerSubscriberOfUnconfirmedLink
+   */
+  public function testItCountsOnlySubscribersTheUserDoesNotOwnWhenTheHardDeleteFilterIsEnabled(string $subscriberCreatedAt, string $source, bool $isRecordedAsOwn, bool $isCounted): void {
+    // The test user registered on 2017-01-02 12:31:12
     $userId = $this->insertUser();
     $this->wpSegment->synchronizeUsers();
-    $this->diContainer->get(WPUserSubscriberLink::class)->markUnconfirmed($userId, 'user-delete-notice-test@example.com');
+    $link = $this->diContainer->get(WPUserSubscriberLink::class);
+    $link->markUnconfirmed($userId, 'user-delete-notice-test@example.com');
+    $subscriber = $this->diContainer->get(SubscribersRepository::class)->findOneBy(['wpUserId' => $userId]);
+    $this->assertInstanceOf(SubscriberEntity::class, $subscriber);
+    $subscriber->setCreatedAt(new Carbon($subscriberCreatedAt));
+    $subscriber->setSource($source);
+    $this->entityManager->flush();
+    if ($isRecordedAsOwn) {
+      $link->markOwnSubscriber($userId, (int)$subscriber->getId());
+    }
 
     add_filter('mailpoet_delete_subscriber_on_wp_user_delete', '__return_true');
     try {
@@ -90,7 +106,18 @@ class WPUserDeleteNoticeTest extends \MailPoetTest {
       remove_filter('mailpoet_delete_subscriber_on_wp_user_delete', '__return_true');
     }
 
-    $this->assertStringContainsString('does not delete their MailPoet subscriber', $output);
+    $this->assertSame($isCounted, strpos($output, 'does not delete their MailPoet subscriber') !== false);
+  }
+
+  public static function providerSubscriberOfUnconfirmedLink(): array {
+    return [
+      'recorded as the user\'s own' => ['2020-05-01 10:00:00', Source::FORM, true, false],
+      'no record, existed before the account' => ['2016-12-01 10:00:00', Source::WORDPRESS_USER, false, true],
+      'no record, created at sign-up' => ['2017-01-02 12:31:13', Source::WORDPRESS_USER, false, false],
+      'no record, created at sign-up, later opted in at checkout' => ['2017-01-02 12:31:13', Source::WOOCOMMERCE_CHECKOUT, false, false],
+      'no record, form sign-up at the same time' => ['2017-01-02 12:31:13', Source::FORM, false, true],
+      'no record, created long after sign-up' => ['2017-01-02 12:32:12', Source::WORDPRESS_USER, false, true],
+    ];
   }
 
   public function testItRendersNothingWithoutUserIds(): void {
