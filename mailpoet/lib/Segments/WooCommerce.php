@@ -26,6 +26,16 @@ use MailPoetVendor\Doctrine\ORM\EntityManager;
 
 class WooCommerce {
   /**
+   * Sources of the subscribers that come back from the trash when they become customers again. Others,
+   * e.g. a form sign-up, may have been trashed by an admin. No data tells who trashed the subscriber.
+   */
+  private const RESTORABLE_SOURCES = [
+    Source::WOOCOMMERCE_USER,
+    Source::WOOCOMMERCE_CHECKOUT,
+    Source::WORDPRESS_USER_DELETED,
+  ];
+
+  /**
    * Per-email record of whether synchronizeGuestCustomer() inserted a brand new
    * subscriber row this request, or found one that already existed.
    * insertSubscribers() uses INSERT IGNORE, so a caller looking at the row
@@ -170,6 +180,10 @@ class WooCommerce {
         if ($wpUser->last_name && !$isLinkUnconfirmed) { // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
           $data['last_name'] = $wpUser->last_name; // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
         }
+        // A former customer who creates an account again comes back from the trash
+        if (!empty($newCustomer) && !$subscriber->getIsWoocommerceUser() && in_array($subscriber->getSource(), self::RESTORABLE_SOURCES, true)) {
+          $subscriber->setDeletedAt(null);
+        }
         $subscriber = $this->subscriberSaveController->createOrUpdate($data, $subscriber);
         // add subscriber to the WooCommerce Customers segment when relation doesn't exist
         $subscriberSegment = $this->subscriberSegmentRepository->findOneBy(['subscriber' => $subscriber, 'segment' => $wcSegment]);
@@ -260,8 +274,9 @@ class WooCommerce {
     $lastCheckedOrderId = $lastCheckedOrderId + $batchSize;
     if (!$highestOrderId || $lastCheckedOrderId >= $highestOrderId) {
       $this->insertUsersToSegment();
-      $this->unsubscribeUsersFromSegment();
+      // Unmarks former customers, so it runs before the step that takes unmarked ones off the list
       $this->removeOrphanedSubscribers();
+      $this->unsubscribeUsersFromSegment();
       $this->updateStatus();
       $this->updateGlobalStatus();
       // The bulk operations above add/remove/restatus the WooCommerce segment's
@@ -317,6 +332,14 @@ class WooCommerce {
     // Mark WP users having a customer role as WooCommerce subscribers
     global $wpdb;
     $subscribersTable = $this->entityManager->getClassMetadata(SubscriberEntity::class)->getTableName();
+    // Take former customers who have an account again out of the trash
+    $this->connection->executeStatement("
+      UPDATE LOW_PRIORITY {$subscribersTable} mps
+        JOIN {$wpdb->usermeta} wpum ON mps.wp_user_id = wpum.user_id AND wpum.meta_key = :capabilities
+      SET mps.deleted_at = NULL
+        WHERE wpum.meta_value LIKE '%\"customer\"%' AND mps.is_woocommerce_user = 0 AND mps.deleted_at IS NOT NULL
+          AND mps.source IN (:sources)
+    ", ['capabilities' => $wpdb->prefix . 'capabilities', 'sources' => self::RESTORABLE_SOURCES], ['sources' => ArrayParameterType::STRING]);
     // Users who haven't confirmed the address of their linked subscriber keep its source,
     // unless the WP user sync created that subscriber for them
     $this->connection->executeQuery("
@@ -407,6 +430,14 @@ class WooCommerce {
 
     // Save timestamp about changes before insert
     $this->subscriberChangesNotifier->subscribersBatchUpdate();
+    // Take former customers who ordered again out of the trash. Those with an account
+    // come back with the customer role instead, see markRegisteredCustomers().
+    $this->connection->executeStatement('
+      UPDATE ' . $subscribersTable . ' mps
+      SET mps.deleted_at = NULL
+      WHERE mps.email IN (:emails) AND mps.is_woocommerce_user = 0 AND mps.wp_user_id IS NULL AND mps.deleted_at IS NOT NULL
+        AND mps.source IN (:sources)
+    ', ['emails' => $emails, 'sources' => self::RESTORABLE_SOURCES], ['emails' => ArrayParameterType::STRING, 'sources' => ArrayParameterType::STRING]);
     // Update existing subscribers
     $this->connection->executeQuery('
       UPDATE ' . $subscribersTable . ' mps
@@ -607,7 +638,7 @@ class WooCommerce {
   }
 
   private function removeOrphanedSubscribers(): void {
-    // Remove orphaned WooCommerce segment subscribers (not having a matching WC customer email),
+    // Unmark orphaned WooCommerce segment subscribers (not having a matching WC customer email),
     // e.g. if WC orders were deleted directly from the database
     // or a customer role was revoked and a user has no orders
     global $wpdb;
@@ -663,7 +694,7 @@ class WooCommerce {
 
     $this->connection->executeQuery("DROP TABLE {$tmpTableName}");
 
-    // Remove guest customers
+    // Unmark guest customers
 
     // Insert WC customer emails to a temporary table and ensure matching collations
     // between MailPoet and WooCommerce emails for left join to use an index
@@ -674,23 +705,14 @@ class WooCommerce {
       $collation = "COLLATE $this->wpPostmetaValueCollation";
     }
 
-    if ($this->woocommerceHelper->isWooCommerceCustomOrdersTableEnabled()) {
-      $ordersTable = $this->woocommerceHelper->getOrdersTableName();
-      $guestCustomersSubQuery = "SELECT DISTINCT billing_email AS email FROM `{$ordersTable}` WHERE type = 'shop_order' AND billing_email IS NOT NULL AND billing_email != ''";
-    } else {
-      $guestCustomersSubQuery = "SELECT DISTINCT wppm.meta_value AS email FROM {$wpdb->postmeta} wppm
-        JOIN {$wpdb->posts} wpp ON wppm.post_id = wpp.ID
-        AND wpp.post_type = 'shop_order'
-        WHERE wppm.meta_key = '_billing_email'";
-    }
-
+    $guestCustomersSubQuery = $this->woocommerceHelper->getCustomerEmailsQuery();
     $this->connection->executeQuery("
       CREATE TEMPORARY TABLE {$tmpTableName}
         (`email` varchar(150) NOT NULL, UNIQUE(`email`), PRIMARY KEY (`email`)) {$collation}
       {$guestCustomersSubQuery}
     ");
 
-    // Remove WC list guest users which aren't WC customers anymore
+    // Trash WC list guest users on no other list and unmark all which aren't WC customers anymore
     $subQb = $this->connection->createQueryBuilder();
     $subQb->select('mps.id')
       ->from($subscribersTable, 'mps')
@@ -699,11 +721,26 @@ class WooCommerce {
       ->where('mps.is_woocommerce_user = 1')
       ->andWhere('wctmp.email IS NULL')
       ->andWhere('mps.wp_user_id IS NULL');
-    $qb = $this->connection->createQueryBuilder();
-    $qb->delete($subscribersTable)
-      ->where("id IN (SELECT id FROM ({$subQb->getSQL()}) AS sq) ")
-      ->setParameter('segmentId', $wcSegment->getId());
-    $qb->execute();
+    $segmentsTable = $this->entityManager->getClassMetadata(SegmentEntity::class)->getTableName();
+    $this->connection->executeStatement(
+      "
+      UPDATE {$subscribersTable} s
+      SET
+        s.is_woocommerce_user = 0,
+        s.deleted_at = IF(
+          s.deleted_at IS NULL AND NOT EXISTS (
+            SELECT 1 FROM {$subscriberSegmentsTable} otherMpss
+            JOIN {$segmentsTable} otherSegment ON otherSegment.id = otherMpss.segment_id
+            WHERE otherMpss.subscriber_id = s.id AND otherMpss.segment_id != :segmentId AND otherSegment.deleted_at IS NULL
+          ),
+          :now,
+          s.deleted_at
+        )
+      WHERE s.id IN (SELECT id FROM ({$subQb->getSQL()}) AS sq)
+    ",
+      ['segmentId' => $wcSegment->getId(), 'now' => Carbon::now()->format('Y-m-d H:i:s')],
+      ['segmentId' => ParameterType::INTEGER]
+    );
 
     $this->connection->executeQuery("DROP TABLE {$tmpTableName}");
   }

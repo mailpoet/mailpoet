@@ -269,6 +269,20 @@ class Helper {
     return $installedViaWooCommerce;
   }
 
+  /**
+   * Query for the billing emails of all orders, in any status. They decide who is a guest customer.
+   * WooCommerce's own order queries leave some statuses out.
+   */
+  public function getCustomerEmailsQuery(string $emailCondition = "!= ''"): string {
+    global $wpdb;
+    if ($this->isWooCommerceCustomOrdersTableEnabled()) {
+      return "SELECT DISTINCT billing_email AS email FROM `{$this->getOrdersTableName()}` WHERE type = 'shop_order' AND billing_email {$emailCondition}";
+    }
+    return "SELECT DISTINCT wppm.meta_value AS email FROM {$wpdb->postmeta} wppm
+      JOIN {$wpdb->posts} wpp ON wppm.post_id = wpp.ID AND wpp.post_type = 'shop_order'
+      WHERE wppm.meta_key = '_billing_email' AND wppm.meta_value {$emailCondition}";
+  }
+
   public function getOrdersTableName() {
     return \Automattic\WooCommerce\Internal\DataStores\Orders\OrdersTableDataStore::get_orders_table_name();
   }
