@@ -477,20 +477,26 @@ class WP {
       return; // fails silently as this was the behavior before the Doctrine refactor.
     }
 
-    // add subscriber to the WP Users segment
-    $this->subscriberSegmentRepository->subscribeToSegments(
-      $subscriber,
-      [$wpSegment]
-    );
+    // A membership saved without a status doesn't say what the subscriber chose, so the sync leaves it alone
+    $wpSubscriberSegment = $this->subscriberSegmentRepository->findOneBy(['subscriber' => $subscriber, 'segment' => $wpSegment]);
+    $isMembershipStatusUnknown = $wpSubscriberSegment instanceof SubscriberSegmentEntity && $wpSubscriberSegment->getStatus() === '';
 
-    if (!$signupConfirmationEnabled && $subscriber->getStatus() === SubscriberEntity::STATUS_SUBSCRIBED && $currentFilter === 'user_register') {
-      $subscriberSegment = $this->subscriberSegmentRepository->findOneBy([
-        'subscriber' => $subscriber->getId(),
-        'segment' => $wpSegment->getId(),
-      ]);
+    if (!$isMembershipStatusUnknown) {
+      // add subscriber to the WP Users segment
+      $this->subscriberSegmentRepository->subscribeToSegments(
+        $subscriber,
+        [$wpSegment]
+      );
 
-      if (!is_null($subscriberSegment)) {
-        $this->wp->doAction('mailpoet_segment_subscribed', $subscriberSegment);
+      if (!$signupConfirmationEnabled && $subscriber->getStatus() === SubscriberEntity::STATUS_SUBSCRIBED && $currentFilter === 'user_register') {
+        $subscriberSegment = $this->subscriberSegmentRepository->findOneBy([
+          'subscriber' => $subscriber->getId(),
+          'segment' => $wpSegment->getId(),
+        ]);
+
+        if (!is_null($subscriberSegment)) {
+          $this->wp->doAction('mailpoet_segment_subscribed', $subscriberSegment);
+        }
       }
     }
 
@@ -858,11 +864,11 @@ class WP {
     $subscribersSegmentTable = $this->entityManager->getClassMetadata(SubscriberSegmentEntity::class)->getTableName();
 
     $sql =
-      "INSERT IGNORE INTO {$subscribersSegmentTable} (subscriber_id, segment_id, created_at)
-        SELECT s.id, '{$wpSegment->getId()}', CURRENT_TIMESTAMP() FROM {$this->subscribersTable} s
+      "INSERT IGNORE INTO {$subscribersSegmentTable} (subscriber_id, segment_id, status, created_at)
+        SELECT s.id, '{$wpSegment->getId()}', :status, CURRENT_TIMESTAMP() FROM {$this->subscribersTable} s
         WHERE s.wp_user_id > 0";
 
-    $this->databaseConnection->executeStatement($sql);
+    $this->databaseConnection->executeStatement($sql, ['status' => SubscriberEntity::STATUS_SUBSCRIBED]);
   }
 
   private function removeOrphanedSubscribers(): void {

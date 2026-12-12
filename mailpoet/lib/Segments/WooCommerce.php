@@ -523,13 +523,13 @@ class WooCommerce {
     // Subscribe WC users to segment
     $this->connection->executeQuery(
       "
-      INSERT IGNORE INTO {$subscriberSegmentsTable} (subscriber_id, segment_id, created_at)
-      SELECT id, :segmentId, CURRENT_TIMESTAMP()
+      INSERT IGNORE INTO {$subscriberSegmentsTable} (subscriber_id, segment_id, status, created_at)
+      SELECT id, :segmentId, :status, CURRENT_TIMESTAMP()
       FROM {$subscribersTable}
       WHERE is_woocommerce_user = 1
     ",
-      ['segmentId' => $wcSegment->getId()],
-      ['segmentId' => ParameterType::INTEGER]
+      ['segmentId' => $wcSegment->getId(), 'status' => SubscriberEntity::STATUS_SUBSCRIBED],
+      ['segmentId' => ParameterType::INTEGER, 'status' => ParameterType::STRING]
     );
   }
 
