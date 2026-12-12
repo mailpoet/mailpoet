@@ -13,7 +13,11 @@ export {
   usePersistedDataViewsPreference,
 } from './preferences';
 export { useShowFiltersWhenActive } from './use-show-filters-when-active';
-export { hasActiveFilter, useHiddenEmptyFields } from './empty-fields';
+export {
+  hasActiveFilter,
+  hasSeveralLists,
+  useHiddenEmptyFields,
+} from './empty-fields';
 export {
   buildRestApiPath,
   configureRestApi,

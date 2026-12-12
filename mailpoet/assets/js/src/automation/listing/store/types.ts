@@ -8,6 +8,7 @@ declare global {
       name: string;
       subscribers: string;
       type: 'default' | 'wp_users' | 'woocommerce_users' | 'dynamic';
+      deleted_at?: string | null;
     }[];
     mailpoet_roles: Record<string, string>;
     mailpoet_woocommerce_automatic_emails?: Record<

@@ -30,6 +30,7 @@ import {
   getTabChange,
   groupsToTabs,
   hasActiveFilter,
+  hasSeveralLists,
   useHiddenEmptyFields,
   usePersistedDataViewsPreference,
   useDataViewsQuery,
@@ -46,6 +47,7 @@ import { SubscribersHeading } from './heading';
 import {
   getSubscriberFields,
   getSubscriberSortableFieldIds,
+  subscribedSegments,
   type FieldElement,
 } from './fields';
 import {
@@ -768,7 +770,12 @@ function SubscriberList() {
   } = useDataViewsQuery<Subscriber>({
     initialView,
     load,
-    columnMeta: true,
+    columnMeta: (rows) => ({
+      has_tags: rows.some((row) => row.tags.length > 0),
+      has_several_lists: hasSeveralLists(
+        rows.map((row) => subscribedSegments(row).map(({ id }) => id)),
+      ),
+    }),
     extraParams: (currentView) => ({
       ...filterToExtraParams(
         viewFiltersToRequestFilter(currentView.filters, {
