@@ -65,6 +65,7 @@ Module.AutomatedLatestContentBlockModel = base.BlockModel.extend({
         contentType: 'post', // 'post'|'page'|'mailpoet_page'
         terms: [], // List of category and tag objects
         inclusionType: 'include', // 'include'|'exclude'
+        passwordProtected: 'title_only', // 'title_only'|'exclude'|'full'
         displayType: 'excerpt', // 'excerpt'|'full'|'titleOnly'
         titleFormat: 'h1', // 'h1'|'h2'|'h3'|'ul'
         titleAlignment: 'left', // 'left'|'center'|'right'
@@ -99,7 +100,7 @@ Module.AutomatedLatestContentBlockModel = base.BlockModel.extend({
   initialize: function () {
     base.BlockView.prototype.initialize.apply(this, arguments);
     this.on(
-      'change:amount change:contentType change:terms change:inclusionType change:displayType change:titleFormat change:featuredImagePosition change:titleAlignment change:titleIsLink change:imageFullWidth change:showAuthor change:authorPrecededBy change:showCategories change:categoriesPrecededBy change:readMoreType change:readMoreText change:sortBy change:showDivider',
+      'change:amount change:contentType change:terms change:inclusionType change:passwordProtected change:displayType change:titleFormat change:featuredImagePosition change:titleAlignment change:titleIsLink change:imageFullWidth change:showAuthor change:authorPrecededBy change:showCategories change:categoriesPrecededBy change:readMoreType change:readMoreText change:sortBy change:showDivider',
       this._handleChanges,
       this,
     );
@@ -253,6 +254,10 @@ Module.AutomatedLatestContentBlockSettingsView = base.BlockSettingsView.extend({
       'change .mailpoet_automated_latest_content_sort_by': _.partial(
         this.changeField,
         'sortBy',
+      ),
+      'change .mailpoet_automated_latest_content_password_protected': _.partial(
+        this.changeField,
+        'passwordProtected',
       ),
       'click .mailpoet_done_editing': 'close',
     };

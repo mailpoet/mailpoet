@@ -3,6 +3,7 @@
 namespace MailPoet\Newsletter\Editor;
 
 use MailPoet\Config\Env;
+use MailPoet\Newsletter\BlockPostQuery;
 use MailPoet\Newsletter\Shortcodes\ShortcodesDisabler;
 use MailPoet\WooCommerce\Helper as WooCommerceHelper;
 use MailPoet\WP\Functions as WPFunctions;
@@ -29,7 +30,13 @@ class PostTransformerContentsExtractor {
     $contentManager = new PostContentManager();
     $metaManager = new MetaInformationManager();
 
-    $content = $contentManager->getContent($post, $this->args['displayType']);
+    // 'full' means no special handling for posts that need a password: the block's display type
+    // (full post, excerpt or title only) applies to them like to any other post.
+    $content = $contentManager->getContent(
+      $post,
+      $this->args['displayType'],
+      BlockPostQuery::normalizePasswordProtected($this->args['passwordProtected'] ?? null)
+    );
     if ($this->isWcProduct($post)) {
       // For WC_Product objects, we need to get the corresponding post
       $postId = $post->get_id();

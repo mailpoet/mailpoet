@@ -2,6 +2,7 @@
 
 namespace MailPoet\Newsletter\Editor;
 
+use MailPoet\Newsletter\BlockPostQuery;
 use MailPoet\Newsletter\NewsletterHtmlSanitizer;
 use MailPoet\Newsletter\Shortcodes\ShortcodesDisabler;
 use MailPoet\Util\pQuery\pQuery;
@@ -38,7 +39,10 @@ class PostContentManager {
     $this->shortcodesDisabler = new ShortcodesDisabler();
   }
 
-  public function getContent($post, $displayType) {
+  /**
+   * @param string $passwordProtected How the block handles posts that need a password, one of BlockPostQuery::PASSWORD_PROTECTED_*.
+   */
+  public function getContent($post, $displayType, $passwordProtected = BlockPostQuery::PASSWORD_PROTECTED_TITLE_ONLY) {
     if ($displayType === 'titleOnly') {
       return '';
     }
@@ -46,12 +50,17 @@ class PostContentManager {
     /**
      * Filters whether the body or excerpt of a password-protected post is included in an email.
      *
+     * It overrides the block's "Password-protected posts" setting in one direction only: it can include
+     * the content the block hides (the default setting). It is not called when the block treats protected
+     * posts like any other post, and it can't bring back posts the block leaves out.
+     *
      * @param bool                 $show Whether to include the content. Default false.
      * @param \WP_Post|\WC_Product $post The post or WooCommerce product being rendered.
      * @return bool
      */
     if (
-      $this->hasPassword($post)
+      $passwordProtected !== BlockPostQuery::PASSWORD_PROTECTED_FULL
+      && $this->hasPassword($post)
       && !$this->wp->applyFilters('mailpoet_newsletter_show_password_protected_post_content', false, $post)
     ) {
       return '';
@@ -71,7 +80,12 @@ class PostContentManager {
 
     if ($displayType === 'excerpt') {
       if ($this->wp->hasExcerpt($post)) {
-        $content = self::stripShortCodes($this->wp->getTheExcerpt($post));
+        // Don't use get_the_excerpt() for a post with a password: it returns a "protected post"
+        // notice instead of the excerpt, unless the request carries the visitor's post password cookie.
+        $excerpt = $this->hasPassword($post)
+          ? $this->wp->applyFilters('get_the_excerpt', $post->post_excerpt, $post) // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
+          : $this->wp->getTheExcerpt($post);
+        $content = self::stripShortCodes($excerpt);
         return $this->fixAnchorLinks($content, $post);
       }
       $content = self::stripShortCodes(

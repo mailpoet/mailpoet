@@ -42,7 +42,12 @@ Module.BlockModel = SuperModel.extend({
   },
   _updateDefaults: function updateDefaults() {
     var context = this.get('context') || this.get('type');
-    App.getConfig().set('blockDefaults.' + context, this.toJSON());
+    // Every post block starts with protected posts hidden. A block saved without
+    // the setting must not pick up another block's choice to show their content.
+    App.getConfig().set(
+      'blockDefaults.' + context,
+      _.omit(this.toJSON(), 'passwordProtected'),
+    );
   },
   toJSON: function toJSON() {
     // Remove stale attributes from resulting JSON object

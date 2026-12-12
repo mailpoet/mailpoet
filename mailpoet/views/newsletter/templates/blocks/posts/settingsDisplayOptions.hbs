@@ -1,4 +1,18 @@
 <div class="mailpoet_form_field">
+    <div class="mailpoet_form_field_title"><%= __('Password-protected posts') %></div>
+    <div class="mailpoet_form_field_select_option">
+        <select class="mailpoet_select mailpoet_posts_password_protected">
+            <option value="title_only" {{#ifCond model.passwordProtected '==' 'title_only'}}SELECTED{{/ifCond}}><%= __('Show without content') %></option>
+            <option value="exclude" {{#ifCond model.passwordProtected '==' 'exclude'}}SELECTED{{/ifCond}}><%= __('Leave these posts out') %></option>
+            <option value="full" {{#ifCond model.passwordProtected '==' 'full'}}SELECTED{{/ifCond}}><%= __('Treat like any other post') %></option>
+        </select>
+    </div>
+    <p class="mailpoet_settings_notice"><%= __('Readers open the site and enter the password to read a protected post.') %></p>
+</div>
+
+<hr class="mailpoet_separator" />
+
+<div class="mailpoet_form_field">
     <div class="mailpoet_form_field_radio_option">
         <label>
             <input type="radio" name="mailpoet_posts_display_type" class="mailpoet_posts_display_type" value="excerpt" {{#ifCond model.displayType '==' 'excerpt'}}CHECKED{{/ifCond}}/>
