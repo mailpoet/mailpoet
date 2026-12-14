@@ -25,7 +25,12 @@ fi
 case "$2" in
   repos/o/r/actions/runs/1/jobs*) cat "$TMP/jobs.json" ;;
   repos/o/r/actions/runs/1) cat "$TMP/run.json" ;;
-  repos/o/r/actions/runs\?*) [[ -f "$TMP/runs-fail" ]] && exit 1; cat "$TMP/runs.json" ;;
+  repos/o/r/actions/runs\?*)
+    [[ -f "$TMP/runs-fail" ]] && exit 1
+    # Like GitHub, returns only the runs of the branch and event in the query.
+    jq --arg query "&${2#*\?}&" '.workflow_runs |= map(select(
+      (.head_branch as $branch | $query | contains("&branch=\($branch)&")) and
+      (.event as $event | $query | contains("&event=\($event)&"))))' "$TMP/runs.json" ;;
   repos/o/r/commits/*/pulls) cat "$TMP/pulls.json" ;;
   repos/o/r/pulls/7) cat "$TMP/pull.json" ;;
   *) echo "unexpected gh call: $*" >&2; exit 1 ;;
@@ -44,16 +49,27 @@ FAKE
 printf '#!/usr/bin/env bash\n' > "$tmp/bin/sleep"
 chmod +x "$tmp/bin/gh" "$tmp/bin/curl" "$tmp/bin/sleep"
 
-# run_json <id> <attempt> <status> <conclusion> <triggering actor> [sha] [updated_at]
+# run_json <id> <attempt> <status> <conclusion> <triggering actor> [sha] [updated_at] [event] [branch]
 run_json() {
   jq -n --argjson id "$1" --argjson attempt "$2" --arg status "$3" --arg conclusion "$4" \
-    --arg trigger "$5" --arg sha "${6:-abc}" --arg updated "${7:-2020-01-01T00:00:00Z}" '{
+    --arg trigger "$5" --arg sha "${6:-abc}" --arg updated "${7:-2020-01-01T00:00:00Z}" \
+    --arg event "${8:-push}" --arg branch "${9:-trunk}" '{
       id: $id, name: "Checks", run_attempt: $attempt, status: $status, conclusion: $conclusion,
-      head_branch: "trunk", head_sha: $sha, updated_at: $updated,
+      event: $event, head_branch: $branch, head_sha: $sha, updated_at: $updated,
       html_url: "https://example.test/run/\($id)",
       actor: {login: "pusher"},
       triggering_actor: {login: $trigger}
     }'
+}
+
+# manual_run <id> <status> <conclusion> [sha]
+manual_run() {
+  run_json "$1" 1 "$2" "$3" starter "${4:-manual}" '' workflow_dispatch
+}
+
+# set_runs <run>...
+set_runs() {
+  jq -s '{workflow_runs: .}' <<<"$*" > "$tmp/runs.json"
 }
 
 set_up() {
@@ -280,6 +296,37 @@ jq -n --argjson green "$(run_json 2 1 completed success pusher newer)" \
 run_script 1
 expect 'newer green run: posts' 0 "$(posts)"
 
+# The same when the newer passing build was started by hand.
+set_up
+set_runs "$(run_json 1 1 completed failure pusher)" "$(manual_run 2 completed success)"
+run_script 1
+expect 'newer green manual run: posts' 0 "$(posts)"
+
+# A passing build started by hand before the failure doesn't hide it.
+set_up
+set_runs "$(run_json 1 1 completed failure pusher)" "$(manual_run 0 completed success)"
+run_script 1
+expect 'older green manual run: posts' 1 "$(posts)"
+
+# A failure after a passing manual build is a new breakage, not the old one.
+set_up
+set_runs "$(run_json 1 1 completed failure pusher new)" \
+  "$(run_json -1 1 completed failure pusher old)" \
+  "$(run_json -2 1 completed success pusher good)" \
+  "$(manual_run 0 completed success)"
+run_script 1
+grep -q 'commits/new/pulls' "$tmp/gh.log"
+expect 'green manual run ends the red streak' 0 $?
+
+# A failed manual build is never the cause.
+set_up
+set_runs "$(run_json 1 1 completed failure pusher new)" \
+  "$(run_json -1 1 completed success pusher good)" \
+  "$(manual_run 0 completed failure)"
+run_script 1
+grep -q 'commits/new/pulls' "$tmp/gh.log"
+expect 'failed manual run is not the cause' 0 $?
+
 # With no green run in the history, the start of the red streak is unknown, so
 # the failed run itself is named and not the oldest run on the page.
 set_up
@@ -320,6 +367,40 @@ set_up
 run_json 1 1 completed success pusher | jq '{workflow_runs: [.]}' > "$tmp/runs.json"
 run_script ''
 expect 'green: posts' 0 "$(posts)"
+
+# Hourly: a newer passing build started by hand stops it too.
+set_up
+set_runs "$(run_json 1 1 completed failure pusher)" "$(manual_run 2 completed success)"
+run_script ''
+expect 'green manual run: posts' 0 "$(posts)"
+
+# Hourly: a merge that fails after the passing manual build posts again.
+set_up
+set_runs "$(run_json 1 1 completed failure pusher)" "$(manual_run 0 completed success)"
+run_script ''
+expect 'red after a green manual run: posts' 1 "$(posts)"
+
+# Hourly: a failed manual build doesn't stop the post, or become the failed run.
+set_up
+set_runs "$(run_json 1 1 completed failure pusher)" "$(manual_run 2 completed failure)"
+run_script ''
+expect 'failed manual run on a red trunk: posts' 1 "$(posts)"
+expect_text 'failed manual run on a red trunk: run link' '<https://example.test/run/1|Checks>'
+
+# Hourly: a failed manual build doesn't alert on a green trunk.
+set_up
+set_runs "$(run_json 1 1 completed success pusher)" "$(manual_run 2 completed failure)"
+run_script ''
+expect 'failed manual run on a green trunk: posts' 0 "$(posts)"
+
+# Hourly: other passing runs don't count: scheduled, pull request, other branch.
+for other in 'schedule trunk' 'pull_request trunk' 'workflow_dispatch feature'; do
+  set_up
+  set_runs "$(run_json 1 1 completed failure pusher)" \
+    "$(run_json 2 1 completed success starter other '' "${other% *}" "${other#* }")"
+  run_script ''
+  expect "green $other run: posts" 1 "$(posts)"
+done
 
 # Hourly: a run in progress might fix it, so wait.
 set_up
