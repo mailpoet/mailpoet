@@ -27,12 +27,15 @@ export function canAuthenticateSenderDomain(domain: string): boolean {
 }
 
 // An address on the domain that can send right away: any address once the domain
-// is verified, or an authorized one when a verified domain isn't required.
+// is verified, or an authorized one when a verified domain isn't required. The
+// send check accepts partially verified domains too.
 export function getRecommendedSender(
   domain: string,
   isVerifiedDomainRequired: boolean,
 ): string | null {
-  const isVerified = isVerifiedDomain(domain);
+  const isVerified =
+    isVerifiedDomain(domain) ||
+    (window.mailpoet_partially_verified_sender_domains ?? []).includes(domain);
   if (isVerifiedDomainRequired && !isVerified) {
     return null;
   }

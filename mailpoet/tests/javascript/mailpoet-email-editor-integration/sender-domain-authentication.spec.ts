@@ -71,6 +71,16 @@ describe('Sender domain authentication', () => {
     expect(getRecommendedSender('example.com', true)).to.equal(null);
   });
 
+  it('recommends an address on a partially verified domain, which can send', () => {
+    setWindow({
+      mailpoet_partially_verified_sender_domains: ['partial.com'],
+      mailpoet_authorized_emails: ['hello@partial.com'],
+    });
+    expect(getRecommendedSender('partial.com', true)).to.equal(
+      'hello@partial.com',
+    );
+  });
+
   it('recommends nothing when no address on the domain can send', () => {
     setWindow({ mailpoet_authorized_emails: ['me@gmail.com'] });
     expect(getRecommendedSender('example.com', false)).to.equal(null);
