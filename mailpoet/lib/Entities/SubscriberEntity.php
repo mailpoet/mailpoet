@@ -72,8 +72,36 @@ class SubscriberEntity {
   public const TIME_ZONE_SOURCE_FORM = 'form';
   public const TIME_ZONE_SOURCE_MANUAL = 'manual';
   public const TIME_ZONE_SOURCE_SITE_FALLBACK = 'site_fallback';
+  public const TIME_ZONE_SOURCE_SUBSCRIPTION_PAGE = 'subscription_page';
+  public const TIME_ZONE_SOURCE_WOOCOMMERCE_CHECKOUT = 'woocommerce_checkout';
+  public const TIME_ZONE_CONFIDENCE_CHECKOUT = 80;
   public const TIME_ZONE_CONFIDENCE_BROWSER = 90;
   public const TIME_ZONE_CONFIDENCE_MANUAL = 100;
+
+  /**
+   * Chrome and Safari still report these names, which DateTimeZone::listIdentifiers() leaves out.
+   */
+  private const LEGACY_TIME_ZONES = [
+    'Africa/Asmera' => 'Africa/Asmara',
+    'America/Buenos_Aires' => 'America/Argentina/Buenos_Aires',
+    'America/Catamarca' => 'America/Argentina/Catamarca',
+    'America/Coral_Harbour' => 'America/Atikokan',
+    'America/Cordoba' => 'America/Argentina/Cordoba',
+    'America/Godthab' => 'America/Nuuk',
+    'America/Indianapolis' => 'America/Indiana/Indianapolis',
+    'America/Jujuy' => 'America/Argentina/Jujuy',
+    'America/Louisville' => 'America/Kentucky/Louisville',
+    'America/Mendoza' => 'America/Argentina/Mendoza',
+    'Asia/Calcutta' => 'Asia/Kolkata',
+    'Asia/Katmandu' => 'Asia/Kathmandu',
+    'Asia/Rangoon' => 'Asia/Yangon',
+    'Asia/Saigon' => 'Asia/Ho_Chi_Minh',
+    'Atlantic/Faeroe' => 'Atlantic/Faroe',
+    'Europe/Kiev' => 'Europe/Kyiv',
+    'Pacific/Enderbury' => 'Pacific/Kanton',
+    'Pacific/Ponape' => 'Pacific/Pohnpei',
+    'Pacific/Truk' => 'Pacific/Chuuk',
+  ];
 
   /** @var array<string,bool>|null */
   private static $validTimeZones = null;
@@ -574,6 +602,9 @@ class SubscriberEntity {
     $timeZone = trim($timeZone);
     if ($timeZone === '' || strlen($timeZone) > 64) {
       return null;
+    }
+    if (!self::isValidTimeZone($timeZone)) {
+      $timeZone = self::LEGACY_TIME_ZONES[$timeZone] ?? null;
     }
     return self::isValidTimeZone($timeZone) ? $timeZone : null;
   }
