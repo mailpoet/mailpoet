@@ -4,7 +4,6 @@ import { TopBarWithBoundary } from 'common/top-bar/top-bar';
 import {
   templates,
   templateCategories,
-  getCategoryNameBySlug,
 } from 'segments/dynamic/templates/templates';
 import * as ROUTES from 'segments/routes';
 import { useDispatch, useSelect } from '@wordpress/data';
@@ -12,13 +11,8 @@ import { storeName } from 'segments/dynamic/store';
 import { APIErrorsNotice } from 'notices/api-errors-notice';
 import { MailPoet } from 'mailpoet';
 import { BackButton, PageHeader } from '../../../common/page-header';
-import {
-  Footer,
-  Grid,
-  Item,
-  TabPanel,
-  TabTitle,
-} from '../../../common/templates';
+import { Footer, Grid, TabPanel, TabTitle } from '../../../common/templates';
+import { TemplateListItem } from './template-list-item';
 
 const tabs = [
   {
@@ -91,13 +85,10 @@ export function SegmentTemplates(): JSX.Element {
                   tab.name === 'all' || template.category === tab.name,
               )
               .map((template) => (
-                <Item
+                <TemplateListItem
                   key={template.slug}
-                  name={template.name}
-                  description={template.description}
-                  category={getCategoryNameBySlug(template.category)}
-                  badge={template.isEssential ? 'essential' : undefined}
-                  onClick={() => void createFromTemplate(template)}
+                  template={template}
+                  onSelect={() => void createFromTemplate(template)}
                 />
               ))}
           </Grid>
