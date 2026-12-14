@@ -1,4 +1,5 @@
 import Moment, { MomentInput } from 'moment';
+import { getLocale } from './locale';
 
 export interface DateOptions {
   format?: string;
@@ -69,6 +70,26 @@ function getOffsetOfSiteTime(siteTimestamp: number): number {
   return !applies(before) && applies(after) ? after : before;
 }
 
+// Formats the clock values of a site-time timestamp, with the month name and
+// order of the admin language. The year shows only when it isn't the current one.
+function formatCompactDay(siteTimestamp: number): string {
+  if (Number.isNaN(siteTimestamp)) {
+    return '';
+  }
+  const now = Date.now();
+  const siteNow = now + getSiteOffset(now) * MILLISECONDS_IN_HOUR;
+  const isCurrentYear =
+    new Date(siteTimestamp).getUTCFullYear() ===
+    new Date(siteNow).getUTCFullYear();
+  return new Intl.DateTimeFormat(getLocale(), {
+    calendar: 'gregory',
+    timeZone: 'UTC',
+    month: 'short',
+    day: 'numeric',
+    ...(isCurrentYear ? {} : { year: 'numeric' }),
+  }).format(siteTimestamp);
+}
+
 export const MailPoetDate: {
   version: number;
   options: object;
@@ -82,6 +103,8 @@ export const MailPoetDate: {
   short: (date: MomentInput) => string;
   full: (date: MomentInput) => string;
   time: (date: MomentInput) => string;
+  compact: (date: MomentInput) => string;
+  compactDay: (day: string) => string;
   convertFormat: (format: string) => string;
   isInFuture: (dateString: string, currentTime: MomentInput) => boolean;
   isInPast: (dateString: string, currentTime: MomentInput) => boolean;
@@ -151,6 +174,18 @@ export const MailPoetDate: {
     return this.format(date, {
       format: window.mailpoet_time_format || 'H:i:s',
     });
+  },
+  // Short date and time for listings, such as "Dec 1, 8:42 am".
+  compact: function compact(date: MomentInput): string {
+    const timestamp = Moment.utc(date).valueOf();
+    const day = formatCompactDay(
+      timestamp + getSiteOffset(timestamp) * MILLISECONDS_IN_HOUR,
+    );
+    return day ? `${day}, ${this.time(date)}` : '';
+  },
+  // For a calendar day (YYYY-MM-DD) that is already in site time.
+  compactDay: function compactDay(day: string): string {
+    return formatCompactDay(Moment.utc(day).valueOf());
   },
   datetimeString: function gmtToSiteTimestamp(date: MomentInput): string {
     return this.format(date, { format: 'Y-m-d H:i:s' });

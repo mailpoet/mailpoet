@@ -239,4 +239,62 @@ describe('MailPoetDate', () => {
       ).to.equal('16:00');
     });
   });
+
+  describe('compact dates', () => {
+    const globalWithWindow = global as unknown as { window?: unknown };
+    let originalWindow: unknown;
+    let originalNow: typeof Date.now;
+
+    const setSite = (lang: string, timeFormat: string) => {
+      globalWithWindow.window = {
+        mailpoet_date_timezone: 'America/New_York',
+        mailpoet_date_offset: '-5',
+        mailpoet_time_format: timeFormat,
+        document: { documentElement: { lang } },
+      };
+    };
+
+    beforeEach(() => {
+      originalWindow = globalWithWindow.window;
+      originalNow = Date.now;
+      // Still December 31, 2026 in New York.
+      Date.now = () => Date.UTC(2027, 0, 1, 3);
+    });
+
+    afterEach(() => {
+      globalWithWindow.window = originalWindow;
+      Date.now = originalNow;
+    });
+
+    it('leaves the year out for the current year in site time', () => {
+      setSite('en-US', 'g:i a');
+      expect(MailPoetDate.compact('2026-12-01 13:42:00')).to.equal(
+        'Dec 1, 8:42 am',
+      );
+    });
+
+    it('shows the year when site time is in another year', () => {
+      setSite('en-US', 'g:i a');
+      expect(MailPoetDate.compact('2026-01-01 04:30:00')).to.equal(
+        'Dec 31, 2025, 11:30 pm',
+      );
+    });
+
+    it('follows the admin language and the time format of the site', () => {
+      setSite('de-DE', 'H:i');
+      expect(MailPoetDate.compact('2026-03-05 18:42:00')).to.equal(
+        '5. März, 13:42',
+      );
+    });
+
+    it('keeps the Gregorian calendar in every language', () => {
+      setSite('th', 'H:i');
+      expect(MailPoetDate.compactDay('2025-03-05')).to.contain('2025');
+    });
+
+    it('does not move a picked day to another time zone', () => {
+      setSite('en-US', 'g:i a');
+      expect(MailPoetDate.compactDay('2026-12-01')).to.equal('Dec 1');
+    });
+  });
 });
