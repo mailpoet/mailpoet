@@ -4,6 +4,7 @@
 
 // Components
 // Actual UI components.
+@use '../../../css/src/generic/forms-input' as *;
 @use '../../../css/src/components/modal' as *;
 @use '../../../css/src/components-plugin/legacy-modal' as *;
 @use '../../../css/src/components-plugin/manage-sender-domain' as *;
