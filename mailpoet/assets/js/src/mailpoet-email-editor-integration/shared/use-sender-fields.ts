@@ -228,11 +228,12 @@ export function useSenderFields(): UseSenderFields {
       return;
     }
 
-    setIsSenderAddressAuthorized(isSenderEmailAuthorized(senderAddress));
-    setShowSenderDomainWarning(true);
-    setIsPartiallyVerifiedDomain(
-      isSenderDomainPartiallyVerified(senderAddress),
+    const isPartiallyVerified = isSenderDomainPartiallyVerified(senderAddress);
+    setIsSenderAddressAuthorized(
+      isPartiallyVerified || isSenderEmailAuthorized(senderAddress),
     );
+    setShowSenderDomainWarning(true);
+    setIsPartiallyVerifiedDomain(isPartiallyVerified);
   }, [senderAddress]);
 
   const validateSenderFields = useCallback(async () => {
