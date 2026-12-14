@@ -32,28 +32,6 @@ const DEFAULT_VIEW: View = {
   showTitle: true,
 };
 
-function formatDateTime(value: string): string {
-  return MailPoet.Date.compact(value);
-}
-
-// Batch scheduled_at values are UTC; each row's send moment only makes sense
-// as the wall clock of that batch's recipient time zone. Falls back to site
-// time when the zone is not IANA-resolvable (e.g. an offset like "+02:00").
-function formatDateTimeInZone(value: string, timeZone: string | null): string {
-  if (timeZone) {
-    try {
-      return new Intl.DateTimeFormat(undefined, {
-        dateStyle: 'medium',
-        timeStyle: 'short',
-        timeZone,
-      }).format(new Date(`${value.replace(' ', 'T')}Z`));
-    } catch {
-      // fall through to site-time formatting
-    }
-  }
-  return formatDateTime(value);
-}
-
 export const timezoneScheduleFields: Field<TimezoneRow>[] = [
   {
     id: 'timezone',
@@ -81,7 +59,8 @@ export const timezoneScheduleFields: Field<TimezoneRow>[] = [
     getValue: ({ item }) => item.scheduledAt ?? '',
     render: ({ item }) =>
       item.scheduledAt
-        ? formatDateTimeInZone(item.scheduledAt, item.timezone)
+        ? // Each batch sends at this wall clock time in its recipients' time zone.
+          MailPoet.Date.compact(item.scheduledAt, item.timezone)
         : '—',
   },
   {
@@ -135,8 +114,8 @@ export function TimezoneSchedule({ newsletter }: Props) {
           {
             // translators: %1$s is the date and time when the first time zone batch sends, %2$s when the last one sends.
             __('Sends from %1$s to %2$s', 'mailpoet')
-              .replace('%1$s', formatDateTime(window.first))
-              .replace('%2$s', formatDateTime(window.last))
+              .replace('%1$s', MailPoet.Date.compact(window.first))
+              .replace('%2$s', MailPoet.Date.compact(window.last))
           }
         </p>
       )}

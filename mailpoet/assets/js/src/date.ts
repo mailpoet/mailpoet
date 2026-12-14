@@ -1,5 +1,5 @@
 import Moment, { MomentInput } from 'moment';
-import { getLocale } from './locale';
+import { getAdminLocale } from './locale';
 
 export interface DateOptions {
   format?: string;
@@ -7,17 +7,16 @@ export interface DateOptions {
 }
 
 const MILLISECONDS_IN_HOUR = 3600000;
-const siteTimeFormatters: Record<string, Intl.DateTimeFormat | null> = {};
+const timeFormatters: Record<string, Intl.DateTimeFormat | null> = {};
 
-// Null when the site uses a manual UTC offset, or the browser does not know its time zone.
-function getSiteTimeFormatter(): Intl.DateTimeFormat | null {
-  const timeZone = window.mailpoet_date_timezone;
+// Null without a time zone, as when the site uses a manual UTC offset, or the browser does not know its time zone.
+function getTimeFormatter(timeZone: string): Intl.DateTimeFormat | null {
   if (!timeZone) {
     return null;
   }
-  if (siteTimeFormatters[timeZone] === undefined) {
+  if (timeFormatters[timeZone] === undefined) {
     try {
-      siteTimeFormatters[timeZone] = new Intl.DateTimeFormat('en-US', {
+      timeFormatters[timeZone] = new Intl.DateTimeFormat('en-US', {
         timeZone,
         hourCycle: 'h23',
         year: 'numeric',
@@ -28,16 +27,19 @@ function getSiteTimeFormatter(): Intl.DateTimeFormat | null {
         second: 'numeric',
       });
     } catch {
-      siteTimeFormatters[timeZone] = null;
+      timeFormatters[timeZone] = null;
     }
   }
-  return siteTimeFormatters[timeZone];
+  return timeFormatters[timeZone];
 }
 
 // Hours between site time and UTC at the given moment. WordPress’s gmt_offset
 // is this value for today only, so it is wrong for a date across a clock change.
-function getSiteOffset(timestamp: number): number {
-  const formatter = getSiteTimeFormatter();
+// Another time zone can be given; one the browser does not know means site time.
+function getSiteOffset(timestamp: number, timeZone?: string | null): number {
+  const formatter =
+    (timeZone && getTimeFormatter(timeZone)) ||
+    getTimeFormatter(window.mailpoet_date_timezone);
   if (!formatter || Number.isNaN(timestamp)) {
     return parseFloat(window.mailpoet_date_offset || '0');
   }
@@ -81,7 +83,7 @@ function formatCompactDay(siteTimestamp: number): string {
   const isCurrentYear =
     new Date(siteTimestamp).getUTCFullYear() ===
     new Date(siteNow).getUTCFullYear();
-  return new Intl.DateTimeFormat(getLocale(), {
+  return new Intl.DateTimeFormat(getAdminLocale(), {
     calendar: 'gregory',
     timeZone: 'UTC',
     month: 'short',
@@ -103,7 +105,7 @@ export const MailPoetDate: {
   short: (date: MomentInput) => string;
   full: (date: MomentInput) => string;
   time: (date: MomentInput) => string;
-  compact: (date: MomentInput) => string;
+  compact: (date: MomentInput, timeZone?: string | null) => string;
   compactDay: (day: string) => string;
   convertFormat: (format: string) => string;
   isInFuture: (dateString: string, currentTime: MomentInput) => boolean;
@@ -175,13 +177,20 @@ export const MailPoetDate: {
       format: window.mailpoet_time_format || 'H:i:s',
     });
   },
-  // Short date and time for listings, such as "Dec 1, 8:42 am".
-  compact: function compact(date: MomentInput): string {
+  // Short date and time for listings, such as "Dec 1, 8:42 am". In site time,
+  // unless another time zone is given.
+  compact: function compact(
+    date: MomentInput,
+    timeZone?: string | null,
+  ): string {
     const timestamp = Moment.utc(date).valueOf();
-    const day = formatCompactDay(
-      timestamp + getSiteOffset(timestamp) * MILLISECONDS_IN_HOUR,
-    );
-    return day ? `${day}, ${this.time(date)}` : '';
+    const offset = getSiteOffset(timestamp, timeZone);
+    const day = formatCompactDay(timestamp + offset * MILLISECONDS_IN_HOUR);
+    const time = this.format(date, {
+      format: window.mailpoet_time_format || 'H:i:s',
+      offset,
+    });
+    return day ? `${day}, ${time}` : '';
   },
   // For a calendar day (YYYY-MM-DD) that is already in site time.
   compactDay: function compactDay(day: string): string {

@@ -1,4 +1,5 @@
 import { MailPoet } from 'mailpoet';
+import { ListingDate } from 'common/listings/listing-date';
 import { CancelTaskButton, RescheduleTaskButton } from './tasks-list-actions';
 
 export type Props = {
@@ -59,22 +60,16 @@ function TasksListDataRow({ type, task }: Props): JSX.Element {
       <td className="column">{task.priority}</td>
       {showScheduledAt ? (
         <td className="column-date">
-          <abbr>{`${MailPoet.Date.short(task.scheduledAt)} ${MailPoet.Date.time(
-            task.scheduledAt,
-          )}`}</abbr>
+          <ListingDate date={task.scheduledAt} />
         </td>
       ) : null}
       {showCancelledAt ? (
         <td className="column-date">
-          <abbr>{`${MailPoet.Date.short(task.cancelledAt)} ${MailPoet.Date.time(
-            task.cancelledAt,
-          )}`}</abbr>
+          <ListingDate date={task.cancelledAt} />
         </td>
       ) : null}
       <td className="column-date">
-        <abbr>{`${MailPoet.Date.short(task.updatedAt)} ${MailPoet.Date.time(
-          task.updatedAt,
-        )}`}</abbr>
+        <ListingDate date={task.updatedAt} />
       </td>
       {canCancelTask ? (
         <td>
