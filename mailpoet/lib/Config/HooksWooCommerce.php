@@ -79,6 +79,14 @@ class HooksWooCommerce {
     }
   }
 
+  public function renderTimeZoneField() {
+    try {
+      $this->woocommerceSubscription->renderTimeZoneField();
+    } catch (\Throwable $e) {
+      $this->logError($e, 'WooCommerce Subscription');
+    }
+  }
+
   public function hideAutomateWooOptinCheckbox() {
     try {
       $this->woocommerceSubscription->hideAutomateWooOptinCheckbox();

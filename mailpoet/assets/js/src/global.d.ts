@@ -72,12 +72,19 @@ declare module '@woocommerce/blocks-checkout' {
   export const CheckboxControl: (props: CheckboxControlProps) => JSX.Element;
 }
 
+declare module '@woocommerce/block-data' {
+  import type { StoreDescriptor } from '@wordpress/data';
+
+  export const checkoutStore: StoreDescriptor;
+}
+
 declare module '@woocommerce/settings' {
   interface MailPoetSettings {
     optinEnabled: boolean;
     defaultText: string;
     trackingConsentEnabled: boolean;
     trackingConsentText: string;
+    collectTimeZone: boolean;
   }
 
   function getSetting(name: 'mailpoet_data'): MailPoetSettings;
@@ -234,6 +241,7 @@ interface Window {
   grecaptcha?: any;
   turnstile?: any;
   onInvisibleReCaptchaSubmit?: () => void;
+  MailPoetSubscriberTimeZone?: { url: string };
   MailPoetForm?: {
     ajax_url: string;
     ajax_common_error_message: string;

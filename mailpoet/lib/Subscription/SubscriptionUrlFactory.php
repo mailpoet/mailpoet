@@ -64,6 +64,10 @@ class SubscriptionUrlFactory {
     return $this->getSubscriptionUrl($post, 'unsubscribe_reason', $subscriber, $data);
   }
 
+  public function getSaveTimeZoneUrl(SubscriberEntity $subscriber): string {
+    return (string)$this->getSubscriptionUrl(null, 'save_time_zone', $subscriber);
+  }
+
   public function getTrackingOptOutUrl(?SubscriberEntity $subscriber = null) {
     $post = $this->getPage('subscription.pages.manage');
     return $this->getSubscriptionUrl($post, 'tracking_opt_out', $subscriber);

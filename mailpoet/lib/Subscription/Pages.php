@@ -26,6 +26,7 @@ use MailPoet\Subscribers\SubscriberActions;
 use MailPoet\Subscribers\SubscriberSaveController;
 use MailPoet\Subscribers\SubscriberSegmentRepository;
 use MailPoet\Subscribers\SubscribersRepository;
+use MailPoet\Subscribers\SubscriberTimeZoneRecorder;
 use MailPoet\Subscribers\TrackingConsentController;
 use MailPoet\Subscribers\WPUserSubscriberLink;
 use MailPoet\Util\Headers;
@@ -120,6 +121,9 @@ class Pages {
   /** @var SegmentsRepository */
   private $segmentsRepository;
 
+  /** @var SubscriberTimeZoneRecorder */
+  private $subscriberTimeZoneRecorder;
+
   public function __construct(
     NewSubscriberNotificationMailer $newSubscriberNotificationSender,
     WPFunctions $wp,
@@ -144,7 +148,8 @@ class Pages {
     Request $request,
     TrackingConsentController $trackingConsentController,
     WPUserSubscriberLink $wpUserSubscriberLink,
-    SegmentsRepository $segmentsRepository
+    SegmentsRepository $segmentsRepository,
+    SubscriberTimeZoneRecorder $subscriberTimeZoneRecorder
   ) {
     $this->wp = $wp;
     $this->newSubscriberNotificationSender = $newSubscriberNotificationSender;
@@ -170,6 +175,7 @@ class Pages {
     $this->trackingConsentController = $trackingConsentController;
     $this->wpUserSubscriberLink = $wpUserSubscriberLink;
     $this->segmentsRepository = $segmentsRepository;
+    $this->subscriberTimeZoneRecorder = $subscriberTimeZoneRecorder;
   }
 
   public function init($action = false, $data = [], $initShortcodes = false, $initPageFilters = false) {
@@ -373,6 +379,22 @@ class Pages {
     }
   }
 
+  public function saveTimeZone(?string $timeZone): void {
+    if ($this->subscriber !== null) {
+      $this->subscriberTimeZoneRecorder->record(
+        $this->subscriber,
+        $timeZone,
+        SubscriberEntity::TIME_ZONE_SOURCE_SUBSCRIPTION_PAGE
+      );
+    }
+  }
+
+  private function collectTimeZone(SubscriberEntity $subscriber): void {
+    if ($this->settings->isSettingEnabled('collect_subscriber_timezones.enabled')) {
+      $this->assetsController->setupTimeZoneCollection($this->subscriptionUrlFactory->getSaveTimeZoneUrl($subscriber));
+    }
+  }
+
   /**
    * The wording the subscriber is shown before choosing. Kept in one place so
    * the copy we store as proof is exactly the copy we rendered.
@@ -438,6 +460,9 @@ class Pages {
     }
 
     $this->assetsController->setupFrontEndDependencies();
+    if ($this->action === self::ACTION_CONFIRM && $this->subscriber !== null && !$this->isPreview()) {
+      $this->collectTimeZone($this->subscriber);
+    }
 
     if (strpos($pageContent, '[mailpoet_page]') !== false) {
       $content = '';
@@ -593,6 +618,7 @@ class Pages {
     // demo data, so they don't need this.
     if (!$this->isPreview()) {
       Headers::preventPageCaching();
+      $this->collectTimeZone($subscriber);
     }
 
     return $this->wp->applyFilters(

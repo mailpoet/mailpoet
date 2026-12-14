@@ -417,6 +417,7 @@ const publicConfig = {
     // may still be live. This file is now a small loader that pulls in
     // public.min.js for those snippets. Nothing in the plugin loads it.
     public: 'public-loader.ts',
+    'subscriber-time-zone.min': 'subscriber-time-zone.ts',
   },
   plugins: [
     ...baseConfig.plugins,
@@ -564,6 +565,7 @@ function requestToExternal(request) {
   const wcDepMap = {
     '@woocommerce/settings': ['wc', 'wcSettings'],
     '@woocommerce/blocks-checkout': ['wc', 'blocksCheckout'],
+    '@woocommerce/block-data': ['wc', 'wcBlocksData'],
   };
   if (wcDepMap[request]) {
     return wcDepMap[request];
@@ -578,6 +580,7 @@ function requestToHandle(request) {
   const wcHandleMap = {
     '@woocommerce/settings': 'wc-settings',
     '@woocommerce/blocks-checkout': 'wc-blocks-checkout',
+    '@woocommerce/block-data': 'wc-blocks-data-store',
   };
   if (wcHandleMap[request]) {
     return wcHandleMap[request];

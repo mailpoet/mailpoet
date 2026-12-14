@@ -10,6 +10,7 @@ use MailPoet\Entities\SubscriberEntity;
 use MailPoet\Segments\WooCommerce as WooSegment;
 use MailPoet\Settings\SettingsController;
 use MailPoet\Subscribers\SubscribersRepository;
+use MailPoet\Subscribers\SubscriberTimeZoneRecorder;
 use MailPoet\Subscribers\TrackingConsentCapture;
 use MailPoet\WooCommerce\Helper as WooHelper;
 use MailPoet\WooCommerce\Subscription as WooCommerceSubscription;
@@ -37,6 +38,9 @@ class WooCommerceBlocksIntegration {
   /** @var TrackingConsentCapture */
   private $trackingConsentCapture;
 
+  /** @var SubscriberTimeZoneRecorder */
+  private $subscriberTimeZoneRecorder;
+
   public function __construct(
     WPFunctions $wp,
     SettingsController $settings,
@@ -44,7 +48,8 @@ class WooCommerceBlocksIntegration {
     WooSegment $wooSegment,
     SubscribersRepository $subscribersRepository,
     WooHelper $wooHelper,
-    TrackingConsentCapture $trackingConsentCapture
+    TrackingConsentCapture $trackingConsentCapture,
+    SubscriberTimeZoneRecorder $subscriberTimeZoneRecorder
   ) {
     $this->wp = $wp;
     $this->settings = $settings;
@@ -53,6 +58,7 @@ class WooCommerceBlocksIntegration {
     $this->subscribersRepository = $subscribersRepository;
     $this->wooHelper = $wooHelper;
     $this->trackingConsentCapture = $trackingConsentCapture;
+    $this->subscriberTimeZoneRecorder = $subscriberTimeZoneRecorder;
   }
 
   public function init() {
@@ -106,6 +112,7 @@ class WooCommerceBlocksIntegration {
       'trackingConsentText' => $this->trackingConsentCapture->getCopy(
         SubscriberEntity::TRACKING_CONSENT_METHOD_WOOCOMMERCE_CHECKOUT
       ),
+      'collectTimeZone' => $this->settings->isSettingEnabled('collect_subscriber_timezones.enabled'),
       ],
       $this->wp
     ));
@@ -132,7 +139,28 @@ class WooCommerceBlocksIntegration {
   }
 
   public function extendRestApi() {
-    if (!$this->settings->get('woocommerce.optin_on_checkout.enabled', false)) {
+    $isOptinEnabled = $this->isOptinEnabled();
+    $properties = [];
+    if ($isOptinEnabled) {
+      $properties['optin'] = [
+        'description' => __('Subscribe to marketing opt-in.', 'mailpoet'),
+        'type' => ['boolean', 'null'],
+      ];
+      // Deliberately a second field rather than part of 'optin': consent
+      // to open and click tracking may never be bundled with the
+      // marketing opt-in.
+      $properties['tracking_consent'] = [
+        'description' => __('Allow tracking of email opens and link clicks.', 'mailpoet'),
+        'type' => ['boolean', 'null'],
+      ];
+    }
+    if ($this->settings->isSettingEnabled('collect_subscriber_timezones.enabled')) {
+      $properties['time_zone'] = [
+        'description' => __('Time zone of the customer’s browser.', 'mailpoet'),
+        'type' => ['string', 'null'],
+      ];
+    }
+    if (!$properties) {
       return;
     }
 
@@ -141,25 +169,19 @@ class WooCommerceBlocksIntegration {
       [
         'endpoint' => CheckoutSchema::IDENTIFIER,
         'namespace' => 'mailpoet',
-        'schema_callback' => function () {
-          return [
-            'optin' => [
-              'description' => __('Subscribe to marketing opt-in.', 'mailpoet'),
-              'type' => ['boolean', 'null'],
-            ],
-            // Deliberately a second field rather than part of 'optin': consent
-            // to open and click tracking may never be bundled with the
-            // marketing opt-in.
-            'tracking_consent' => [
-              'description' => __('Allow tracking of email opens and link clicks.', 'mailpoet'),
-              'type' => ['boolean', 'null'],
-            ],
-          ];
+        'schema_callback' => function () use ($properties) {
+          return $properties;
         },
       ]
     );
 
-    $this->unregisterAutomateWooCheckoutApiEndpoint();
+    if ($isOptinEnabled) {
+      $this->unregisterAutomateWooCheckoutApiEndpoint();
+    }
+  }
+
+  private function isOptinEnabled(): bool {
+    return (bool)$this->settings->get(WooCommerceSubscription::OPTIN_ENABLED_SETTING_NAME, false);
   }
 
   public function unregisterAutomateWooCheckoutApiEndpoint() {
@@ -174,7 +196,7 @@ class WooCommerceBlocksIntegration {
   }
 
   public function processCheckoutBlockOptin(\WC_Order $order, $request) {
-    $checkoutOptin = isset($request['extensions']['mailpoet']['optin']) ? (bool)$request['extensions']['mailpoet']['optin'] : false;
+    $checkoutOptin = $this->isOptinEnabled() && !empty($request['extensions']['mailpoet']['optin']);
     // The block sends this key as soon as it shows the consent box, ticked or not,
     // so a request without it comes from a checkout that never asked.
     $consentFieldRendered = isset($request['extensions']['mailpoet']['tracking_consent']);
@@ -212,5 +234,10 @@ class WooCommerceBlocksIntegration {
     }
 
     $this->woocommerceSubscription->handleSubscriberOptin($subscriber, $checkoutOptin, $trackingConsent, $isNewSubscriber, $consentFieldRendered);
+    $this->subscriberTimeZoneRecorder->record(
+      $subscriber,
+      $request['extensions']['mailpoet']['time_zone'] ?? null,
+      SubscriberEntity::TIME_ZONE_SOURCE_WOOCOMMERCE_CHECKOUT
+    );
   }
 }

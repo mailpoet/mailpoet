@@ -6,6 +6,7 @@ import Cookies from 'js-cookie';
 import Parsley from 'parsleyjs';
 import { escapeHTML } from '@wordpress/escape-html';
 import { Hooks } from 'wp-js-hooks';
+import { getBrowserTimeZone } from 'common/browser-time-zone';
 import { Response } from './ajax';
 import { applyCaptchaChallenge } from './form/captcha-session';
 
@@ -1075,8 +1076,7 @@ jQuery(($) => {
           collectSubscriberTimeZones !== false &&
           collectSubscriberTimeZones !== ''
         ) {
-          const browserTimeZone =
-            window.Intl?.DateTimeFormat().resolvedOptions().timeZone;
+          const browserTimeZone = getBrowserTimeZone();
           if (browserTimeZone && formData.data) {
             formData.data.mailpoet_subscriber_timezone = browserTimeZone;
           }

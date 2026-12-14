@@ -364,6 +364,20 @@ class Hooks {
     }
 
     $this->wp->addAction(
+      'woocommerce_checkout_after_customer_details',
+      [$this->hooksWooCommerce, 'renderTimeZoneField'],
+      10,
+      0
+    );
+
+    $this->wp->addAction(
+      'woocommerce_pay_order_before_submit',
+      [$this->hooksWooCommerce, 'renderTimeZoneField'],
+      10,
+      0
+    );
+
+    $this->wp->addAction(
       'woocommerce_checkout_update_order_meta',
       [$this->hooksWooCommerce, 'subscribeOnCheckout'],
       10, // this should execute after the WC sync call on the same hook

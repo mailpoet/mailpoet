@@ -4,6 +4,7 @@ namespace MailPoet\WooCommerce;
 
 use MailPoet\Entities\SegmentEntity;
 use MailPoet\Entities\SubscriberEntity;
+use MailPoet\Form\AssetsController;
 use MailPoet\Segments\SegmentsRepository;
 use MailPoet\Segments\WooCommerce as WooCommerceSegment;
 use MailPoet\Settings\SettingsController;
@@ -13,6 +14,7 @@ use MailPoet\Subscribers\Source;
 use MailPoet\Subscribers\SubscriberActions;
 use MailPoet\Subscribers\SubscriberSegmentRepository;
 use MailPoet\Subscribers\SubscribersRepository;
+use MailPoet\Subscribers\SubscriberTimeZoneRecorder;
 use MailPoet\Subscribers\TrackingConsentCapture;
 use MailPoet\Util\Helpers;
 use MailPoet\WP\Functions as WPFunctions;
@@ -84,6 +86,12 @@ class Subscription {
   /** @var ConfirmationEmailResolver */
   private $confirmationEmailResolver;
 
+  /** @var AssetsController */
+  private $assetsController;
+
+  /** @var SubscriberTimeZoneRecorder */
+  private $subscriberTimeZoneRecorder;
+
   public function __construct(
     SettingsController $settings,
     ConfirmationEmailMailer $confirmationEmailMailer,
@@ -95,7 +103,9 @@ class Subscription {
     TrackingConsentCapture $trackingConsentCapture,
     WooCommerceSegment $woocommerceSegment,
     SubscriberActions $subscriberActions,
-    ConfirmationEmailResolver $confirmationEmailResolver
+    ConfirmationEmailResolver $confirmationEmailResolver,
+    AssetsController $assetsController,
+    SubscriberTimeZoneRecorder $subscriberTimeZoneRecorder
   ) {
     $this->settings = $settings;
     $this->wp = $wp;
@@ -108,6 +118,8 @@ class Subscription {
     $this->woocommerceSegment = $woocommerceSegment;
     $this->subscriberActions = $subscriberActions;
     $this->confirmationEmailResolver = $confirmationEmailResolver;
+    $this->assetsController = $assetsController;
+    $this->subscriberTimeZoneRecorder = $subscriberTimeZoneRecorder;
   }
 
   public function extendWooCommerceCheckoutForm() {
@@ -139,6 +151,17 @@ class Subscription {
       // never be bundled with the marketing opt-in above it.
       echo wp_kses($this->getTrackingConsentField(), $this->allowedHtml);
     }
+  }
+
+  /**
+   * Prints a hidden field that a script fills with the customer's browser time zone.
+   */
+  public function renderTimeZoneField(): void {
+    if (!$this->settings->isSettingEnabled('collect_subscriber_timezones.enabled')) {
+      return;
+    }
+    echo '<input type="hidden" name="' . esc_attr(SubscriberEntity::TIME_ZONE_FIELD_NAME) . '" value="" />';
+    $this->assetsController->setupTimeZoneCollection();
   }
 
   /**
@@ -260,7 +283,14 @@ class Subscription {
     // still on, which the settings alone cannot tell us.
     $consentFieldRendered = !empty($_POST[self::CHECKOUT_OPTIN_PRESENCE_CHECK_INPUT_NAME]);
 
-    return $this->handleSubscriberOptin($subscriber, $checkoutOptin, $trackingConsent, $isNewSubscriber, $consentFieldRendered);
+    $subscribed = $this->handleSubscriberOptin($subscriber, $checkoutOptin, $trackingConsent, $isNewSubscriber, $consentFieldRendered);
+
+    $timeZone = isset($_POST[SubscriberEntity::TIME_ZONE_FIELD_NAME]) && is_string($_POST[SubscriberEntity::TIME_ZONE_FIELD_NAME])
+      ? sanitize_text_field(wp_unslash($_POST[SubscriberEntity::TIME_ZONE_FIELD_NAME]))
+      : null;
+    $this->subscriberTimeZoneRecorder->record($subscriber, $timeZone, SubscriberEntity::TIME_ZONE_SOURCE_WOOCOMMERCE_CHECKOUT);
+
+    return $subscribed;
   }
 
   /**
