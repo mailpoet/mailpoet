@@ -5,6 +5,7 @@ namespace MailPoet\Analytics;
 use MailPoet\Entities\NewsletterEntity;
 use MailPoet\Newsletter\Sending\NewsletterReplayMetadata;
 use MailPoet\Newsletter\Sending\SendingQueuesRepository;
+use MailPoet\Newsletter\Sending\TimeZoneCampaignScheduler;
 use MailPoet\UnexpectedValueException;
 
 class ReporterCampaignData {
@@ -19,6 +20,9 @@ class ReporterCampaignData {
   const STANDARD_FILTERED_SEGMENT_7_DAYS = 'Number of standard newsletters filtered by segment in last 7 days';
   const STANDARD_FILTERED_SEGMENT_30_DAYS = 'Number of standard newsletters filtered by segment in last 30 days';
   const STANDARD_FILTERED_SEGMENT_3_MONTHS = 'Number of standard newsletters filtered by segment in last 3 months';
+  const STANDARD_TIME_ZONE_7_DAYS = 'Number of standard newsletters sent in subscriber time zone in last 7 days';
+  const STANDARD_TIME_ZONE_30_DAYS = 'Number of standard newsletters sent in subscriber time zone in last 30 days';
+  const STANDARD_TIME_ZONE_3_MONTHS = 'Number of standard newsletters sent in subscriber time zone in last 3 months';
   const AUTOMATION_7_DAYS = 'Number of automations campaigns sent in the last 7 days';
   const AUTOMATION_30_DAYS = 'Number of automations campaigns sent in the last 30 days';
   const AUTOMATION_3_MONTHS = 'Number of automations campaigns sent in the last 3 months';
@@ -97,6 +101,10 @@ class ReporterCampaignData {
       self::STANDARD_FILTERED_SEGMENT_30_DAYS => 0,
       self::STANDARD_FILTERED_SEGMENT_3_MONTHS => 0,
 
+      self::STANDARD_TIME_ZONE_7_DAYS => 0,
+      self::STANDARD_TIME_ZONE_30_DAYS => 0,
+      self::STANDARD_TIME_ZONE_3_MONTHS => 0,
+
       self::AUTOMATION_7_DAYS => 0,
       self::AUTOMATION_30_DAYS => 0,
       self::AUTOMATION_3_MONTHS => 0,
@@ -169,6 +177,7 @@ class ReporterCampaignData {
 
       $wasSentToDynamicSegment = $processedResult['sentToSegment'] ?? false;
       $wasFilteredBySegment = $processedResult['filteredBySegment'] ?? false;
+      $wasSentInSubscriberTimeZone = $processedResult['sentInSubscriberTimeZone'] ?? false;
 
       // Totals
       if ($isNewerThan7DaysAgo) {
@@ -222,6 +231,11 @@ class ReporterCampaignData {
               $returnData[self::STANDARD_SEGMENT_30_DAYS]++;
               $returnData[self::STANDARD_SEGMENT_3_MONTHS]++;
             }
+            if ($wasSentInSubscriberTimeZone) {
+              $returnData[self::STANDARD_TIME_ZONE_7_DAYS]++;
+              $returnData[self::STANDARD_TIME_ZONE_30_DAYS]++;
+              $returnData[self::STANDARD_TIME_ZONE_3_MONTHS]++;
+            }
           } elseif ($isNewerThan30DaysAgo) {
             $returnData[self::STANDARD_30_DAYS]++;
             $returnData[self::STANDARD_3_MONTHS]++;
@@ -233,6 +247,10 @@ class ReporterCampaignData {
               $returnData[self::STANDARD_SEGMENT_30_DAYS]++;
               $returnData[self::STANDARD_SEGMENT_3_MONTHS]++;
             }
+            if ($wasSentInSubscriberTimeZone) {
+              $returnData[self::STANDARD_TIME_ZONE_30_DAYS]++;
+              $returnData[self::STANDARD_TIME_ZONE_3_MONTHS]++;
+            }
           } elseif ($isNewerThan3MonthsAgo) {
             $returnData[self::STANDARD_3_MONTHS]++;
             if ($wasFilteredBySegment) {
@@ -240,6 +258,9 @@ class ReporterCampaignData {
             }
             if ($wasSentToDynamicSegment) {
               $returnData[self::STANDARD_SEGMENT_3_MONTHS]++;
+            }
+            if ($wasSentInSubscriberTimeZone) {
+              $returnData[self::STANDARD_TIME_ZONE_3_MONTHS]++;
             }
           }
           break;
@@ -428,6 +449,7 @@ class ReporterCampaignData {
           'sentLast7Days' => (bool)$sendingInfo['sentLast7Days'],
           'sentLast30Days' => (bool)$sendingInfo['sentLast30Days'],
           'sentLast3Months' => (bool)$sendingInfo['sentLast3Months'],
+          'sentInSubscriberTimeZone' => !empty($meta[TimeZoneCampaignScheduler::META_SEND_BY_TIMEZONE]),
           'filteredBySegment' => !!($meta['filterSegment'] ?? null),
         ];
         $processedResults[$campaignId] = $processedData;

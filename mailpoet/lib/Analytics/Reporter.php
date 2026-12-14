@@ -53,9 +53,11 @@ use MailPoet\Services\AuthorizedEmailsController;
 use MailPoet\Settings\Pages;
 use MailPoet\Settings\SettingsController;
 use MailPoet\Settings\TrackingConfig;
+use MailPoet\Subscribers\BillingCountryTimeZoneResolver;
 use MailPoet\Subscribers\ConfirmationEmailCustomizer;
 use MailPoet\Subscribers\NewSubscriberNotificationMailer;
 use MailPoet\Subscribers\SubscriberListingRepository;
+use MailPoet\Subscribers\SubscribersRepository;
 use MailPoet\Tags\TagRepository;
 use MailPoet\Util\License\Features\Subscribers as SubscribersFeature;
 use MailPoet\WooCommerce\Helper as WooCommerceHelper;
@@ -113,6 +115,12 @@ class Reporter {
   /** @var FormsRepository */
   private $formsRepository;
 
+  /** @var SubscribersRepository */
+  private $subscribersRepository;
+
+  /** @var BillingCountryTimeZoneResolver */
+  private $billingCountryTimeZoneResolver;
+
   public function __construct(
     NewslettersRepository $newslettersRepository,
     SegmentsRepository $segmentsRepository,
@@ -129,7 +137,9 @@ class Reporter {
     UnsubscribeReporter $unsubscribeReporter,
     DotcomHelperFunctions $dotcomHelperFunctions,
     ReporterCampaignData $reporterCampaignData,
-    FormsRepository $formsRepository
+    FormsRepository $formsRepository,
+    SubscribersRepository $subscribersRepository,
+    BillingCountryTimeZoneResolver $billingCountryTimeZoneResolver
   ) {
     $this->newslettersRepository = $newslettersRepository;
     $this->segmentsRepository = $segmentsRepository;
@@ -147,6 +157,8 @@ class Reporter {
     $this->dotcomHelperFunctions = $dotcomHelperFunctions;
     $this->reporterCampaignData = $reporterCampaignData;
     $this->formsRepository = $formsRepository;
+    $this->subscribersRepository = $subscribersRepository;
+    $this->billingCountryTimeZoneResolver = $billingCountryTimeZoneResolver;
   }
 
   public function getData() {
@@ -442,6 +454,8 @@ class Reporter {
     foreach ($groups as $group) {
       $properties['Subscribers > ' . $group['name']] = (int)$group['count'];
     }
+    $properties['Subscribers > Subscribed with own time zone'] = $this->subscribersRepository->countSubscribedWithTimeZone();
+    $properties['Subscribers > Subscribed with time zone from billing country'] = $this->billingCountryTimeZoneResolver->countSubscribers();
 
     return $properties;
   }
