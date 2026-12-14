@@ -137,7 +137,7 @@ export function getSubscriberFields(
           filterBy: { operators: ['greaterThan', 'lessThan', 'between'] },
           getValue: ({ item }) => item.engagement_score,
           render: ({ item }) => (
-            <div className="mailpoet-listing-stats">
+            <div className="mailpoet-listing-stats mailpoet-subscribers-dataviews__short-cell">
               <Link
                 to={`/stats/${String(item.id)}`}
                 state={{ backUrl: getBackUrl() }}
@@ -204,7 +204,11 @@ export function getSubscriberFields(
         label: options.statusLabels?.[status] ?? statusLabel(status),
       })),
       filterBy: PRIMARY_SET_OPERATORS,
-      render: ({ item }) => <span>{statusLabel(item.status)}</span>,
+      render: ({ item }) => (
+        <span className="mailpoet-subscribers-dataviews__short-cell">
+          {statusLabel(item.status)}
+        </span>
+      ),
     },
     {
       id: 'segments',
