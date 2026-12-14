@@ -418,9 +418,8 @@ class WP {
       if ($isAddressUnconfirmed) {
         $this->wpUserSubscriberLink->markUnconfirmed($wpUserId, $wpUser->user_email); // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
         if ($subscriber instanceof SubscriberEntity) {
-          $subscriberId = (int)$subscriber->getId();
-          if ($this->wpUserSubscriberLink->wasCreatedByGuestSync($subscriberId)) {
-            $this->wpUserSubscriberLink->markOwnSubscriber($wpUserId, $subscriberId);
+          if ($this->wpUserSubscriberLink->wasCreatedForSignUp($subscriber)) {
+            $this->wpUserSubscriberLink->markOwnSubscriber($wpUserId, (int)$subscriber->getId());
           } else {
             $this->wpUserSubscriberLink->markLinkedToExistingSubscriber($wpUserId);
           }
