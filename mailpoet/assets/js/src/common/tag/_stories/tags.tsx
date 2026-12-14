@@ -18,20 +18,13 @@ export function Segments() {
     <>
       <Heading level={1}>Tags</Heading>
       <Heading level={2}>Segments</Heading>
-      <SegmentTags segments={segments} dimension="large" />
+      <SegmentTags segments={segments} />
       <div className="mailpoet-gap" />
       <SegmentTags segments={segments}>
         <span>Prefix: </span>
       </SegmentTags>
       <Heading level={2}>Strings</Heading>
-      <StringTags strings={strings} dimension="large" variant="good" />
-      <div className="mailpoet-gap" />
-      <StringTags
-        strings={strings}
-        dimension="large"
-        variant="good"
-        isInverted
-      />
+      <StringTags strings={strings} />
     </>
   );
 }

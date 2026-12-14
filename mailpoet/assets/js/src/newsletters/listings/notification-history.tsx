@@ -85,9 +85,8 @@ function buildFields(
             segments={
               item.segments as unknown as { id: string; name: string }[]
             }
-            dimension="large"
           />
-          <FilterSegmentTag newsletter={asNewsLetter(item)} dimension="large" />
+          <FilterSegmentTag newsletter={asNewsLetter(item)} />
         </>
       ),
     },

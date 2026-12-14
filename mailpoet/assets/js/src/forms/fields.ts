@@ -78,7 +78,7 @@ export const listFields: Field<FormListingItem>[] = [
     render: ({ item }) =>
       createElement(
         SegmentTags,
-        { segments: shownSegments(item), dimension: 'large' },
+        { segments: shownSegments(item) },
         item.settings?.segments_selected_by === 'user'
           ? createElement(
               'span',

@@ -172,18 +172,14 @@ function buildFields(
       render: ({ item }) => (
         <ErrorBoundary>
           {asNewsLetter(item).options?.sendToAllSubscribers === '1' && (
-            <StringTags
-              strings={[__('All subscribers', 'mailpoet')]}
-              dimension="large"
-            />
+            <StringTags strings={[__('All subscribers', 'mailpoet')]} />
           )}
           <SegmentTags
             segments={
               item.segments as unknown as { id: string; name: string }[]
             }
-            dimension="large"
           />
-          <FilterSegmentTag newsletter={asNewsLetter(item)} dimension="large" />
+          <FilterSegmentTag newsletter={asNewsLetter(item)} />
         </ErrorBoundary>
       ),
     },

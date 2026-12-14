@@ -279,13 +279,10 @@ function NewsletterStatsInfo({ newsletter }: Props) {
             </span>
             {': '}
             {isSentToAllSubscribers && (
-              <StringTags
-                dimension="large"
-                strings={[__('All subscribers', 'mailpoet')]}
-              />
+              <StringTags strings={[__('All subscribers', 'mailpoet')]} />
             )}
-            <SegmentTags dimension="large" segments={newsletter.segments} />
-            <FilterSegmentTag newsletter={newsletter} dimension="large" />
+            <SegmentTags segments={newsletter.segments} />
+            <FilterSegmentTag newsletter={newsletter} />
           </div>
         )}
       </div>

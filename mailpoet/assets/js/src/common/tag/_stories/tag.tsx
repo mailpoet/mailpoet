@@ -74,34 +74,6 @@ export function Tags() {
       <Tag variant="critical" isInverted>
         Critical
       </Tag>
-      <div className="mailpoet-gap" />
-      <Tag dimension="large" variant="wordpress">
-        WordPress
-      </Tag>
-      &nbsp;
-      <Tag dimension="large" variant="wordpress" isInverted>
-        WordPress
-      </Tag>
-      <br />
-      <Tag variant="wordpress">WordPress</Tag>
-      &nbsp;
-      <Tag variant="wordpress" isInverted>
-        WordPress
-      </Tag>
-      <div className="mailpoet-gap" />
-      <Tag dimension="large" variant="list">
-        My default list
-      </Tag>
-      &nbsp;
-      <Tag dimension="large" variant="list" isInverted>
-        My default list
-      </Tag>
-      <br />
-      <Tag variant="list">My default list</Tag>
-      &nbsp;
-      <Tag variant="list" isInverted>
-        My default list
-      </Tag>
     </>
   );
 }
