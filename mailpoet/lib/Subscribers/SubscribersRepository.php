@@ -1578,6 +1578,24 @@ class SubscribersRepository extends Repository {
     return count($subscribers);
   }
 
+  /**
+   * Reads only two columns, because loading whole subscribers runs out of memory on large lists.
+   *
+   * @param int[] $subscriberIds
+   * @return array<int,string|null> Time zones by subscriber ID
+   */
+  public function getTimeZones(array $subscriberIds): array {
+    /** @var array<array{id: int, timeZone: string|null}> $rows */
+    $rows = $this->entityManager->createQueryBuilder()
+      ->select('s.id, s.timeZone')
+      ->from(SubscriberEntity::class, 's')
+      ->where('s.id IN (:ids)')
+      ->setParameter('ids', $subscriberIds, ArrayParameterType::INTEGER)
+      ->getQuery()
+      ->getArrayResult();
+    return array_column($rows, 'timeZone', 'id');
+  }
+
   private function getCurrentDateTime(): Carbon {
     return Carbon::now()->setMilliseconds(0);
   }
