@@ -20,6 +20,9 @@ const trackEvent = (type: 'email' | 'domain') => {
   }
 };
 
+// Keeps the same identity between renders, so the tracking effect doesn't rerun.
+const noop = () => {};
+
 type Props = {
   onRequestClose: () => void;
   senderEmail: string;
@@ -37,7 +40,7 @@ function AuthorizeSenderEmailAndDomainModal({
   showSenderEmailTab = false,
   showSenderDomainTab = false,
   initialTab = 'sender_email',
-  autoSwitchTab = () => {},
+  autoSwitchTab = noop,
 }: Props): JSX.Element {
   useEffect(() => {
     if (!showSenderEmailTab && !showSenderDomainTab) {
