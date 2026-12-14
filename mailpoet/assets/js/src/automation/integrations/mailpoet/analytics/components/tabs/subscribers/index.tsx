@@ -26,7 +26,8 @@ const headers = [
   {
     key: 'updated_at',
     isSortable: true,
-    label: __('Updated on', 'mailpoet'),
+    // translators: column with the date of the last change
+    label: __('Updated', 'mailpoet'),
   },
   {
     key: 'action',

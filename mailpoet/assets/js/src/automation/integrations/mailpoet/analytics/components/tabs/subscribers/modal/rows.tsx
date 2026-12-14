@@ -14,12 +14,14 @@ export const headers = [
   {
     key: 'started_at',
     isSortable: false,
-    label: __('Started on', 'mailpoet'),
+    // translators: column with the date when an automation step started
+    label: __('Started', 'mailpoet'),
   },
   {
     key: 'completed_at',
     isSortable: false,
-    label: __('Completed on', 'mailpoet'),
+    // translators: column with the date when an automation step was completed
+    label: __('Completed', 'mailpoet'),
   },
   {
     key: 'status',
