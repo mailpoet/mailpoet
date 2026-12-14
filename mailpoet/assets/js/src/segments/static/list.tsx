@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { __, _n, sprintf } from '@wordpress/i18n';
+import { __, _n, _x, sprintf } from '@wordpress/i18n';
 import {
   __experimentalConfirmDialog as ConfirmDialog,
   Notice,
@@ -479,7 +479,8 @@ function SegmentListComponent(): JSX.Element {
       },
       {
         id: 'trash',
-        label: MailPoet.I18n.t('moveToTrash'),
+        label: _x('Trash', 'verb', 'mailpoet'),
+        isPrimary: true,
         supportsBulk: true,
         isEligible: (item) =>
           !item.deleted_at &&
@@ -501,6 +502,7 @@ function SegmentListComponent(): JSX.Element {
       {
         id: 'restore',
         label: __('Restore', 'mailpoet'),
+        isPrimary: true,
         supportsBulk: true,
         isEligible: (item) => !!item.deleted_at && !isWPUsersSegment(item),
         callback: (targets) => {

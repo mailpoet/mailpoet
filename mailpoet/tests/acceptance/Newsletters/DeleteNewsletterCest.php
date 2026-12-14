@@ -15,11 +15,11 @@ class DeleteNewsletterCest {
     $i->login();
     $i->amOnMailpoetPage('Emails');
     $i->waitForText($newsletterName);
-    $i->clickItemRowActionByItemName($newsletterName, 'Move to trash');
+    $i->clickItemRowActionByItemName($newsletterName, 'Trash');
     $i->waitForNoticeAndClose('1 email was moved to the trash.');
     $i->waitForListingItemsToLoad();
     $i->selectAllListingItems();
-    $i->selectListingBulkAction('Move to trash');
+    $i->selectListingBulkAction('Trash');
     $i->waitForNoticeAndClose('2 emails were moved to the trash.', 20);
     $i->changeGroupInListingFilter('trash');
     $i->waitForText($newsletterName);

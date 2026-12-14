@@ -18,7 +18,7 @@ import {
   useState,
 } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { __, _n, sprintf } from '@wordpress/i18n';
+import { __, _n, _x, sprintf } from '@wordpress/i18n';
 import { speak } from '@wordpress/a11y';
 
 import { Button } from 'common';
@@ -1281,7 +1281,8 @@ function SubscriberList() {
       },
       {
         id: 'trash',
-        label: __('Move to trash', 'mailpoet'),
+        label: _x('Trash', 'verb', 'mailpoet'),
+        isPrimary: true,
         supportsBulk: true,
         isEligible: () => group !== 'trash',
         callback: (targets) => {
@@ -1295,6 +1296,7 @@ function SubscriberList() {
       {
         id: 'restore',
         label: __('Restore', 'mailpoet'),
+        isPrimary: true,
         supportsBulk: true,
         isEligible: () => group === 'trash',
         callback: (targets) => {

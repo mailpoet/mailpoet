@@ -79,11 +79,11 @@ class SettingsArchivePageCest {
     $i->wantTo('Move both sent newsletters to the trash and delete only one');
     $i->amOnMailpoetPage('Emails');
     $i->waitForText('SentNewsletter2');
-    $i->clickItemRowActionByItemName('SentNewsletter2', 'Move to trash');
+    $i->clickItemRowActionByItemName('SentNewsletter2', 'Trash');
     $i->waitForNoticeAndClose('1 email was moved to the trash.');
     $i->waitForListingItemsToLoad();
     $i->waitForText('SentNewsletter3');
-    $i->clickItemRowActionByItemName('SentNewsletter3', 'Move to trash');
+    $i->clickItemRowActionByItemName('SentNewsletter3', 'Trash');
     $i->waitForNoticeAndClose('1 email was moved to the trash.');
     $i->click('[data-automation-id="filters_trash"]');
     $i->waitForListingItemsToLoad();

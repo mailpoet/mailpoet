@@ -78,7 +78,7 @@ class ManageListsCest {
     $i->seeNoJSErrors();
 
     $i->wantTo('Trash existing list');
-    $i->clickItemRowActionByItemName($editedListTitle, 'Move to trash');
+    $i->clickItemRowActionByItemName($editedListTitle, 'Trash');
     $i->waitForNoticeAndClose('1 list was moved to the trash. Note that deleting a list does not delete its subscribers.');
     $i->changeGroupInListingFilter('trash');
     $i->waitForText($editedListTitle);
@@ -98,7 +98,7 @@ class ManageListsCest {
       ->withName($newListTitle . '2')
       ->withDescription($newListDesc)
       ->create();
-    $i->clickItemRowActionByItemName($editedListTitle, 'Move to trash');
+    $i->clickItemRowActionByItemName($editedListTitle, 'Trash');
     $i->waitForNoticeAndClose('1 list was moved to the trash. Note that deleting a list does not delete its subscribers.');
     $i->reloadPage(); // just to clear all notifications from the above
     $i->changeGroupInListingFilter('trash');
@@ -170,7 +170,7 @@ class ManageListsCest {
     $i->checkWooTableCheckboxForItemName($listNames[1]);
     $i->dontSeeElement('[data-automation-id="select_all_items_all_pages"]');
     $i->dontSeeElement('[data-automation-id="empty_trash"]');
-    $i->selectListingBulkAction('Move to trash');
+    $i->selectListingBulkAction('Trash');
 
     $i->waitForText('2 lists were moved to the trash.');
     ContainerWrapper::getInstance()->get(EntityManager::class)->clear();
@@ -239,12 +239,11 @@ class ManageListsCest {
     $i->login();
     $i->amOnMailpoetPage('Lists');
     $i->waitForText($listTitle, 5, '[data-automation-id="listing_item_' . $segment->getId() . '"]');
-    $i->clickItemRowActionByItemName($listTitle, 'Move to trash');
+    $i->clickItemRowActionByItemName($listTitle, 'Trash');
     $i->waitForText("List cannot be deleted because it’s used for '{$subject}' email");
     $i->seeNoJSErrors();
     $i->checkWooTableCheckboxForItemName($listTitle);
-    $i->waitForText('Move to trash');
-    $i->click('Move to trash');
+    $i->selectListingBulkAction('Trash');
     $i->waitForText("List cannot be deleted because it’s used for '{$subject}' email");
   }
 
@@ -265,12 +264,11 @@ class ManageListsCest {
     $i->login();
     $i->amOnMailpoetPage('Lists');
     $i->waitForText($listTitle, 5, '[data-automation-id="listing_item_' . $segment->getId() . '"]');
-    $i->clickItemRowActionByItemName($listTitle, 'Move to trash');
+    $i->clickItemRowActionByItemName($listTitle, 'Trash');
     $i->waitForText("List cannot be deleted because it’s used for '{$formName}' form");
     $i->seeNoJSErrors();
     $i->checkWooTableCheckboxForItemName($listTitle);
-    $i->waitForText('Move to trash');
-    $i->click('Move to trash');
+    $i->selectListingBulkAction('Trash');
     $i->waitForText("List cannot be deleted because it’s used for '{$formName}' form");
   }
 

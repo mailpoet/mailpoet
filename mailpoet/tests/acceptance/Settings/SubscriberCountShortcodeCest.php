@@ -62,7 +62,7 @@ class SubscriberCountShortcodeCest {
     $i->waitForListingItemsToLoad();
     $i->applyDataViewsFilter('Lists', [self::SUBSCRIBERS_LIST_NAME_TWO]);
     $i->selectAllListingItems();
-    $i->selectListingBulkAction('Move to trash');
+    $i->selectListingBulkAction('Trash');
     $i->waitForListingItemsToLoad();
     $i->waitForNoticeAndClose('11 subscribers were moved to the trash.');
     $i->clearDataViewsFilters();
