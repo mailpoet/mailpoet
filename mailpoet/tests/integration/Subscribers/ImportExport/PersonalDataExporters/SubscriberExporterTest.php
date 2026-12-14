@@ -102,11 +102,13 @@ class SubscriberExporterTest extends \MailPoetTest {
       ->withCreatedAt(new Carbon('2018-05-03 10:30:08'))
       ->withSubscribedIp('IP1')
       ->withConfirmedIp('IP2')
+      ->withTimeZone('Europe/Prague')
       ->create();
 
     $result = $this->exporter->export($email);
     verify($result['data'][0]['data'])->arrayContains(['name' => 'Subscribed IP', 'value' => 'IP1']);
     verify($result['data'][0]['data'])->arrayContains(['name' => 'Confirmed IP', 'value' => 'IP2']);
+    verify($result['data'][0]['data'])->arrayContains(['name' => 'Time zone', 'value' => 'Europe/Prague']);
   }
 
   public function testExportSubscriberWithCustomField() {

@@ -101,6 +101,12 @@ class SubscriberExporter {
         'value' => $subscriber->getConfirmedIp(),
       ];
     }
+    if ($subscriber->getTimeZone()) {
+      $result[] = [
+        'name' => __('Time zone', 'mailpoet'),
+        'value' => $subscriber->getTimeZone(),
+      ];
+    }
     $result[] = [
       'name' => __('Created at', 'mailpoet'),
       'value' => $subscriber->getCreatedAt()
