@@ -9,6 +9,7 @@ use MailPoet\Statistics\Track\SubscriberHandler;
 use MailPoet\Subscribers\SubscriberActions;
 use MailPoet\Subscribers\SubscribersRepository;
 use MailPoet\Subscribers\TrackingConsentCapture;
+use MailPoet\Subscribers\WPUserSubscriberLink;
 use MailPoet\WP\Functions as WPFunctions;
 
 class Registration {
@@ -34,6 +35,9 @@ class Registration {
   /** @var WPSegment */
   private $wpSegment;
 
+  /** @var WPUserSubscriberLink */
+  private $wpUserSubscriberLink;
+
   public function __construct(
     SettingsController $settings,
     WPFunctions $wp,
@@ -41,7 +45,8 @@ class Registration {
     SubscriberHandler $subscriberHandler,
     TrackingConsentCapture $trackingConsentCapture,
     SubscribersRepository $subscribersRepository,
-    WPSegment $wpSegment
+    WPSegment $wpSegment,
+    WPUserSubscriberLink $wpUserSubscriberLink
   ) {
     $this->settings = $settings;
     $this->subscriberActions = $subscriberActions;
@@ -50,6 +55,7 @@ class Registration {
     $this->trackingConsentCapture = $trackingConsentCapture;
     $this->subscribersRepository = $subscribersRepository;
     $this->wpSegment = $wpSegment;
+    $this->wpUserSubscriberLink = $wpUserSubscriberLink;
   }
 
   public function extendForm() {
@@ -200,6 +206,7 @@ class Registration {
       $email
     );
 
+    $isNewSubscriber = $this->subscribersRepository->findOneBy(['email' => $email]) === null;
     $this->subscriberActions->subscribe(
       array_merge([
         'email' => $email,
@@ -207,6 +214,12 @@ class Registration {
       ], $consentData),
       $segmentIds
     );
+    $subscriber = $isNewSubscriber ? $this->subscribersRepository->findOneBy(['email' => $email]) : null;
+    if ($subscriber) {
+      // On a single site WordPress creates the account right after this, in the same request.
+      // On multisite it does so later, on activation, so there the mark has no effect.
+      $this->wpUserSubscriberLink->markCreatedForSignUp($subscriber);
+    }
 
 
     /**

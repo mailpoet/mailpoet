@@ -26,8 +26,8 @@ class WPUserSubscriberLink {
   /** @var WPFunctions */
   private $wp;
 
-  /** @var array<int, true> */
-  private $createdByGuestSync = [];
+  /** @var array<string, int> Subscriber IDs by email */
+  private $createdForSignUp = [];
 
   public function __construct(
     WPFunctions $wp
@@ -61,15 +61,16 @@ class WPUserSubscriberLink {
   }
 
   /**
-   * Remembers, for this request, a subscriber the checkout created. The block checkout
-   * creates it before it creates the customer's account.
+   * Remembers, for this request, a subscriber a sign-up created before the account. The
+   * block checkout and, on a single site, the registration form's subscribe checkbox
+   * create it that way.
    */
-  public function markCreatedByGuestSync(int $subscriberId): void {
-    $this->createdByGuestSync[$subscriberId] = true;
+  public function markCreatedForSignUp(SubscriberEntity $subscriber): void {
+    $this->createdForSignUp[strtolower((string)$subscriber->getEmail())] = (int)$subscriber->getId();
   }
 
-  public function wasCreatedByGuestSync(int $subscriberId): bool {
-    return isset($this->createdByGuestSync[$subscriberId]);
+  public function wasCreatedForSignUp(SubscriberEntity $subscriber): bool {
+    return ($this->createdForSignUp[strtolower((string)$subscriber->getEmail())] ?? null) === (int)$subscriber->getId();
   }
 
   /**

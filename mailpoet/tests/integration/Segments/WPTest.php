@@ -595,6 +595,43 @@ class WPTest extends \MailPoetTest {
     $this->assertNull($this->subscribersRepository->findOneById($signUpSubscriberId));
   }
 
+  /**
+   * The registration form subscribes the address before WordPress creates the account, in one request.
+   *
+   * @dataProvider providerSubscriberExistedBeforeTheAccount
+   */
+  public function testHardDeleteFilterDeletesOnlySubscriberTheRegistrationFormCreated(bool $existedBefore): void {
+    Carbon::setTestNow();
+    $randomNumber = rand();
+    $email = 'user-sync-test-registration-form' . $randomNumber . '@example.com';
+    if ($existedBefore) {
+      $this->subscriberFactory->withEmail($email)->withCreatedAt(new Carbon('2016-12-01 10:00:00'))->create();
+    }
+    $this->setCurrentUser('guest', 0);
+    $_POST['mailpoet'] = ['subscribe_on_register' => '1'];
+    try {
+      $this->diContainer->get(Registration::class)->onRegister(new \WP_Error(), 'registration-form' . $randomNumber, $email);
+      $id = wp_insert_user(['user_login' => 'registration-form' . $randomNumber, 'user_email' => $email, 'user_pass' => 'password']);
+    } finally {
+      unset($_POST['mailpoet']);
+    }
+    $this->assertIsInt($id);
+    $subscriber = $this->subscribersRepository->findOneBy(['wpUserId' => $id]);
+    $this->assertInstanceOf(SubscriberEntity::class, $subscriber);
+    $subscriberId = $subscriber->getId();
+    $this->setCurrentUser('admin', $id);
+
+    add_filter('mailpoet_delete_subscriber_on_wp_user_delete', '__return_true');
+    try {
+      wp_delete_user($id);
+    } finally {
+      remove_filter('mailpoet_delete_subscriber_on_wp_user_delete', '__return_true');
+    }
+
+    $this->entityManager->clear();
+    $this->assertSame($existedBefore, $this->subscribersRepository->findOneById($subscriberId) !== null);
+  }
+
   public function testItDeletesOwnSubscriberWaitingOnNewAddressWithHardDeleteFilter(): void {
     $randomNumber = rand();
     $id = $this->insertUser($randomNumber);
