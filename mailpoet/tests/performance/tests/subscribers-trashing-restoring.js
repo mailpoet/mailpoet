@@ -63,7 +63,7 @@ export async function subscribersTrashingRestoring() {
     // Move to trash all the subscribers
     await clickDataViewsAction(
       page,
-      'Move to trash',
+      'Trash',
       '.mailpoet-subscribers-dataviews',
     );
     await page.waitForSelector('.notice-success');
