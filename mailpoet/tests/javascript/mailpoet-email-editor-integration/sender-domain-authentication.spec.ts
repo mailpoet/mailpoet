@@ -1,12 +1,16 @@
-import { canAuthenticateSenderDomain } from '../../../assets/js/src/mailpoet-email-editor-integration/shared/sender-domain-authentication';
+import {
+  canAuthenticateSenderDomain,
+  getRecommendedSender,
+} from '../../../assets/js/src/mailpoet-email-editor-integration/shared/sender-domain-authentication';
 
-describe('canAuthenticateSenderDomain', () => {
+describe('Sender domain authentication', () => {
   let originalWindow: typeof window;
 
   const setWindow = (overrides: Record<string, unknown> = {}) => {
     global.window = {
       mailpoet_mss_active: true,
       mailpoet_mta_method: 'MailPoet',
+      mailpoet_can_manage_settings: true,
       mailpoet_verified_sender_domains: ['verified.com'],
       mailpoet_sender_restrictions: { skipAuthorization: false },
       ...overrides,
@@ -39,5 +43,29 @@ describe('canAuthenticateSenderDomain', () => {
   it('does not allow any domain when the plan skips authorization', () => {
     setWindow({ mailpoet_sender_restrictions: { skipAuthorization: true } });
     expect(canAuthenticateSenderDomain('example.com')).to.equal(false);
+  });
+
+  it('does not allow any domain when the user cannot manage settings', () => {
+    setWindow({ mailpoet_can_manage_settings: false });
+    expect(canAuthenticateSenderDomain('example.com')).to.equal(false);
+  });
+
+  it('recommends the authorized address on the domain', () => {
+    setWindow({
+      mailpoet_authorized_emails: ['me@gmail.com', 'hello@verified.com'],
+    });
+    expect(getRecommendedSender('verified.com')).to.equal('hello@verified.com');
+  });
+
+  it('recommends a contact address when the whole domain is verified', () => {
+    setWindow({ mailpoet_authorized_emails: ['me@gmail.com'] });
+    expect(getRecommendedSender('verified.com')).to.equal(
+      'contact@verified.com',
+    );
+  });
+
+  it('recommends nothing when no address on the domain can send', () => {
+    setWindow({ mailpoet_authorized_emails: ['me@gmail.com'] });
+    expect(getRecommendedSender('example.com')).to.equal(null);
   });
 });
