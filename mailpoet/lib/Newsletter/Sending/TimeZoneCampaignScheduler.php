@@ -9,6 +9,7 @@ use MailPoet\Entities\ScheduledTaskEntity;
 use MailPoet\Entities\SendingQueueEntity;
 use MailPoet\Entities\SubscriberEntity;
 use MailPoet\Segments\SubscribersFinder;
+use MailPoet\Subscribers\BillingCountryTimeZoneResolver;
 use MailPoet\Subscribers\SubscribersRepository;
 use MailPoet\Util\License\Features\CapabilitiesManager;
 use MailPoet\Util\Security;
@@ -32,6 +33,7 @@ class TimeZoneCampaignScheduler {
   public const META_TIMEZONE_BREAKDOWN = 'timezoneBreakdown';
   private const LEAD_TIME_HOURS = 24;
 
+  private BillingCountryTimeZoneResolver $billingCountryTimeZoneResolver;
   private CapabilitiesManager $capabilitiesManager;
   private EntityManager $entityManager;
   private ScheduledTasksRepository $scheduledTasksRepository;
@@ -42,6 +44,7 @@ class TimeZoneCampaignScheduler {
   private WPFunctions $wp;
 
   public function __construct(
+    BillingCountryTimeZoneResolver $billingCountryTimeZoneResolver,
     CapabilitiesManager $capabilitiesManager,
     EntityManager $entityManager,
     ScheduledTasksRepository $scheduledTasksRepository,
@@ -51,6 +54,7 @@ class TimeZoneCampaignScheduler {
     SubscribersRepository $subscribersRepository,
     WPFunctions $wp
   ) {
+    $this->billingCountryTimeZoneResolver = $billingCountryTimeZoneResolver;
     $this->capabilitiesManager = $capabilitiesManager;
     $this->entityManager = $entityManager;
     $this->scheduledTasksRepository = $scheduledTasksRepository;
@@ -418,7 +422,9 @@ class TimeZoneCampaignScheduler {
     $groups = [];
     foreach (array_chunk($subscriberIds, 1000) as $idsChunk) {
       $timeZones = array_map([SubscriberEntity::class, 'sanitizeTimeZone'], $this->subscribersRepository->getTimeZones($idsChunk));
+      $billingTimeZones = $this->billingCountryTimeZoneResolver->getTimeZones(array_keys($timeZones, null, true));
       foreach ($timeZones as $subscriberId => $timeZone) {
+        $timeZone = $timeZone ?? $billingTimeZones[$subscriberId] ?? null;
         $fallbackUsed = $timeZone === null;
         $resolvedTimeZone = $timeZone ?: $siteTimeZoneName;
         $key = $resolvedTimeZone . ':' . (int)$fallbackUsed;
