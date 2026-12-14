@@ -4,17 +4,23 @@ import { useDispatch } from '@wordpress/data';
 import { store as noticesStore } from '@wordpress/notices';
 import { Notice } from '@wordpress/ui';
 import { extractEmailDomain } from 'common/functions';
+import { AuthorizeSenderEmailAndDomainModal } from 'common/authorize-sender-email-and-domain-modal';
+import { canAuthenticateSenderDomain } from '../shared/sender-domain-authentication';
 import { UseSenderFields } from '../shared/use-sender-fields';
 import {
   getSenderAuthorizationState,
   isFreeMailSenderAddress,
 } from './sender-notice-utils';
 
+const FREE_MAIL_KB_URL =
+  'https://kb.mailpoet.com/article/259-your-from-address-cannot-be-yahoo-com-gmail-com-outlook-com';
+
 type Props = {
   senderFields: UseSenderFields;
 };
 
 const storeDomain = window.location.hostname.replace('www.', '');
+const suggestedSender = `contact@${storeDomain}`;
 
 function getProviderName(domain: string): string {
   const [label] = domain.split('.');
@@ -40,8 +46,14 @@ export function FreeMailSenderNotice({
   senderFields,
 }: Props): JSX.Element | null {
   const [isDismissed, setIsDismissed] = useState(false);
+  const [isDomainModalOpen, setIsDomainModalOpen] = useState(false);
   const { createSuccessNotice } = useDispatch(noticesStore);
-  const { senderAddress, setSenderAddress, setReplyToAddress } = senderFields;
+  const {
+    senderAddress,
+    isAuthorizedDomainRequired,
+    setSenderAddress,
+    setReplyToAddress,
+  } = senderFields;
 
   const isFreeMailSender = isFreeMailSenderAddress(senderAddress);
   // While the sender email still needs authorization, show only the authorization notice.
@@ -76,30 +88,54 @@ export function FreeMailSenderNotice({
   };
 
   return (
-    <Notice.Root intent="warning">
-      <Notice.Title>
-        {__('Subscribers may miss this email', 'mailpoet')}
-      </Notice.Title>
-      <Notice.Description>
-        {sprintf(
-          /* translators: %s is the sender email provider name, e.g. "Gmail". */
-          __(
-            '%s works better as Reply-to. Use an available store-domain sender so this email is more likely to reach inboxes.',
-            'mailpoet',
-          ),
-          providerName,
-        )}
-      </Notice.Description>
-      <Notice.Actions>
-        {recommendedSender && (
-          <Notice.ActionButton onClick={handleUseRecommendedSender}>
-            {__('Use recommended sender', 'mailpoet')}
-          </Notice.ActionButton>
-        )}
-        <Notice.ActionLink href="#" onClick={handleKeepCurrentSender}>
-          {__('Keep current sender', 'mailpoet')}
-        </Notice.ActionLink>
-      </Notice.Actions>
-    </Notice.Root>
+    <>
+      <Notice.Root intent="warning">
+        <Notice.Title>
+          {__('Subscribers may miss this email', 'mailpoet')}
+        </Notice.Title>
+        <Notice.Description>
+          {sprintf(
+            /* translators: %1$s is the sender email provider name, e.g. "Gmail". %2$s is an email address on the site's domain, e.g. "contact@example.com". "Reply-to" is the name of a field below this text. */
+            __(
+              'Emails from %1$s addresses are more likely to land in spam, because inboxes can’t confirm that you sent them. Use an address on your site’s domain, such as %2$s, and keep your %1$s address as Reply-to.',
+              'mailpoet',
+            ),
+            providerName,
+            recommendedSender ?? suggestedSender,
+          )}
+        </Notice.Description>
+        <Notice.Actions>
+          {recommendedSender && (
+            <Notice.ActionButton onClick={handleUseRecommendedSender}>
+              {__('Use recommended sender', 'mailpoet')}
+            </Notice.ActionButton>
+          )}
+          {!recommendedSender && canAuthenticateSenderDomain(storeDomain) && (
+            <Notice.ActionButton onClick={() => setIsDomainModalOpen(true)}>
+              {__('Authenticate domain', 'mailpoet')}
+            </Notice.ActionButton>
+          )}
+          {!isAuthorizedDomainRequired && (
+            <Notice.ActionLink href="#" onClick={handleKeepCurrentSender}>
+              {__('Keep current sender', 'mailpoet')}
+            </Notice.ActionLink>
+          )}
+          <Notice.ActionLink href={FREE_MAIL_KB_URL} openInNewTab>
+            {__('Learn more', 'mailpoet')}
+          </Notice.ActionLink>
+        </Notice.Actions>
+      </Notice.Root>
+
+      {isDomainModalOpen && (
+        <AuthorizeSenderEmailAndDomainModal
+          senderEmail={suggestedSender}
+          onRequestClose={() => setIsDomainModalOpen(false)}
+          showSenderEmailTab={false}
+          showSenderDomainTab
+          initialTab="sender_domain"
+          onSuccessAction={senderFields.handleSuccessfulAuthorization}
+        />
+      )}
+    </>
   );
 }
