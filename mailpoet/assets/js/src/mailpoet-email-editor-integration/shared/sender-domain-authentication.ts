@@ -8,7 +8,32 @@ export function isSenderAuthorizationEnforced(): boolean {
   );
 }
 
+function isVerifiedDomain(domain: string): boolean {
+  return (window.mailpoet_verified_sender_domains ?? []).includes(domain);
+}
+
+export function getSuggestedSender(domain: string): string {
+  return `contact@${domain}`;
+}
+
+// The authentication dialog calls the settings API, so it needs a user who can
+// manage settings.
 export function canAuthenticateSenderDomain(domain: string): boolean {
-  const verifiedDomains = window.mailpoet_verified_sender_domains ?? [];
-  return isSenderAuthorizationEnforced() && !verifiedDomains.includes(domain);
+  return (
+    isSenderAuthorizationEnforced() &&
+    window.mailpoet_can_manage_settings &&
+    !isVerifiedDomain(domain)
+  );
+}
+
+// An address on the domain that can send right away: an authorized one, or any
+// address once the domain is verified.
+export function getRecommendedSender(domain: string): string | null {
+  const authorizedEmail = (window.mailpoet_authorized_emails ?? []).find(
+    (email) => email.toLowerCase().endsWith(`@${domain}`),
+  );
+  return (
+    authorizedEmail ??
+    (isVerifiedDomain(domain) ? getSuggestedSender(domain) : null)
+  );
 }

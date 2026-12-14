@@ -5,7 +5,11 @@ import { store as noticesStore } from '@wordpress/notices';
 import { Notice } from '@wordpress/ui';
 import { extractEmailDomain } from 'common/functions';
 import { AuthorizeSenderEmailAndDomainModal } from 'common/authorize-sender-email-and-domain-modal';
-import { canAuthenticateSenderDomain } from '../shared/sender-domain-authentication';
+import {
+  canAuthenticateSenderDomain,
+  getRecommendedSender,
+  getSuggestedSender,
+} from '../shared/sender-domain-authentication';
 import { UseSenderFields } from '../shared/use-sender-fields';
 import {
   getSenderAuthorizationState,
@@ -20,7 +24,7 @@ type Props = {
 };
 
 const storeDomain = window.location.hostname.replace('www.', '');
-const suggestedSender = `contact@${storeDomain}`;
+const suggestedSender = getSuggestedSender(storeDomain);
 
 function getProviderName(domain: string): string {
   const [label] = domain.split('.');
@@ -28,18 +32,6 @@ function getProviderName(domain: string): string {
     return domain;
   }
   return label.charAt(0).toUpperCase() + label.slice(1);
-}
-
-// The recommended sender is an already-authorized sender address on the store's
-// own domain. When none is available we cannot recommend a switch, so the
-// "Use recommended sender" action is hidden.
-function getRecommendedSender(): string | null {
-  const authorizedEmails = window.mailpoet_authorized_emails ?? [];
-  return (
-    authorizedEmails.find(
-      (email) => extractEmailDomain(email) === storeDomain,
-    ) ?? null
-  );
 }
 
 export function FreeMailSenderNotice({
@@ -64,7 +56,7 @@ export function FreeMailSenderNotice({
     return null;
   }
 
-  const recommendedSender = getRecommendedSender();
+  const recommendedSender = getRecommendedSender(storeDomain);
   const providerName = getProviderName(extractEmailDomain(senderAddress));
 
   const handleUseRecommendedSender = () => {
@@ -72,7 +64,7 @@ export function FreeMailSenderNotice({
       return;
     }
     // Keep the current free-mail address reachable as Reply-to and switch the
-    // From address to the authorized store-domain sender.
+    // From address to the recommended sender.
     setReplyToAddress(senderAddress);
     setSenderAddress(recommendedSender);
     void createSuccessNotice(__('Sender email address updated.', 'mailpoet'), {
@@ -91,15 +83,23 @@ export function FreeMailSenderNotice({
     <>
       <Notice.Root intent="warning">
         <Notice.Title>
-          {__('Subscribers may miss this email', 'mailpoet')}
+          {isAuthorizedDomainRequired
+            ? __('Update sender email', 'mailpoet')
+            : __('Subscribers may miss this email', 'mailpoet')}
         </Notice.Title>
         <Notice.Description>
           {sprintf(
-            /* translators: %1$s is the sender email provider name, e.g. "Gmail". %2$s is an email address on the site's domain, e.g. "contact@example.com". "Reply-to" is the name of a field below this text. */
-            __(
-              'Emails from %1$s addresses are more likely to land in spam, because inboxes can’t confirm that you sent them. Use an address on your site’s domain, such as %2$s, and keep your %1$s address as Reply-to.',
-              'mailpoet',
-            ),
+            isAuthorizedDomainRequired
+              ? /* translators: %1$s is the sender email provider name, e.g. "Gmail". %2$s is an email address on the site's domain, e.g. "contact@example.com". "Reply-to" is the name of a field below this text. */
+                __(
+                  'MailPoet can’t send this email from %1$s addresses. Use an address on your site’s domain, such as %2$s, and keep your %1$s address as Reply-to.',
+                  'mailpoet',
+                )
+              : /* translators: %1$s is the sender email provider name, e.g. "Gmail". %2$s is an email address on the site's domain, e.g. "contact@example.com". "Reply-to" is the name of a field below this text. */
+                __(
+                  'Emails from %1$s addresses are more likely to land in spam, because inboxes can’t confirm that you sent them. Use an address on your site’s domain, such as %2$s, and keep your %1$s address as Reply-to.',
+                  'mailpoet',
+                ),
             providerName,
             recommendedSender ?? suggestedSender,
           )}
@@ -111,7 +111,10 @@ export function FreeMailSenderNotice({
             </Notice.ActionButton>
           )}
           {canAuthenticateSenderDomain(storeDomain) && (
-            <Notice.ActionButton onClick={() => setIsDomainModalOpen(true)}>
+            <Notice.ActionButton
+              variant={recommendedSender ? 'outline' : 'solid'}
+              onClick={() => setIsDomainModalOpen(true)}
+            >
               {__('Authenticate domain', 'mailpoet')}
             </Notice.ActionButton>
           )}

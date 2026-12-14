@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from '@wordpress/element';
 import { MailPoet } from 'mailpoet';
 import { extractEmailDomain, isEmail } from 'common/functions';
 import { MAILPOET_EMAIL_POST_TYPE } from '../constants';
+import { isSenderAuthorizationEnforced } from './sender-domain-authentication';
 import type { MailPoetEmailData } from './mailpoet-email-data';
 
 type AjaxStringListResponse = {
@@ -178,9 +179,7 @@ export function useSenderFields(): UseSenderFields {
   );
 
   const hasSenderAuthorizationError =
-    window.mailpoet_mss_active &&
-    window.mailpoet_mta_method === 'MailPoet' &&
-    !window.mailpoet_sender_restrictions?.skipAuthorization &&
+    isSenderAuthorizationEnforced() &&
     isEmail(senderAddress) &&
     !isSenderDomainVerified(senderAddress) &&
     fieldsWereValidated &&
@@ -218,12 +217,7 @@ export function useSenderFields(): UseSenderFields {
   };
 
   const performSenderAddressValidation = useCallback(() => {
-    if (
-      !window.mailpoet_mss_active ||
-      window.mailpoet_mta_method !== 'MailPoet' ||
-      window.mailpoet_sender_restrictions?.skipAuthorization ||
-      !isEmail(senderAddress)
-    ) {
+    if (!isSenderAuthorizationEnforced() || !isEmail(senderAddress)) {
       return;
     }
 
@@ -255,11 +249,7 @@ export function useSenderFields(): UseSenderFields {
       return false;
     }
 
-    if (
-      !window.mailpoet_mss_active ||
-      window.mailpoet_mta_method !== 'MailPoet' ||
-      window.mailpoet_sender_restrictions?.skipAuthorization
-    ) {
+    if (!isSenderAuthorizationEnforced()) {
       return true;
     }
 
