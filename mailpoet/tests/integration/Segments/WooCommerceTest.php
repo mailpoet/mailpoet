@@ -1300,7 +1300,7 @@ class WooCommerceTest extends \MailPoetTest {
   /**
    * @dataProvider providerSubscribersOnNoList
    */
-  public function testItKeepsBuyersOnNoListSubscribedOnlyWhenTheyJoinedBeforeTheOrder(string $source, string $status, string $expectedStatus, int $expectedRecipients): void {
+  public function testItKeepsStatusOnlyOfBuyersOnNoListWhoWereAddedOnPurpose(string $source, string $status, string $expectedStatus, int $expectedRecipients): void {
     $this->settings->set('mailpoet_subscribe_old_woocommerce_customers', ['enabled' => '']);
     $guest = $this->insertGuestCustomer();
     $subscriber = $this->createSubscriber('Mike', 'Mike', $guest['email'], $status, null, $source);
@@ -1358,6 +1358,59 @@ class WooCommerceTest extends \MailPoetTest {
     ]);
     $this->assertInstanceOf(SubscriberSegmentEntity::class, $association);
     $this->assertSame(SubscriberEntity::STATUS_UNSUBSCRIBED, $association->getStatus());
+  }
+
+  public function testItKeepsConfirmedBuyersOnWooCommerceListWhenSettingIsDisabled(): void {
+    $this->settings->set('mailpoet_subscribe_old_woocommerce_customers', ['enabled' => '']);
+    $guest = $this->insertGuestCustomer();
+    $subscriber = $this->createSubscriber('Mike', 'Mike', $guest['email'], SubscriberEntity::STATUS_SUBSCRIBED, null, Source::API);
+    $subscriber->setConfirmedAt(Carbon::now());
+    $subscriber->setConfirmedIp('127.0.0.1');
+    $this->subscribersRepository->flush();
+
+    $this->synchronizeAllCustomers();
+
+    $association = $this->subscriberSegmentsRepository->findOneBy([
+      'subscriber' => $subscriber,
+      'segment' => $this->segmentsRepository->getWooCommerceSegment(),
+    ]);
+    $this->assertInstanceOf(SubscriberSegmentEntity::class, $association);
+    $this->assertSame(SubscriberEntity::STATUS_SUBSCRIBED, $association->getStatus());
+  }
+
+  public function testItUnsubscribesBuyersWhoLeftAllListsBeforeTheListsWereDeleted(): void {
+    $this->settings->set('mailpoet_subscribe_old_woocommerce_customers', ['enabled' => '']);
+    $guest = $this->insertGuestCustomer();
+    $subscriber = $this->createSubscriber('Mike', 'Mike', $guest['email'], SubscriberEntity::STATUS_SUBSCRIBED, null, Source::FORM);
+    $segment = $this->createSegment();
+    $this->createSubscriberSegment($subscriber, $segment, SubscriberEntity::STATUS_UNSUBSCRIBED);
+    $this->diContainer->get(SegmentsCountRecalculator::class)->recalculateForSubscribers([(int)$subscriber->getId()]);
+    $this->segmentsRepository->bulkDelete([(int)$segment->getId()]);
+
+    $this->synchronizeAllCustomers();
+
+    $this->entityManager->clear();
+    $subscriber = $this->subscribersRepository->findOneById($subscriber->getId());
+    $this->assertInstanceOf(SubscriberEntity::class, $subscriber);
+    $this->assertSame(SubscriberEntity::STATUS_UNSUBSCRIBED, $subscriber->getStatus());
+  }
+
+  public function testItUnmarksBuyersOnNoListWhoseOrdersWereDeleted(): void {
+    $this->settings->set('mailpoet_subscribe_old_woocommerce_customers', ['enabled' => '']);
+    $guest = $this->insertGuestCustomer();
+    $subscriber = $this->createSubscriber('Mike', 'Mike', $guest['email'], SubscriberEntity::STATUS_SUBSCRIBED, null, Source::API);
+    $this->synchronizeAllCustomers();
+    $this->entityManager->refresh($subscriber);
+    $this->assertTrue($subscriber->getIsWoocommerceUser());
+
+    $this->tester->deleteTestWooOrders();
+    $this->synchronizeAllCustomers();
+
+    $this->entityManager->clear();
+    $subscriber = $this->subscribersRepository->findOneById($subscriber->getId());
+    $this->assertInstanceOf(SubscriberEntity::class, $subscriber);
+    $this->assertFalse($subscriber->getIsWoocommerceUser());
+    $this->assertSame(SubscriberEntity::STATUS_SUBSCRIBED, $subscriber->getStatus());
   }
 
   public function testItUnsubscribesBuyersWhoLeftWooCommerceListThemselves(): void {
