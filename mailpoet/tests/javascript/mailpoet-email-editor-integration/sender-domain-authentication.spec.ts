@@ -35,6 +35,14 @@ describe('Sender domain authentication', () => {
     expect(canAuthenticateSenderDomain('verified.com')).to.equal(false);
   });
 
+  it('allows a partially verified domain after the send check lists it as verified', () => {
+    setWindow({
+      mailpoet_verified_sender_domains: ['partial.com'],
+      mailpoet_partially_verified_sender_domains: ['partial.com'],
+    });
+    expect(canAuthenticateSenderDomain('partial.com')).to.equal(true);
+  });
+
   it('does not allow any domain when another sending method is used', () => {
     setWindow({ mailpoet_mss_active: false, mailpoet_mta_method: 'SMTP' });
     expect(canAuthenticateSenderDomain('example.com')).to.equal(false);
