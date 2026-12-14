@@ -623,6 +623,7 @@ class WooCommerce {
         AND mps.confirmed_ip IS NULL
         AND mps.status NOT IN (:excludedStatuses)
         AND mps.source IN (:sources)
+        AND mps.unsubscribed_from_all_lists = 0
     ";
     $params = [
       'segmentId' => $this->segmentsRepository->getWooCommerceSegment()->getId(),
@@ -757,6 +758,23 @@ class WooCommerce {
     $this->connection->executeQuery("DROP TABLE {$tmpTableName}");
 
     // Unmark guest customers
+
+    // Unmark guests kept off the WC list by keepSubscribersWithoutListOffSegment() who aren't WC customers anymore
+    $this->connection->executeStatement(
+      "
+      UPDATE {$subscribersTable} mps
+      LEFT JOIN {$subscriberSegmentsTable} mpss ON mpss.subscriber_id = mps.id AND mpss.segment_id = :segmentId
+      LEFT JOIN {$tmpEmailsTableName} wctmp ON wctmp.email = mps.email
+      SET mps.is_woocommerce_user = 0
+      WHERE mps.is_woocommerce_user = 1
+        AND mps.wp_user_id IS NULL
+        AND mps.email != ''
+        AND mpss.id IS NULL
+        AND wctmp.email IS NULL
+    ",
+      ['segmentId' => $wcSegment->getId()],
+      ['segmentId' => ParameterType::INTEGER]
+    );
 
     // Trash WC list guest users on no other list and unmark all which aren't WC customers anymore
     $subQb = $this->connection->createQueryBuilder();
