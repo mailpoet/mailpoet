@@ -10,6 +10,21 @@ class SubscriberTimeZoneTest extends \MailPoetUnitTest {
     verify(SubscriberEntity::isValidTimeZone('America/New_York'))->true();
   }
 
+  /**
+   * @dataProvider dataForLegacyBrowserNames
+   */
+  public function testItConvertsLegacyNamesReportedByBrowsers(string $browserName, string $expected): void {
+    verify(SubscriberEntity::sanitizeTimeZone($browserName))->equals($expected);
+  }
+
+  public static function dataForLegacyBrowserNames(): array {
+    return [
+      'India' => ['Asia/Calcutta', 'Asia/Kolkata'],
+      'Argentina' => ['America/Buenos_Aires', 'America/Argentina/Buenos_Aires'],
+      'Vietnam' => ['Asia/Saigon', 'Asia/Ho_Chi_Minh'],
+    ];
+  }
+
   public function testItRejectsInvalidTimeZones(): void {
     verify(SubscriberEntity::sanitizeTimeZone('Not/AZone'))->null();
     verify(SubscriberEntity::sanitizeTimeZone(''))->null();
