@@ -6,13 +6,16 @@ use MailPoet\Entities\CustomFieldEntity;
 use MailPoet\Entities\FormEntity;
 use MailPoet\Entities\NewsletterEntity;
 use MailPoet\Entities\SegmentEntity;
+use MailPoet\Entities\SubscriberEntity;
 use MailPoet\Mailer\Mailer;
 use MailPoet\Mailer\SuperSendingController;
 use MailPoet\Settings\SettingsController;
+use MailPoet\Subscribers\BillingCountryTimeZoneResolver;
 use MailPoet\Test\DataFactories\CustomField;
 use MailPoet\Test\DataFactories\Form;
 use MailPoet\Test\DataFactories\Newsletter as NewsletterFactory;
 use MailPoet\Test\DataFactories\Segment;
+use MailPoet\Test\DataFactories\Subscriber as SubscriberFactory;
 use MailPoetVendor\Carbon\Carbon;
 
 class ReporterTest extends \MailPoetTest {
@@ -33,6 +36,27 @@ class ReporterTest extends \MailPoetTest {
     $this->assertEquals(1, $processed['Number of standard newsletters sent in last 7 days']);
     $this->assertEquals(2, $processed['Number of standard newsletters sent in last 30 days']);
     $this->assertEquals(3, $processed['Number of standard newsletters sent in last 3 months']);
+  }
+
+  public function testItReportsSubscriberTimeZoneUsage(): void {
+    (new SubscriberFactory())->withTimeZone('Asia/Tokyo')->create();
+    (new SubscriberFactory())->create();
+    (new SubscriberFactory())->withTimeZone('Asia/Tokyo')->withStatus(SubscriberEntity::STATUS_UNSUBSCRIBED)->create();
+    $timeZoneMeta = ['sendByTimezone' => true, 'timezoneCampaignId' => 'abc'];
+    $this->createSentNewsletter(NewsletterEntity::TYPE_STANDARD, Carbon::now()->subDays(2), [], ['sendingQueueOptions' => ['meta' => ['campaignId' => '1'] + $timeZoneMeta]]);
+    $this->createSentNewsletter(NewsletterEntity::TYPE_STANDARD, Carbon::now()->subDays(8), [], ['sendingQueueOptions' => ['meta' => ['campaignId' => '2'] + $timeZoneMeta]]);
+    $this->createSentNewsletter(NewsletterEntity::TYPE_STANDARD, Carbon::now()->subMonths(2), [], ['sendingQueueOptions' => ['meta' => ['campaignId' => '3'] + $timeZoneMeta]]);
+    $this->createSentNewsletter(NewsletterEntity::TYPE_STANDARD, Carbon::now()->subDays(2), [], ['sendingQueueOptions' => ['meta' => ['campaignId' => '4']]]);
+    $reporter = $this->getServiceWithOverrides(Reporter::class, [
+      'billingCountryTimeZoneResolver' => $this->make(BillingCountryTimeZoneResolver::class, ['countSubscribers' => 7]),
+    ]);
+    $data = $reporter->getData();
+
+    $this->assertSame(7, $data['Subscribers > Subscribed with time zone from billing country']);
+    $this->assertSame(1, $data['Subscribers > Subscribed with own time zone']);
+    $this->assertSame(1, $data['Number of standard newsletters sent in subscriber time zone in last 7 days']);
+    $this->assertSame(2, $data['Number of standard newsletters sent in subscriber time zone in last 30 days']);
+    $this->assertSame(3, $data['Number of standard newsletters sent in subscriber time zone in last 3 months']);
   }
 
   public function testItWorksWithStandardNewslettersAndDynamicSegments(): void {

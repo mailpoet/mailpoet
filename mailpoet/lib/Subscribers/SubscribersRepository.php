@@ -1596,6 +1596,18 @@ class SubscribersRepository extends Repository {
     return array_column($rows, 'timeZone', 'id');
   }
 
+  public function countSubscribedWithTimeZone(): int {
+    return (int)$this->entityManager->createQueryBuilder()
+      ->select('COUNT(s.id)')
+      ->from(SubscriberEntity::class, 's')
+      ->where('s.status = :status')
+      ->andWhere('s.deletedAt IS NULL')
+      ->andWhere('s.timeZone IS NOT NULL')
+      ->setParameter('status', SubscriberEntity::STATUS_SUBSCRIBED)
+      ->getQuery()
+      ->getSingleScalarResult();
+  }
+
   private function getCurrentDateTime(): Carbon {
     return Carbon::now()->setMilliseconds(0);
   }
