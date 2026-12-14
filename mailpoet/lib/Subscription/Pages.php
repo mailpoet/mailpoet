@@ -391,6 +391,8 @@ class Pages {
 
   private function collectTimeZone(SubscriberEntity $subscriber): void {
     if ($this->settings->isSettingEnabled('collect_subscriber_timezones.enabled')) {
+      // The script gets the subscriber's personal link
+      Headers::preventPageCaching();
       $this->assetsController->setupTimeZoneCollection($this->subscriptionUrlFactory->getSaveTimeZoneUrl($subscriber));
     }
   }
