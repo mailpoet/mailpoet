@@ -81,6 +81,16 @@ describe('Sender domain authentication', () => {
     );
   });
 
+  it('recommends a contact address on a partially verified domain', () => {
+    setWindow({
+      mailpoet_partially_verified_sender_domains: ['partial.com'],
+      mailpoet_authorized_emails: ['me@gmail.com'],
+    });
+    expect(getRecommendedSender('partial.com', true)).to.equal(
+      'contact@partial.com',
+    );
+  });
+
   it('recommends nothing when no address on the domain can send', () => {
     setWindow({ mailpoet_authorized_emails: ['me@gmail.com'] });
     expect(getRecommendedSender('example.com', false)).to.equal(null);
