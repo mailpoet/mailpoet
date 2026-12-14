@@ -1,7 +1,8 @@
 import { createElement } from 'react';
 import { __, sprintf } from '@wordpress/i18n';
 import type { Field } from '@wordpress/dataviews';
-import { MailPoet } from 'mailpoet';
+import { compactDateFormat } from 'common/dataviews/date-field';
+import { ListingDate } from 'common/listings/listing-date';
 import * as ROUTES from 'segments/routes';
 import type { DynamicSegmentListingItem } from './api';
 
@@ -17,9 +18,7 @@ function dateTime(
         ? `mailpoet_dynamic_segment_updated_at_${segmentId}`
         : 'mailpoet_dynamic_segment_updated_at',
     },
-    createElement('span', null, MailPoet.Date.short(value)),
-    createElement('br', null),
-    createElement('span', null, MailPoet.Date.time(value)),
+    createElement(ListingDate, { date: value }),
   );
 }
 
@@ -68,7 +67,7 @@ export const dynamicSegmentFields: Field<DynamicSegmentListingItem>[] = [
   },
   {
     id: 'subscribers',
-    label: __('Number of subscribers', 'mailpoet'),
+    label: __('Subscribers', 'mailpoet'),
     enableSorting: false,
     enableGlobalSearch: false,
     render: ({ item }) =>
@@ -108,6 +107,7 @@ export const dynamicSegmentFields: Field<DynamicSegmentListingItem>[] = [
     id: 'created_at',
     label: __('Created', 'mailpoet'),
     type: 'date',
+    ...compactDateFormat,
     enableSorting: true,
     enableGlobalSearch: false,
     filterBy: {
@@ -119,6 +119,7 @@ export const dynamicSegmentFields: Field<DynamicSegmentListingItem>[] = [
     id: 'updated_at',
     label: __('Modified', 'mailpoet'),
     type: 'date',
+    ...compactDateFormat,
     enableSorting: true,
     enableGlobalSearch: false,
     filterBy: {

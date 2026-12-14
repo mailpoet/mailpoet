@@ -1,7 +1,7 @@
 import { __ } from '@wordpress/i18n';
-import { dateI18n } from '@wordpress/date';
 import { createElement } from 'react';
 import type { Field } from '@wordpress/dataviews';
+import { ListingDate } from 'common/listings/listing-date';
 import type { CustomField } from './types';
 
 const FIELD_TYPE_LABELS: Record<string, string> = {
@@ -102,10 +102,8 @@ export const listFields: Field<CustomField>[] = [
     enableSorting: true,
     filterBy: false,
     render: ({ item }) =>
-      createElement(
-        'span',
-        null,
-        item.created_at ? dateI18n('M j, Y', item.created_at, undefined) : '',
-      ),
+      item.created_at
+        ? createElement(ListingDate, { date: item.created_at })
+        : null,
   },
 ];

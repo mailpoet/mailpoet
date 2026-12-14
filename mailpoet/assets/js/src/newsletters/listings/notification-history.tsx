@@ -4,6 +4,8 @@ import { useEffect, useMemo, useState } from 'react';
 import type { Action, Field } from '@wordpress/dataviews';
 
 import { MailPoet } from 'mailpoet';
+import { compactDateFormat } from 'common/dataviews/date-field';
+import { ListingDate } from 'common/listings/listing-date';
 import { FilterSegmentTag, SegmentTags } from 'common/tag/tags';
 import { withBoundary } from 'common';
 import { QueueStatus } from 'newsletters/listings/queue-status';
@@ -107,19 +109,15 @@ function buildFields(
       : []) as Field<NewsletterListingItem>[]),
     {
       id: 'sent_at',
-      label: __('Sent on', 'mailpoet'),
+      // translators: column with the date when the email was sent
+      label: __('Sent', 'mailpoet'),
       type: 'date',
+      ...compactDateFormat,
       enableSorting: true,
       enableGlobalSearch: false,
       filterBy: { operators: [...SENT_AT_OPERATORS] },
       render: ({ item }) =>
-        item.sent_at ? (
-          <>
-            {MailPoet.Date.short(item.sent_at)}
-            <br />
-            {MailPoet.Date.time(item.sent_at)}
-          </>
-        ) : null,
+        item.sent_at ? <ListingDate date={item.sent_at} /> : null,
     },
   ];
 }

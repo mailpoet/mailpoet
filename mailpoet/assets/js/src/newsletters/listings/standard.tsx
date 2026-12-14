@@ -4,6 +4,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Action, Field } from '@wordpress/dataviews';
 
 import { MailPoet } from 'mailpoet';
+import { compactDateFormat } from 'common/dataviews/date-field';
+import { ListingDate } from 'common/listings/listing-date';
 import { FilterSegmentTag, SegmentTags, StringTags } from 'common/tag/tags';
 import { ErrorBoundary, withBoundary } from 'common';
 import type { NewsLetter } from 'common/newsletter';
@@ -104,14 +106,7 @@ function asNewsLetter(item: NewsletterListingItem): NewsLetter {
 }
 
 function renderDateTime(value: string | null) {
-  if (!value) return null;
-  return (
-    <>
-      {MailPoet.Date.short(value)}
-      <br />
-      {MailPoet.Date.time(value)}
-    </>
-  );
+  return value ? <ListingDate date={value} /> : null;
 }
 
 function buildFields(
@@ -210,9 +205,10 @@ function buildFields(
       : []) as Field<NewsletterListingItem>[]),
     {
       id: 'sent_at',
-      label: __('Date sent', 'mailpoet'),
-      header: __('Sent on', 'mailpoet'),
+      // translators: column with the date when the email was sent
+      label: __('Sent', 'mailpoet'),
       type: 'date',
+      ...compactDateFormat,
       enableSorting: true,
       enableGlobalSearch: false,
       filterBy: { operators: [...SENT_AT_OPERATORS] },
@@ -223,13 +219,7 @@ function buildFields(
         if (!item.sent_at && !isTimezoneCampaign) return null;
         return (
           <>
-            {item.sent_at && (
-              <>
-                {MailPoet.Date.short(item.sent_at)}
-                <br />
-                {MailPoet.Date.time(item.sent_at)}
-              </>
-            )}
+            {renderDateTime(item.sent_at)}
             {isTimezoneCampaign && (
               <TimezoneCampaignIcon
                 newsletterId={item.id}
@@ -242,8 +232,7 @@ function buildFields(
     },
     {
       id: 'created_at',
-      label: __('Date created', 'mailpoet'),
-      header: __('Created on', 'mailpoet'),
+      label: __('Created', 'mailpoet'),
       type: 'datetime',
       enableSorting: true,
       enableGlobalSearch: false,
@@ -252,8 +241,7 @@ function buildFields(
     },
     {
       id: 'updated_at',
-      label: __('Last modified', 'mailpoet'),
-      header: __('Last modified on', 'mailpoet'),
+      label: __('Modified', 'mailpoet'),
       type: 'datetime',
       enableSorting: true,
       enableGlobalSearch: false,

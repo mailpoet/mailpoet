@@ -9,7 +9,7 @@ import {
 import { Modal } from '@wordpress/components';
 import { Badge, EmptyState } from '@wordpress/ui';
 import { __, sprintf } from '@wordpress/i18n';
-import { MailPoet } from 'mailpoet';
+import { ListingDate } from 'common/listings/listing-date';
 import {
   getDataViewsPreference,
   usePersistedDataViewsPreference,
@@ -108,14 +108,14 @@ const fields: Field<ClassicTemplate>[] = [
   },
   {
     id: 'updated_at',
-    label: __('Last modified', 'mailpoet'),
+    label: __('Modified', 'mailpoet'),
     type: 'datetime',
     enableSorting: true,
     // MailPoet templates are rewritten on every plugin update.
     getValue: ({ item }) => (item.readonly ? null : item.updated_at),
     render: ({ item }) =>
       !item.readonly && item.updated_at ? (
-        <span>{MailPoet.Date.short(item.updated_at)}</span>
+        <ListingDate date={item.updated_at} />
       ) : (
         <span>—</span>
       ),

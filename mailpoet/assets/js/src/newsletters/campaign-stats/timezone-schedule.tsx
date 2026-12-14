@@ -33,7 +33,7 @@ const DEFAULT_VIEW: View = {
 };
 
 function formatDateTime(value: string): string {
-  return `${MailPoet.Date.short(value)} ${MailPoet.Date.time(value)}`;
+  return MailPoet.Date.compact(value);
 }
 
 // Batch scheduled_at values are UTC; each row's send moment only makes sense

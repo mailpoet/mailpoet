@@ -1,7 +1,8 @@
 import { createElement, type ReactNode } from 'react';
 import { __ } from '@wordpress/i18n';
 import type { Action, Field } from '@wordpress/dataviews';
-import { MailPoetDate } from '../date';
+import { compactDateFormat } from '../common/dataviews/date-field';
+import { ListingDate } from '../common/listings/listing-date';
 import { Tag } from '../common/tag/tag';
 import { getLogNames, type LogListingItem } from './api';
 import {
@@ -15,10 +16,6 @@ import {
 
 // One stable reference so DataViews does not reload the options on every render.
 const loadTopicElements = () => getLogNames().then(getLogTopicElements);
-
-export function formatCreatedAt(createdAt: string | null): string {
-  return createdAt ? MailPoetDate.full(createdAt) : '—';
-}
 
 function isScalar(value: unknown): value is string | number | boolean {
   return (
@@ -199,8 +196,9 @@ export function getLogFields(
     },
     {
       id: 'created_at',
-      label: __('Created On', 'mailpoet'),
+      label: __('Created', 'mailpoet'),
       type: 'date',
+      ...compactDateFormat,
       enableSorting: true,
       enableGlobalSearch: false,
       filterBy: { operators: ['on', 'beforeInc', 'afterInc', 'between'] },
@@ -208,7 +206,9 @@ export function getLogFields(
         createElement(
           'span',
           { className: 'mailpoet-logs-min-width' },
-          formatCreatedAt(item.created_at),
+          item.created_at
+            ? createElement(ListingDate, { date: item.created_at })
+            : '—',
         ),
     },
   ];

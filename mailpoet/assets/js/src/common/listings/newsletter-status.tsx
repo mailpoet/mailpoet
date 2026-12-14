@@ -1,4 +1,4 @@
-import { __ } from '@wordpress/i18n';
+import { __, sprintf } from '@wordpress/i18n';
 import { MailPoet } from 'mailpoet';
 import classnames from 'classnames';
 import { addDays, differenceInMinutes } from 'date-fns';
@@ -6,7 +6,7 @@ import {
   NewsLetter,
   NewsletterStatus as NewsletterStatusEnum,
 } from 'common/newsletter';
-import { Tooltip } from '../tooltip/tooltip';
+import { ListingDate } from './listing-date';
 
 type CircularProgressProps = {
   percentage: number;
@@ -96,36 +96,25 @@ function NewsletterStatus({
     percentage = 100;
   } else if (scheduled) {
     const scheduledDate = MailPoet.Date.short(scheduledFor);
-    const scheduledTime = MailPoet.Date.time(scheduledFor);
-    const tomorrow = addDays(now, 1);
     const isScheduledForToday = MailPoet.Date.short(now) === scheduledDate;
     const isScheduledForTomorrow =
-      MailPoet.Date.short(tomorrow) === scheduledDate;
+      MailPoet.Date.short(addDays(now, 1)) === scheduledDate;
     if (isScheduledForToday || isScheduledForTomorrow) {
-      const randomId = Math.random().toString(36).substring(2, 15);
-      const dateWord = isScheduledForToday
-        ? __('Today', 'mailpoet')
-        : __('Tomorrow', 'mailpoet');
+      const time = MailPoet.Date.time(scheduledFor);
       label = (
-        <>
-          <span data-tip data-tooltip-id={randomId}>
-            {dateWord}
-          </span>
-          <Tooltip place="right" id={randomId}>
-            {scheduledDate}
-          </Tooltip>
-          <br />
-          {scheduledTime}
-        </>
+        <span
+          className="mailpoet-nowrap"
+          title={MailPoet.Date.full(scheduledFor)}
+        >
+          {isScheduledForToday
+            ? // translators: %s is a time, for example 8:42 am.
+              sprintf(__('Today, %s', 'mailpoet'), time)
+            : // translators: %s is a time, for example 8:42 am.
+              sprintf(__('Tomorrow, %s', 'mailpoet'), time)}
+        </span>
       );
     } else {
-      label = (
-        <>
-          {scheduledDate}
-          <br />
-          {scheduledTime}
-        </>
-      );
+      label = <ListingDate date={scheduledFor} />;
     }
     const minutesIn12Hours = 720;
     const minutesLeft = differenceInMinutes(

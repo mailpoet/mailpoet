@@ -217,25 +217,25 @@ class SubscribersListingCest {
 
     $i->login();
 
-    $i->wantTo('Created on "Before" the cutoff keeps only the old subscriber');
+    $i->wantTo('Created "Before" the cutoff keeps only the old subscriber');
     $i->amOnPage("/wp-admin/admin.php?page=mailpoet-subscribers#/group[all]/filter[created_to={$cutoff}]/search[date-]");
     $i->reloadPage();
     $i->waitForText('date-old@example.com');
     $i->dontSee('date-new@example.com');
-    $i->waitForDataViewsFilterChip('Created on');
+    $i->waitForDataViewsFilterChip('Created');
 
-    $i->wantTo('Created on "After" the cutoff keeps only the new subscriber');
+    $i->wantTo('Created "After" the cutoff keeps only the new subscriber');
     $i->amOnPage("/wp-admin/admin.php?page=mailpoet-subscribers#/group[all]/filter[created_from={$cutoff}]/search[date-]");
     $i->waitForText('date-new@example.com');
     $i->dontSee('date-old@example.com');
 
-    $i->wantTo('Subscribed on "After" the cutoff keeps only the new subscriber');
+    $i->wantTo('Subscribed "After" the cutoff keeps only the new subscriber');
     $i->amOnPage("/wp-admin/admin.php?page=mailpoet-subscribers#/group[all]/filter[subscribed_from={$cutoff}]/search[date-]");
     $i->waitForText('date-new@example.com');
     $i->dontSee('date-old@example.com');
-    $i->waitForDataViewsFilterChip('Subscribed on');
+    $i->waitForDataViewsFilterChip('Subscribed');
 
-    $i->wantTo('Subscribed on "Between" two dates keeps only the old subscriber');
+    $i->wantTo('Subscribed "Between" two dates keeps only the old subscriber');
     $from = (new DateTime('-40 days'))->format('Y-m-d');
     $to = (new DateTime('-20 days'))->format('Y-m-d');
     $i->amOnPage("/wp-admin/admin.php?page=mailpoet-subscribers#/group[all]/filter[subscribed_from={$from}&subscribed_to={$to}]/search[date-]");
@@ -836,9 +836,9 @@ class SubscribersListingCest {
     $i->seeElement('.dataviews-filters__visibility-toggle[aria-disabled="true"]');
 
     $i->wantTo('Add another filter next to them');
-    $i->openDataViewsFilter('Created on');
+    $i->openDataViewsFilter('Created');
     $i->pressKey('body', \Facebook\WebDriver\WebDriverKeys::ESCAPE);
-    $i->waitForDataViewsFilterChip('Created on');
+    $i->waitForDataViewsFilterChip('Created');
   }
 
   public function searchInTrashWithNoResultsStaysInTrash(\AcceptanceTester $i) {
@@ -899,8 +899,8 @@ class SubscribersListingCest {
     $i->waitForText('sort-b@example.com');
     $i->waitForText('sort-c@example.com');
 
-    $i->wantTo('Confirm Created on is sorted descending by default');
-    $i->seeElement(['xpath' => '//thead//th[@aria-sort="descending"][contains(., "Created on")]']);
+    $i->wantTo('Confirm Created is sorted descending by default');
+    $i->seeElement(['xpath' => '//thead//th[@aria-sort="descending"][contains(., "Created")]']);
     $this->seeRowOrder($i, ['sort-b@example.com', 'sort-c@example.com', 'sort-a@example.com']);
 
     $i->wantTo('Sort by the Subscriber column in both directions');
@@ -919,7 +919,7 @@ class SubscribersListingCest {
     $this->sortByColumn($i, 'Score', 'descending');
     $this->seeRowOrder($i, ['sort-b@example.com', 'sort-a@example.com', 'sort-c@example.com']);
 
-    $i->wantTo('Sort by Subscribed on, which is not shown by default, from a link');
+    $i->wantTo('Sort by Subscribed, which is not shown by default, from a link');
     $i->amOnPage('/wp-admin/admin.php?page=mailpoet-subscribers#/group[all]/sort_by[last_subscribed_at]/sort_order[asc]/search[sort-]');
     $i->reloadPage();
     $i->waitForText('sort-a@example.com');
@@ -929,7 +929,7 @@ class SubscribersListingCest {
     $i->waitForText('sort-a@example.com');
     $this->seeRowOrder($i, ['sort-a@example.com', 'sort-c@example.com', 'sort-b@example.com']);
 
-    $this->sortByColumn($i, 'Created on', 'ascending');
+    $this->sortByColumn($i, 'Created', 'ascending');
     $this->seeRowOrder($i, ['sort-a@example.com', 'sort-c@example.com', 'sort-b@example.com']);
 
     $i->wantTo('Restore a sort from a link');
@@ -938,14 +938,14 @@ class SubscribersListingCest {
     $i->waitForText('sort-a@example.com');
     $this->seeRowOrder($i, ['sort-a@example.com', 'sort-b@example.com', 'sort-c@example.com']);
 
-    $i->wantTo('Fall back to the saved sort (Created on) for an unknown sort field');
+    $i->wantTo('Fall back to the saved sort (Created) for an unknown sort field');
     $i->amOnPage('/wp-admin/admin.php?page=mailpoet-subscribers#/group[all]/sort_by[unknown_column]/search[sort-]');
     $i->reloadPage();
     $i->waitForText('sort-a@example.com');
-    $i->seeElement(['xpath' => '//thead//th[@aria-sort][contains(., "Created on")]']);
+    $i->seeElement(['xpath' => '//thead//th[@aria-sort][contains(., "Created")]']);
 
     $i->wantTo('Restore the default sort so the saved preference does not leak into other tests');
-    $this->sortByColumn($i, 'Created on', 'descending');
+    $this->sortByColumn($i, 'Created', 'descending');
   }
 
   // The title column's header carries no aria-sort, so callers check row order there.

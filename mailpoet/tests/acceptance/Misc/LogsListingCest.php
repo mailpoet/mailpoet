@@ -97,7 +97,7 @@ class LogsListingCest {
     $i->amOnMailpoetPage('logs');
     $i->searchFor($suffix);
     $i->waitForText("error-message-{$suffix}");
-    $i->click(['xpath' => '//th//button[contains(., "Created On")]']);
+    $i->click(['xpath' => '//th//button[contains(., "Created")]']);
     $i->waitForText('Sort ascending');
     $i->clickDataViewsSortItem(['xpath' => '//*[@role="menuitemradio"][contains(normalize-space(.), "Sort ascending")]']);
     $i->waitForText("error-message-{$suffix}");

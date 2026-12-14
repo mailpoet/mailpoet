@@ -1,6 +1,6 @@
 import { __, sprintf } from '@wordpress/i18n';
+import { ListingDate } from 'common/listings/listing-date';
 import { Steps } from '../../../../../../../editor/components/automation/types';
-import { MailPoet } from '../../../../../../../../mailpoet';
 import { StepCell } from '../cells/step';
 import { AutomationRunStatus } from '../../../../../../../components/status';
 import { Log } from '../../../../store';
@@ -56,14 +56,16 @@ export function transformLogsToRows(logs: Log[], steps: Steps) {
         value: log.step_name,
       },
       {
-        display: MailPoet.Date.format(new Date(log.started_at)),
+        display: <ListingDate date={log.started_at} />,
         value: log.started_at,
       },
       {
         display:
-          log.status === 'complete'
-            ? MailPoet.Date.format(new Date(log.updated_at))
-            : '-',
+          log.status === 'complete' ? (
+            <ListingDate date={log.updated_at} />
+          ) : (
+            '-'
+          ),
         value: log.updated_at,
       },
       {

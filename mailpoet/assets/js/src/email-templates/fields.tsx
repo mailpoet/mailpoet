@@ -1,7 +1,7 @@
 import { __ } from '@wordpress/i18n';
 import type { Field } from '@wordpress/dataviews';
 import { Badge } from '@wordpress/ui';
-import { MailPoet } from 'mailpoet';
+import { ListingDate } from 'common/listings/listing-date';
 import { isSavedPreset, type ListedPreset } from './api';
 import { getPreviewCacheKey, PresetThumbnail } from './thumbnail';
 
@@ -71,7 +71,7 @@ export const presetFields: Field<ListedPreset>[] = [
   },
   {
     id: 'updated_at',
-    label: __('Last modified', 'mailpoet'),
+    label: __('Modified', 'mailpoet'),
     type: 'datetime',
     enableSorting: true,
     filterBy: false,
@@ -79,7 +79,7 @@ export const presetFields: Field<ListedPreset>[] = [
     getValue: ({ item }) => (isSavedPreset(item) ? item.updated_at : null),
     render: ({ item }) =>
       isSavedPreset(item) && item.updated_at ? (
-        <span>{MailPoet.Date.short(item.updated_at)}</span>
+        <ListingDate date={item.updated_at} />
       ) : (
         <span>—</span>
       ),

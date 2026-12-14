@@ -1,3 +1,4 @@
+import { ListingDate } from 'common/listings/listing-date';
 import { OrderSection } from '../../../store';
 import { OrderCell } from './cells/order';
 import { CustomerCell } from './cells/customer';
@@ -5,7 +6,6 @@ import { ProductsCell } from './cells/products';
 import { EmailCell } from './cells/email';
 import { StatusCell } from './cells/status';
 import { formattedPrice } from '../../../formatter';
-import { MailPoet } from '../../../../../../../mailpoet';
 
 export function transformOrdersToRows(data: OrderSection['data'] | undefined) {
   const orders = data?.items;
@@ -13,7 +13,7 @@ export function transformOrdersToRows(data: OrderSection['data'] | undefined) {
     ? []
     : orders.map((order) => [
         {
-          display: MailPoet.Date.format(new Date(order.date)),
+          display: <ListingDate date={order.date} />,
           value: order.date,
         },
         {

@@ -16,7 +16,7 @@ describe('tags created column', () => {
   const originalWindow = globals.window;
 
   beforeEach(() => {
-    globals.window = {};
+    globals.window = { mailpoet_time_format: 'g:i a' };
   });
 
   afterEach(() => {
@@ -29,23 +29,23 @@ describe('tags created column', () => {
 
   it('shows the UTC date in site time', () => {
     setOffset('2');
-    expect(renderCreatedAt('2024-06-15 23:30:00')).to.equal(
-      '<span>Jun 16, 2024</span>',
+    expect(renderCreatedAt('2024-06-15 23:30:00')).to.contain(
+      '>Jun 16, 2024, 1:30 am<',
     );
-    expect(renderCreatedAt('2024-06-15 21:59:59')).to.equal(
-      '<span>Jun 15, 2024</span>',
+    expect(renderCreatedAt('2024-06-15 21:59:59')).to.contain(
+      '>Jun 15, 2024, 11:59 pm<',
     );
   });
 
   it('handles a negative site offset', () => {
     setOffset('-5');
-    expect(renderCreatedAt('2024-06-15 04:59:59')).to.equal(
-      '<span>Jun 14, 2024</span>',
+    expect(renderCreatedAt('2024-06-15 04:59:59')).to.contain(
+      '>Jun 14, 2024, 11:59 pm<',
     );
   });
 
   it('renders nothing without a date', () => {
-    expect(renderCreatedAt(null)).to.equal('<span></span>');
+    expect(renderCreatedAt(null)).to.equal('');
   });
 });
 
