@@ -292,6 +292,28 @@ describe('MailPoetDate', () => {
       expect(MailPoetDate.compactDay('2025-03-05')).to.contain('2025');
     });
 
+    it('uses the language of the admin, not of the site', () => {
+      setSite('en-US', 'H:i');
+      (globalWithWindow.window as Window).mailpoet_locale_full = 'de_DE';
+      expect(MailPoetDate.compact('2026-03-05 18:42:00')).to.equal(
+        'Mar 5, 13:42',
+      );
+    });
+
+    it('shows the time of another time zone, or site time if unknown', () => {
+      setSite('en-US', 'H:i');
+      const date = '2026-12-01 18:42:00';
+      expect(MailPoetDate.compact(date, 'Asia/Tokyo')).to.equal('Dec 2, 03:42');
+      expect(MailPoetDate.compact(date, 'Mars/Base')).to.equal('Dec 1, 13:42');
+      expect(MailPoetDate.compact(date, null)).to.equal('Dec 1, 13:42');
+    });
+
+    it('shows nothing for an invalid date', () => {
+      setSite('en-US', 'H:i');
+      expect(MailPoetDate.compact(null)).to.equal('');
+      expect(MailPoetDate.compactDay('')).to.equal('');
+    });
+
     it('does not move a picked day to another time zone', () => {
       setSite('en-US', 'g:i a');
       expect(MailPoetDate.compactDay('2026-12-01')).to.equal('Dec 1');
