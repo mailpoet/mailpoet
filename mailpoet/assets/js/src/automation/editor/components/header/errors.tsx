@@ -8,7 +8,7 @@ import {
 } from '@wordpress/components';
 import { useDispatch, useSelect } from '@wordpress/data';
 import { createContext } from '@wordpress/element';
-import { __ } from '@wordpress/i18n';
+import { __, _n, sprintf } from '@wordpress/i18n';
 import { ErrorBoundary } from 'common';
 import { Chip } from '../chip';
 import { ColoredIcon } from '../icons';
@@ -130,7 +130,13 @@ export function Errors(): JSX.Element | null {
         }
         style={{ textDecoration: 'none', borderRadius: 99999 }}
       >
-        <Chip>{stepErrors.length} issues</Chip>
+        <Chip>
+          {sprintf(
+            // translators: %d is the number of automation steps that are incomplete or have errors
+            _n('%d issue', '%d issues', stepErrors.length, 'mailpoet'),
+            stepErrors.length,
+          )}
+        </Chip>
       </Button>
       {showPopover && (
         <Popover
