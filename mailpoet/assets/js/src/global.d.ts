@@ -306,6 +306,7 @@ interface Window {
       setUpAbandonedCartEmail: boolean;
       brandWooEmails: boolean;
     } | null;
+    welcomeCampaignDraftAutomationId: number | null;
     upsellStatus: {
       canDisplay: boolean;
     } | null;

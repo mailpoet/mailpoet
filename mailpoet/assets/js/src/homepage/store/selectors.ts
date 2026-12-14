@@ -21,6 +21,12 @@ export function getProductDiscoveryTasksStatus(
   return state.productDiscovery.tasksStatus;
 }
 
+export function getWelcomeCampaignDraftAutomationId(
+  state: State,
+): number | null {
+  return state.productDiscovery.welcomeCampaignDraftAutomationId;
+}
+
 export function getCanImportWooCommerceSubscribers(state: State): boolean {
   return state.taskList.canImportWooCommerceSubscribers;
 }

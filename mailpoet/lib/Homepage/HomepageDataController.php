@@ -21,6 +21,8 @@ use MailPoet\WooCommerce\Helper as WooCommerceHelper;
 class HomepageDataController {
   public const UPSELL_SUBSCRIBERS_COUNT_REQUIRED = 600;
 
+  private const WELCOME_TRIGGER_KEYS = [UserRegistrationTrigger::KEY, SomeoneSubscribesTrigger::KEY];
+
   /** @var SettingsController */
   private $settingsController;
 
@@ -78,12 +80,17 @@ class HomepageDataController {
     $showUpsell = !$this->settingsController->get('homepage.upsell_dismissed', false);
     $fullyVerifiedSenderDomains = $this->senderDomainController->getFullyVerifiedSenderDomains(true);
     $senderDomainsCount = count($fullyVerifiedSenderDomains);
+    $productDiscoveryStatus = $showProductDiscovery ? $this->getProductDiscoveryStatus($formsCount) : null;
+    $welcomeCampaignDraftAutomationId = $productDiscoveryStatus && !$productDiscoveryStatus['setUpWelcomeCampaign']
+      ? $this->automationStorage->getLatestDraftIdByTriggerKeysAndAction(self::WELCOME_TRIGGER_KEYS, SendEmailAction::KEY)
+      : null;
     return [
       'taskListDismissed' => !$showTaskList,
       'productDiscoveryDismissed' => !$showProductDiscovery,
       'upsellDismissed' => !$showUpsell,
       'taskListStatus' => $showTaskList ? $this->getTaskListStatus($subscribersCount, $formsCount, $senderDomainsCount) : null,
-      'productDiscoveryStatus' => $showProductDiscovery ? $this->getProductDiscoveryStatus($formsCount) : null,
+      'productDiscoveryStatus' => $productDiscoveryStatus,
+      'welcomeCampaignDraftAutomationId' => $welcomeCampaignDraftAutomationId,
       'upsellStatus' => $showUpsell ? $this->getUpsellStatus($subscribersCount) : null,
       'wooCustomersCount' => $this->wooCommerceHelper->getCustomersCount(),
       'subscribersCount' => $subscribersCount,
@@ -126,7 +133,7 @@ class HomepageDataController {
     $abandonedCartEmailsCount = $this->newslettersRepository->getCountOfActiveAutomaticEmailsForEvent(AbandonedCart::SLUG);
     $welcomeEmailsCount = $this->newslettersRepository->getCountForStatusAndTypes(NewsletterEntity::STATUS_ACTIVE, [NewsletterEntity::TYPE_WELCOME]);
     $welcomeEmailLikeAutomationsCount = $this->automationStorage->getCountOfActiveByTriggerKeysAndAction(
-      [UserRegistrationTrigger::KEY, SomeoneSubscribesTrigger::KEY],
+      self::WELCOME_TRIGGER_KEYS,
       SendEmailAction::KEY
     );
     return [

@@ -373,6 +373,38 @@ class AutomationStorage {
     );
   }
 
+  public function getLatestDraftIdByTriggerKeysAndAction(array $triggerKeys, string $actionKey): ?int {
+    global $wpdb;
+    $id = $wpdb->get_var(
+      $wpdb->prepare(
+        '
+          SELECT a.id
+          FROM %i AS a
+          INNER JOIN %i as t ON (t.automation_id = a.id) AND t.trigger_key IN (' . implode(',', array_fill(0, count($triggerKeys), '%s')) . ')
+          INNER JOIN %i as v ON v.id = (SELECT MAX(id) FROM %i WHERE automation_id = a.id)
+          WHERE a.status = %s
+          AND v.steps LIKE %s
+          ORDER BY a.updated_at DESC, a.id DESC
+          LIMIT 1
+        ',
+        array_merge(
+          [
+            $this->automationsTable,
+            $this->triggersTable,
+          ],
+          $triggerKeys,
+          [
+            $this->versionsTable,
+            $this->versionsTable,
+            Automation::STATUS_DRAFT,
+            '%"' . $wpdb->esc_like($actionKey) . '"%',
+          ]
+        )
+      )
+    );
+    return $id === null ? null : (int)$id;
+  }
+
   public function deleteAutomation(Automation $automation): void {
     global $wpdb;
     $automationId = $automation->getId();

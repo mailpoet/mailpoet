@@ -18,6 +18,8 @@ export function getInitialState(): State {
     productDiscovery: {
       isHidden: window.mailpoet_homepage_data.productDiscoveryDismissed,
       tasksStatus: window.mailpoet_homepage_data.productDiscoveryStatus,
+      welcomeCampaignDraftAutomationId:
+        window.mailpoet_homepage_data.welcomeCampaignDraftAutomationId,
     },
     upsell: {
       isHidden: window.mailpoet_homepage_data.upsellDismissed,
