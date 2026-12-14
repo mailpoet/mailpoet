@@ -6,7 +6,10 @@ import { useCallback, useEffect, useRef, useState } from '@wordpress/element';
 import { MailPoet } from 'mailpoet';
 import { extractEmailDomain, isEmail } from 'common/functions';
 import { MAILPOET_EMAIL_POST_TYPE } from '../constants';
-import { isSenderAuthorizationEnforced } from './sender-domain-authentication';
+import {
+  excludePartiallyVerifiedDomains,
+  isSenderAuthorizationEnforced,
+} from './sender-domain-authentication';
 import type { MailPoetEmailData } from './mailpoet-email-data';
 
 type AjaxStringListResponse = {
@@ -109,7 +112,8 @@ async function loadVerifiedSenderDomains(): Promise<string[]> {
     action: 'getVerifiedSenderDomains',
   });
   const verifiedDomains = response.data || [];
-  window.mailpoet_verified_sender_domains = verifiedDomains;
+  window.mailpoet_verified_sender_domains =
+    excludePartiallyVerifiedDomains(verifiedDomains);
   return verifiedDomains;
 }
 
@@ -182,6 +186,7 @@ export function useSenderFields(): UseSenderFields {
     isSenderAuthorizationEnforced() &&
     isEmail(senderAddress) &&
     !isSenderDomainVerified(senderAddress) &&
+    !isSenderDomainPartiallyVerified(senderAddress) &&
     fieldsWereValidated &&
     (!isSenderAddressAuthorized || isAuthorizedDomainRequired());
 
@@ -257,9 +262,11 @@ export function useSenderFields(): UseSenderFields {
     const verifiedDomains = await loadVerifiedSenderDomains();
     const senderDomain = extractEmailDomain(senderAddress);
     if (verifiedDomains.includes(senderDomain)) {
+      const isPartiallyVerified =
+        isSenderDomainPartiallyVerified(senderAddress);
       setIsSenderAddressAuthorized(true);
-      setShowSenderDomainWarning(false);
-      setIsPartiallyVerifiedDomain(false);
+      setShowSenderDomainWarning(isPartiallyVerified);
+      setIsPartiallyVerifiedDomain(isPartiallyVerified);
       return true;
     }
 

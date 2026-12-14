@@ -18,18 +18,23 @@ function isPartiallyVerifiedDomain(domain: string): boolean {
   );
 }
 
+// The send check returns fully and partially verified domains together, because
+// both can send. Partially verified ones still need their DNS records updated.
+export function excludePartiallyVerifiedDomains(domains: string[]): string[] {
+  return domains.filter((domain) => !isPartiallyVerifiedDomain(domain));
+}
+
 export function getSuggestedSender(domain: string): string {
   return `contact@${domain}`;
 }
 
 // The authentication dialog calls the settings API, so it needs a user who can
-// manage settings. The send check adds partially verified domains to the
-// verified list, but they still need to be authenticated.
+// manage settings.
 export function canAuthenticateSenderDomain(domain: string): boolean {
   return (
     isSenderAuthorizationEnforced() &&
     window.mailpoet_can_manage_settings &&
-    (!isVerifiedDomain(domain) || isPartiallyVerifiedDomain(domain))
+    !isVerifiedDomain(domain)
   );
 }
 

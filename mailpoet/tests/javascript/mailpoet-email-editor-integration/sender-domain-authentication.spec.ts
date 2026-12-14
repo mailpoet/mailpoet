@@ -1,5 +1,6 @@
 import {
   canAuthenticateSenderDomain,
+  excludePartiallyVerifiedDomains,
   getRecommendedSender,
 } from '../../../assets/js/src/mailpoet-email-editor-integration/shared/sender-domain-authentication';
 
@@ -35,12 +36,11 @@ describe('Sender domain authentication', () => {
     expect(canAuthenticateSenderDomain('verified.com')).to.equal(false);
   });
 
-  it('allows a partially verified domain after the send check lists it as verified', () => {
-    setWindow({
-      mailpoet_verified_sender_domains: ['partial.com'],
-      mailpoet_partially_verified_sender_domains: ['partial.com'],
-    });
-    expect(canAuthenticateSenderDomain('partial.com')).to.equal(true);
+  it('keeps partially verified domains out of the verified domains', () => {
+    setWindow({ mailpoet_partially_verified_sender_domains: ['partial.com'] });
+    expect(
+      excludePartiallyVerifiedDomains(['verified.com', 'partial.com']),
+    ).to.deep.equal(['verified.com']);
   });
 
   it('does not allow any domain when another sending method is used', () => {
