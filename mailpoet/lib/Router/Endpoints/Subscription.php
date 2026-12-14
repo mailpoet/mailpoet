@@ -18,6 +18,7 @@ class Subscription {
   const ACTION_CONFIRM_UNSUBSCRIBE = 'confirmUnsubscribe';
   const ACTION_RE_ENGAGEMENT = 'reEngagement';
   const ACTION_TRACKING_OPT_OUT = 'trackingOptOut';
+  const ACTION_SAVE_TIME_ZONE = 'saveTimeZone';
 
   public $allowedActions = [
     self::ACTION_CONFIRM,
@@ -27,6 +28,7 @@ class Subscription {
     self::ACTION_CONFIRM_UNSUBSCRIBE,
     self::ACTION_RE_ENGAGEMENT,
     self::ACTION_TRACKING_OPT_OUT,
+    self::ACTION_SAVE_TIME_ZONE,
   ];
 
   public $permissions = [
@@ -138,6 +140,19 @@ class Subscription {
     }
     // GET renders the confirmation page; after POST the same page renders
     // its "done" state via getTrackingOptOutContent().
+  }
+
+  /**
+   * Called by a script on the confirmation and manage subscription pages.
+   */
+  public function saveTimeZone($data) {
+    if ($this->request->isPost()) {
+      $this->subscriptionPages
+        ->init(false, $data)
+        ->saveTimeZone($this->request->getStringParam(SubscriberEntity::TIME_ZONE_FIELD_NAME));
+    }
+    $this->wp->statusHeader(204);
+    exit;
   }
 
   private function initSubscriptionPage($action, $data) {

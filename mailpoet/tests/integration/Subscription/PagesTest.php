@@ -34,6 +34,7 @@ use MailPoet\Subscribers\SubscriberActions;
 use MailPoet\Subscribers\SubscriberSaveController;
 use MailPoet\Subscribers\SubscriberSegmentRepository;
 use MailPoet\Subscribers\SubscribersRepository;
+use MailPoet\Subscribers\SubscriberTimeZoneRecorder;
 use MailPoet\Subscribers\TrackingConsentController;
 use MailPoet\Subscribers\WPUserSubscriberLink;
 use MailPoet\Subscription\ManageSubscriptionFormRenderer;
@@ -835,6 +836,37 @@ class PagesTest extends \MailPoetTest {
     verify($pages->setPageContent('Unrelated post body'))->equals('Unrelated post body');
   }
 
+  public function testItSavesTheTimeZoneOnlyWithAValidToken() {
+    $this->getPages()->init(false, ['token' => 'bogus'] + $this->testData)->saveTimeZone('Asia/Tokyo');
+    $this->entityManager->refresh($this->subscriber);
+    verify($this->subscriber->getTimeZone())->null();
+
+    $this->getPages()->init(false, $this->testData)->saveTimeZone('Asia/Tokyo');
+    $this->entityManager->refresh($this->subscriber);
+    verify($this->subscriber->getTimeZone())->equals('Asia/Tokyo');
+  }
+
+  /**
+   * @dataProvider dataForTimeZoneCollection
+   */
+  public function testItAsksForTheTimeZoneOfRealVisitors(string $action, array $extraData, bool $expected) {
+    wp_dequeue_script('mailpoet_subscriber_time_zone');
+    wp_deregister_script('mailpoet_subscriber_time_zone');
+    $this->getPages()->init($action, $extraData + $this->testData)->setPageContent('[mailpoet_page]');
+
+    $script = wp_scripts()->get_data('mailpoet_subscriber_time_zone', 'data');
+    $this->assertSame($expected, is_string($script) && strpos($script, 'action=save_time_zone') !== false);
+  }
+
+  public static function dataForTimeZoneCollection(): array {
+    return [
+      'confirmation page' => [Pages::ACTION_CONFIRM, [], true],
+      'manage page' => [Pages::ACTION_MANAGE, [], true],
+      'confirmation page preview' => [Pages::ACTION_CONFIRM, ['preview' => 1], false],
+      'manage page preview' => [Pages::ACTION_MANAGE, ['preview' => 1], false],
+    ];
+  }
+
   private function getWpForQueriedPost(bool $isQueriedPost): WPFunctions {
     return Stub::make(new WPFunctions, [
       'isSingular' => $isQueriedPost,
@@ -876,7 +908,8 @@ class PagesTest extends \MailPoetTest {
       $container->get(Request::class),
       $container->get(TrackingConsentController::class),
       $container->get(WPUserSubscriberLink::class),
-      $container->get(SegmentsRepository::class)
+      $container->get(SegmentsRepository::class),
+      $container->get(SubscriberTimeZoneRecorder::class)
     );
   }
 

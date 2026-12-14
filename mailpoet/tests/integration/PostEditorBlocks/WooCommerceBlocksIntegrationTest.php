@@ -3,10 +3,15 @@
 namespace MailPoet\PostEditorBlocks;
 
 use Automattic\WooCommerce\Blocks\Integrations\IntegrationRegistry;
+use Automattic\WooCommerce\Blocks\Registry\Container;
+use Automattic\WooCommerce\StoreApi\Schemas\ExtendSchema;
+use Automattic\WooCommerce\StoreApi\Schemas\V1\CheckoutSchema;
+use Automattic\WooCommerce\StoreApi\StoreApi;
 use MailPoet\Entities\SubscriberEntity;
 use MailPoet\Segments\WooCommerce as WooSegment;
 use MailPoet\Settings\SettingsController;
 use MailPoet\Subscribers\SubscribersRepository;
+use MailPoet\Subscribers\SubscriberTimeZoneRecorder;
 use MailPoet\Subscribers\TrackingConsentCapture;
 use MailPoet\Subscribers\TrackingConsentController;
 use MailPoet\Test\DataFactories\Subscriber;
@@ -45,7 +50,8 @@ class WooCommerceBlocksIntegrationTest extends \MailPoetTest {
       $this->wcSegmentMock,
       $this->diContainer->get(SubscribersRepository::class),
       $this->diContainer->get(WooHelper::class),
-      $this->diContainer->get(TrackingConsentCapture::class)
+      $this->diContainer->get(TrackingConsentCapture::class),
+      $this->diContainer->get(SubscriberTimeZoneRecorder::class)
     );
   }
 
@@ -62,6 +68,56 @@ class WooCommerceBlocksIntegrationTest extends \MailPoetTest {
     $this->assertInstanceOf(SubscriberEntity::class, $subscriber);
     $this->entityManager->refresh($subscriber);
     verify($subscriber->getStatus())->equals(SubscriberEntity::STATUS_UNCONFIRMED);
+  }
+
+  public function testItIgnoresTheOptinWhenOptinIsDisabled() {
+    $this->settings->set('woocommerce.optin_on_checkout.enabled', false);
+    $email = 'exising@customer.com';
+    $this->wcOrderMock->method('get_billing_email')
+      ->willReturn($email);
+    $this->createSubscriber($email, SubscriberEntity::STATUS_UNSUBSCRIBED);
+    $request['extensions']['mailpoet']['optin'] = true;
+    $this->integration->processCheckoutBlockOptin($this->wcOrderMock, $request);
+
+    $subscriber = $this->entityManager->getRepository(SubscriberEntity::class)->findOneBy(['email' => $email]);
+    $this->assertInstanceOf(SubscriberEntity::class, $subscriber);
+    $this->entityManager->refresh($subscriber);
+    verify($subscriber->getStatus())->equals(SubscriberEntity::STATUS_UNSUBSCRIBED);
+  }
+
+  public function testCheckoutAcceptsOnlyDataOfEnabledFeatures() {
+    $this->settings->set('woocommerce.optin_on_checkout.enabled', false);
+    $this->integration->extendRestApi();
+    $this->assertSame(['time_zone'], $this->getCheckoutSchemaKeys());
+
+    $this->settings->set('woocommerce.optin_on_checkout.enabled', true);
+    $this->settings->set('collect_subscriber_timezones.enabled', '');
+    $this->integration->extendRestApi();
+    $this->assertSame(['optin', 'tracking_consent'], $this->getCheckoutSchemaKeys());
+  }
+
+  private function getCheckoutSchemaKeys(): array {
+    /** @var Container $container */
+    $container = StoreApi::container();
+    $extend = $container->get(ExtendSchema::class);
+    $this->assertInstanceOf(ExtendSchema::class, $extend);
+    $schema = (array)$extend->get_endpoint_schema(CheckoutSchema::IDENTIFIER);
+    return array_keys($schema['mailpoet']['properties']);
+  }
+
+  public function testItSavesTheTimeZoneWhenOptinIsDisabled() {
+    $this->settings->set('woocommerce.optin_on_checkout.enabled', false);
+    $email = 'guest@customer.com';
+    $this->wcOrderMock->method('get_billing_email')
+      ->willReturn($email);
+    $this->setupSyncGuestUserMock($email);
+    $request['extensions']['mailpoet']['time_zone'] = 'Asia/Tokyo';
+    $this->integration->processCheckoutBlockOptin($this->wcOrderMock, $request);
+
+    $subscriber = $this->entityManager->getRepository(SubscriberEntity::class)->findOneBy(['email' => $email]);
+    $this->assertInstanceOf(SubscriberEntity::class, $subscriber);
+    $this->entityManager->refresh($subscriber);
+    verify($subscriber->getTimeZone())->equals('Asia/Tokyo');
   }
 
   public function testItDoesNotChangeStatusForGuestCustomer() {

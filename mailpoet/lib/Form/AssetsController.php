@@ -116,6 +116,22 @@ class AssetsController {
     ]);
   }
 
+  /**
+   * Loads the script that fills hidden time zone fields and, with a URL, sends the visitor's time zone there.
+   */
+  public function setupTimeZoneCollection(?string $saveUrl = null): void {
+    $this->wp->wpEnqueueScript(
+      'mailpoet_subscriber_time_zone',
+      Env::$assetsUrl . '/dist/js/' . $this->renderer->getJsAsset('subscriber-time-zone.min.js'),
+      [],
+      Env::$version,
+      ['in_footer' => true, 'strategy' => 'defer']
+    );
+    if ($saveUrl !== null) {
+      $this->wp->wpLocalizeScript('mailpoet_subscriber_time_zone', 'MailPoetSubscriberTimeZone', ['url' => $saveUrl]);
+    }
+  }
+
   public function setupAdminWidgetPageDependencies() {
     $this->wp->wpEnqueueScript(
       'mailpoet_vendor',

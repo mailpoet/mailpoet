@@ -138,6 +138,27 @@ class SubscriptionTest extends \MailPoetTest {
     verify($subscribed)->equals(null);
   }
 
+  public function testItPrintsTheTimeZoneFieldOnlyWhenCollectionIsOn() {
+    ob_start();
+    $this->subscription->renderTimeZoneField();
+    verify((string)ob_get_clean())->stringContainsString('name="mailpoet_subscriber_timezone"');
+
+    $this->settings->set('collect_subscriber_timezones.enabled', '');
+    ob_start();
+    $this->subscription->renderTimeZoneField();
+    $this->assertSame('', ob_get_clean());
+  }
+
+  public function testItSavesTheTimeZoneFromCheckout() {
+    $_POST[SubscriberEntity::TIME_ZONE_FIELD_NAME] = 'Asia/Tokyo';
+    $this->subscription->subscribeOnCheckout($this->orderId, ['billing_email' => $this->subscriber->getEmail()]);
+    unset($_POST[SubscriberEntity::TIME_ZONE_FIELD_NAME]);
+
+    $this->entityManager->refresh($this->subscriber);
+    verify($this->subscriber->getTimeZone())->equals('Asia/Tokyo');
+    verify($this->subscriber->getTimeZoneSource())->equals(SubscriberEntity::TIME_ZONE_SOURCE_WOOCOMMERCE_CHECKOUT);
+  }
+
   public function testItKeepsSubscribedStatusWhenOptinIsDisabledAndSignUpConfirmationIsEnabled() {
     $this->subscriber->setStatus(SubscriberEntity::STATUS_SUBSCRIBED);
     $this->subscribeToSegment($this->subscriber, $this->wcSegment);
