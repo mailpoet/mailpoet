@@ -10,10 +10,14 @@ set -euo pipefail
 retry_actor='github-actions[bot]'
 still_red_after_seconds=3300
 
-# The runs of one workflow on one branch, newest first.
+# The runs of one workflow on one branch, newest first: every push run, and the
+# runs started by hand that passed. A failed manual run never counts.
 branch_runs() {
-  gh api "repos/$REPO/actions/runs?branch=$2&event=push&per_page=100" |
-    jq --arg name "$1" '[.workflow_runs[] | select(.name == $name)]'
+  local runs="repos/$REPO/actions/runs?branch=$2&per_page=100"
+  { gh api "$runs&event=push" && gh api "$runs&event=workflow_dispatch"; } |
+    jq -s --arg name "$1" '
+      [.[].workflow_runs[] | select(.name == $name and (.event == "push" or .conclusion == "success"))] |
+      sort_by(-.id)'
 }
 
 slack_escape() {
@@ -113,7 +117,7 @@ alert() {
     fi
   fi
 
-  # A newer merge passed while the retry ran, so trunk is already green.
+  # A newer build passed while the retry ran, so trunk is already green.
   if branch_runs "$(jq -r '.name' <<<"$run")" "$(jq -r '.head_branch' <<<"$run")" 2>/dev/null |
     jq -e --argjson id "$RUN_ID" 'any(.[]; .id > $id and .conclusion == "success")' >/dev/null; then
     return
