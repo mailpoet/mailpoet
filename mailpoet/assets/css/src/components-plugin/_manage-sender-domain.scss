@@ -1,0 +1,128 @@
+@use '../settings/colors' as *;
+
+.mailpoet_manage_sender_domain_wrapper {
+  ol {
+    counter-reset: item;
+
+    li {
+      counter-increment: item;
+      list-style: none;
+      margin: 24px 0 0 16px;
+      position: relative;
+    }
+
+    li:before {
+      align-items: center;
+      border: 1px solid #007cba;
+      border-radius: 99999px;
+      color: #007cba;
+      content: counter(item);
+      display: inline-flex;
+      height: 24px;
+      justify-content: center;
+      margin-left: -44px;
+      margin-right: 16px;
+      position: absolute;
+      width: 24px;
+    }
+  }
+
+  .mailpoet_manage_sender_domain_step_header {
+    padding: 2px 0 16px;
+  }
+}
+
+.mailpoet_manage_sender_domain {
+  th,
+  td {
+    padding-left: 16px;
+  }
+
+  .mailpoet_table_header {
+    font-weight: 700 !important;
+  }
+
+  .dns_record_type_column {
+    font-weight: 550 !important;
+    padding: 16px;
+    width: 70px;
+  }
+
+  .mailpoet-form-input {
+    border: 1px solid #757575;
+    border-radius: 2px;
+    width: 100%;
+  }
+}
+
+.mailpoet_manage_sender_domain_status {
+  align-items: center;
+  border-radius: 2px;
+  display: inline-flex;
+  font-size: 12px;
+  font-weight: normal;
+  gap: 4px;
+  margin-left: 8px;
+  padding: 4px 6px;
+
+  &.mailpoet_manage_sender_domain_status_valid {
+    background: #edfaef;
+    color: #005c12;
+  }
+
+  &.mailpoet_manage_sender_domain_status_invalid {
+    background: #fcf0f1;
+    color: #8a2424;
+  }
+
+  &.mailpoet_manage_sender_domain_status_pending {
+    background: #f0f0f0;
+    color: $color-text-light;
+  }
+}
+
+.mailpoet_manage_sender_domain_error {
+  background: #fcf0f1;
+  display: grid;
+  gap: 16px;
+  grid-template-columns: auto 1fr;
+  margin-bottom: 8px;
+  padding: 12px 16px;
+
+  svg {
+    color: #8a2424;
+    height: 24px;
+    margin-top: -2px;
+    width: 24px;
+  }
+}
+
+.mailpoet_manage_sender_domain_item_error {
+  display: grid;
+  gap: 4px;
+  grid-template-columns: auto 1fr;
+  margin-top: 8px;
+
+  svg {
+    color: #cc1818;
+    height: 18px;
+    margin-top: 1px;
+    width: 18px;
+  }
+
+  strong {
+    overflow-wrap: anywhere;
+  }
+
+  ins {
+    background: #22918b;
+    color: #fff;
+    text-decoration: none;
+  }
+
+  del {
+    background: #fae8e8;
+    color: #cc1818;
+    text-decoration: none;
+  }
+}
