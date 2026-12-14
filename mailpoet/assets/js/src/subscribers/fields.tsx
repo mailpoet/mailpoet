@@ -216,9 +216,7 @@ export function getSubscriberFields(
       filterBy: PRIMARY_SET_OPERATORS,
       getValue: ({ item }) =>
         subscribedSegments(item).map((segment) => String(segment.id)),
-      render: ({ item }) => (
-        <SegmentTags segments={subscribedSegments(item)} dimension="large" />
-      ),
+      render: ({ item }) => <SegmentTags segments={subscribedSegments(item)} />,
     },
     {
       id: 'tags',
@@ -229,13 +227,7 @@ export function getSubscriberFields(
       elements: options.tags,
       filterBy: SET_OPERATORS,
       getValue: ({ item }) => item.tags.map((tag) => String(tag.tag_id)),
-      render: ({ item }) => (
-        <SubscriberTags
-          subscribers={item.tags}
-          variant="wordpress"
-          isInverted
-        />
-      ),
+      render: ({ item }) => <SubscriberTags subscribers={item.tags} />,
     },
     {
       id: 'source',

@@ -5,11 +5,32 @@
   align-items: center;
   display: inline-flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 4px;
 
   & + & {
     margin-left: 6px;
   }
+}
+
+.mailpoet-tags-item {
+  display: flex;
+  max-width: 100%;
+
+  a {
+    border-radius: var(--wpds-border-radius-lg);
+    display: flex;
+    max-width: 100%;
+    text-decoration: none;
+  }
+}
+
+.mailpoet-tags-badge {
+  box-sizing: border-box;
+  display: inline-block;
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .mailpoet-tags-prefix {
@@ -90,33 +111,5 @@
 
   &.mailpoet-tag-inverted {
     background: $color-stats-unknown;
-  }
-}
-
-.mailpoet-tag-filter_segment {
-  background-color: $color-white;
-  border-color: $color-black;
-  border-style: dashed;
-}
-
-.mailpoet-tag-wordpress {
-  background: $color-wordpress-button-background;
-  border-color: $color-wordpress-button-border;
-  color: $color-wordpress-button-border;
-
-  &.mailpoet-tag-inverted {
-    background: $color-wordpress-button-border;
-    color: $color-wordpress-button-background;
-  }
-}
-
-.mailpoet-tag-list {
-  background: rgba($color-tertiary-light, 0.7);
-  border-color: transparent;
-  color: $color-text;
-
-  &.mailpoet-tag-inverted {
-    background: $color-text;
-    color: $color-tertiary-light;
   }
 }

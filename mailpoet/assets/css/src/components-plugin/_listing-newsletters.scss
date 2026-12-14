@@ -365,11 +365,6 @@ h1.title.mailpoet-newsletter-listing-heading {
   .mailpoet-listing-queue-status {
     flex-wrap: wrap;
   }
-
-  // Keep each list badge on one line; badges wrap as whole units.
-  .mailpoet-tags .mailpoet-tag {
-    white-space: nowrap;
-  }
 }
 
 // The tab content around the DataViews listing has no padding (see

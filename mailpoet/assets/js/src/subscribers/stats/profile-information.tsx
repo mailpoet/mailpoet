@@ -119,11 +119,7 @@ export function ProfileInformation({
           ))}
           <ProfileRow label={__('Tags', 'mailpoet')}>
             {profile.tags.length > 0 ? (
-              <SubscriberTags
-                subscribers={profile.tags}
-                variant="wordpress"
-                isInverted
-              />
+              <SubscriberTags subscribers={profile.tags} />
             ) : (
               <EmptyValue />
             )}

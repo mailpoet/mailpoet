@@ -7,10 +7,7 @@ export type TagVariant =
   | 'excellent'
   | 'dormant'
   | 'critical'
-  | 'list'
-  | 'unknown'
-  | 'wordpress'
-  | 'filter_segment';
+  | 'unknown';
 
 type Props = {
   children?: ReactNode;
