@@ -58,16 +58,24 @@ function TasksListDataRow({ type, task }: Props): JSX.Element {
       </td>
       <td className="column">{task.priority}</td>
       {showScheduledAt ? (
-        <td className="column-date">
+        <td
+          className="column-date"
+          title={MailPoet.Date.full(task.scheduledAt)}
+        >
           {MailPoet.Date.compact(task.scheduledAt)}
         </td>
       ) : null}
       {showCancelledAt ? (
-        <td className="column-date">
+        <td
+          className="column-date"
+          title={MailPoet.Date.full(task.cancelledAt)}
+        >
           {MailPoet.Date.compact(task.cancelledAt)}
         </td>
       ) : null}
-      <td className="column-date">{MailPoet.Date.compact(task.updatedAt)}</td>
+      <td className="column-date" title={MailPoet.Date.full(task.updatedAt)}>
+        {MailPoet.Date.compact(task.updatedAt)}
+      </td>
       {canCancelTask ? (
         <td>
           <CancelTaskButton task={task} />
