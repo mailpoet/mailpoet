@@ -33,6 +33,8 @@ export function SenderAuthorizationNotice({
     return null;
   }
 
+  // Both dialogs call the settings API.
+  const canManageSettings = window.mailpoet_can_manage_settings;
   const lowerLimit = senderRestrictions?.lowerLimit || 500;
   const isSmallSender = window.mailpoet_subscribers_count <= lowerLimit;
   const alwaysRewrite = Boolean(senderRestrictions?.alwaysRewrite);
@@ -55,11 +57,13 @@ export function SenderAuthorizationNotice({
           <Notice.Description>
             {__('Not an authorized sender email address.', 'mailpoet')}
           </Notice.Description>
-          <Notice.Actions>
-            <Notice.ActionButton onClick={() => setModalTab('sender_email')}>
-              {__('Authorize it now', 'mailpoet')}
-            </Notice.ActionButton>
-          </Notice.Actions>
+          {canManageSettings && (
+            <Notice.Actions>
+              <Notice.ActionButton onClick={() => setModalTab('sender_email')}>
+                {__('Authorize it now', 'mailpoet')}
+              </Notice.ActionButton>
+            </Notice.Actions>
+          )}
         </Notice.Root>
       )}
 
@@ -79,11 +83,13 @@ export function SenderAuthorizationNotice({
             />
           </Notice.Description>
           <Notice.Actions>
-            <Notice.ActionButton onClick={() => setModalTab('sender_domain')}>
-              {isPartiallyVerifiedDomain
-                ? __('Update settings', 'mailpoet')
-                : __('Authenticate', 'mailpoet')}
-            </Notice.ActionButton>
+            {canManageSettings && (
+              <Notice.ActionButton onClick={() => setModalTab('sender_domain')}>
+                {isPartiallyVerifiedDomain
+                  ? __('Update settings', 'mailpoet')
+                  : __('Authenticate', 'mailpoet')}
+              </Notice.ActionButton>
+            )}
             <Notice.ActionLink href={SPF_DKIM_DMARC_KB_URL} openInNewTab>
               {__('Learn more', 'mailpoet')}
             </Notice.ActionLink>

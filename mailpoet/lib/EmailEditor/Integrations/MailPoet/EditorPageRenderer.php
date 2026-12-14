@@ -277,6 +277,7 @@ class EditorPageRenderer {
       'mailpoet_tracking_consent_ask_all' => $this->trackingConsentController->getSubscriberChoice() === TrackingConsentController::CHOICE_ASK_ALL,
       'mailpoet_automation_id' => $automationId,
       'mailpoet_feature_flags' => $this->featuresController->getAllFlags(),
+      'mailpoet_can_manage_settings' => $this->wp->currentUserCan(AccessControl::PERMISSION_MANAGE_SETTINGS),
       'mailpoet_capabilities' => $this->capabilitiesManager->getCapabilities(),
       'mailpoet_i18n' => $this->ajaxErrorMessages->getTranslations(),
       'mailpoet_ai_text_generation_available' => $this->wp->currentUserCan(AccessControl::PERMISSION_MANAGE_EMAILS)
