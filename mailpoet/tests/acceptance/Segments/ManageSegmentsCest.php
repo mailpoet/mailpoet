@@ -268,8 +268,7 @@ class ManageSegmentsCest {
     $i->login();
     $i->amOnMailpoetPage('Segments');
     $i->waitForText($segmentTitle, 5, '[data-automation-id="mailpoet_dynamic_segment_name_' . $segment->getId() . '"]');
-    $i->clickWooTableActionInsideMoreButton($segmentTitle, 'Trash');
-    $i->click(['xpath' => '//button[text()="Trash"]']); // confirmation modal, xpath to avoid clicking the Trash tab
+    $i->clickWooTableActionInsideMoreButton($segmentTitle, 'Trash', 'Trash');
     $i->waitForText("Segment '{$segmentTitle}' cannot be deleted because it’s used for '{$subject}' email");
     $i->seeNoJSErrors();
   }
