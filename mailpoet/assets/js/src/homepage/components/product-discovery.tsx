@@ -2,6 +2,7 @@ import { MailPoet } from 'mailpoet';
 import { moreVertical } from '@wordpress/icons';
 import { DropdownMenu } from '@wordpress/components';
 import { useSelect } from '@wordpress/data';
+import { addQueryArgs } from '@wordpress/url';
 import { storeName } from 'homepage/store/store';
 import { DiscoveryTask } from './discovery-task';
 import { ContentSection } from './content-section';
@@ -11,22 +12,42 @@ type Props = {
 };
 
 export function ProductDiscovery({ onHide }: Props): JSX.Element {
-  const { tasksStatus, isWooCommerceActive, isDiscoveryDone } = useSelect(
+  const {
+    tasksStatus,
+    welcomeCampaignDraftAutomationId,
+    isWooCommerceActive,
+    isDiscoveryDone,
+  } = useSelect(
     (select) => ({
       tasksStatus: select(storeName).getProductDiscoveryTasksStatus(),
+      welcomeCampaignDraftAutomationId:
+        select(storeName).getWelcomeCampaignDraftAutomationId(),
       isWooCommerceActive: select(storeName).getIsWooCommerceActive(),
       isDiscoveryDone: select(storeName).getIsProductDiscoveryDone(),
     }),
     [],
   );
+  const welcomeTask = welcomeCampaignDraftAutomationId
+    ? {
+        title: MailPoet.I18n.t('finishWelcomeCampaign'),
+        description: MailPoet.I18n.t('finishWelcomeCampaignDesc'),
+        link: addQueryArgs(MailPoet.urls.automationEditor, {
+          id: welcomeCampaignDraftAutomationId,
+        }),
+      }
+    : {
+        title: MailPoet.I18n.t('setUpWelcomeCampaign'),
+        description: MailPoet.I18n.t('setUpWelcomeCampaignDesc'),
+        link: 'admin.php?page=mailpoet-automation-templates&initialTab=welcome',
+      };
   const tasks = [];
   tasks.push(
     <DiscoveryTask
       key="setUpWelcomeCampaign"
       slug="set up welcome campaign"
-      title={MailPoet.I18n.t('setUpWelcomeCampaign')}
-      description={MailPoet.I18n.t('setUpWelcomeCampaignDesc')}
-      link="admin.php?page=mailpoet-automation-templates&initialTab=welcome"
+      title={welcomeTask.title}
+      description={welcomeTask.description}
+      link={welcomeTask.link}
       imgSrc={`${MailPoet.cdnUrl}homepage/welcome-email-illustration.png`}
       isDone={tasksStatus.setUpWelcomeCampaign}
       doneMessage={MailPoet.I18n.t('setUpWelcomeCampaignDone')}

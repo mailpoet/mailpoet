@@ -232,6 +232,60 @@ class AutomationStorageTest extends \MailPoetTest {
       ->equals(0);
   }
 
+  public function testItGetsLatestDraftIdByTriggersAndActionKeys(): void {
+    $triggerKeys = [SomeoneSubscribesTrigger::KEY, UserRegistrationTrigger::KEY];
+    verify($this->testee->getLatestDraftIdByTriggerKeysAndAction($triggerKeys, SendEmailAction::KEY))->null();
+
+    $emailStep = new Step('email', Step::TYPE_ACTION, SendEmailAction::KEY, [], []);
+    $firstDraft = $this->createAutomationWithSteps([
+      'trigger' => new Step('trigger', Step::TYPE_TRIGGER, SomeoneSubscribesTrigger::KEY, [], []),
+      'email' => $emailStep,
+    ], Automation::STATUS_DRAFT);
+    $secondDraft = $this->createAutomationWithSteps([
+      'trigger' => new Step('trigger', Step::TYPE_TRIGGER, UserRegistrationTrigger::KEY, [], []),
+      'email' => $emailStep,
+    ], Automation::STATUS_DRAFT);
+
+    $this->setUpdatedAt($firstDraft, '2026-06-01 00:00:00');
+    $this->setUpdatedAt($secondDraft, '2026-01-01 00:00:00');
+    verify($this->testee->getLatestDraftIdByTriggerKeysAndAction($triggerKeys, SendEmailAction::KEY))
+      ->equals($firstDraft->getId());
+
+    $this->setUpdatedAt($firstDraft, '2026-01-01 00:00:00');
+    $this->setUpdatedAt($secondDraft, '2026-06-01 00:00:00');
+    verify($this->testee->getLatestDraftIdByTriggerKeysAndAction($triggerKeys, SendEmailAction::KEY))
+      ->equals($secondDraft->getId());
+
+    // Same updated_at falls back to the higher ID
+    $this->setUpdatedAt($firstDraft, '2026-06-01 00:00:00');
+    verify($this->testee->getLatestDraftIdByTriggerKeysAndAction($triggerKeys, SendEmailAction::KEY))
+      ->equals($secondDraft->getId());
+  }
+
+  public function testItIgnoresNonMatchingAutomationsWhenGettingLatestDraftId(): void {
+    $triggerKeys = [SomeoneSubscribesTrigger::KEY, UserRegistrationTrigger::KEY];
+    $triggerStep = new Step('trigger', Step::TYPE_TRIGGER, SomeoneSubscribesTrigger::KEY, [], []);
+    $emailStep = new Step('email', Step::TYPE_ACTION, SendEmailAction::KEY, [], []);
+    $draft = $this->createAutomationWithSteps(['trigger' => $triggerStep, 'email' => $emailStep], Automation::STATUS_DRAFT);
+    $this->setUpdatedAt($draft, '2026-01-01 00:00:00');
+
+    $later = '2026-12-01 00:00:00';
+    $active = $this->createAutomationWithSteps(['trigger' => $triggerStep, 'email' => $emailStep], Automation::STATUS_ACTIVE);
+    $trashed = $this->createAutomationWithSteps(['trigger' => $triggerStep, 'email' => $emailStep], Automation::STATUS_TRASH);
+    $otherTrigger = $this->createAutomationWithSteps([
+      'trigger' => new Step('trigger', Step::TYPE_TRIGGER, 'mailpoet:custom-trigger', [], []),
+      'email' => $emailStep,
+    ], Automation::STATUS_DRAFT);
+    $noEmail = $this->createAutomationWithSteps(['trigger' => $triggerStep, 'email' => $emailStep], Automation::STATUS_DRAFT);
+    $noEmail->setSteps(['trigger' => $triggerStep]);
+    $this->testee->updateAutomation($noEmail);
+    foreach ([$active, $trashed, $otherTrigger, $noEmail] as $automation) {
+      $this->setUpdatedAt($automation, $later);
+    }
+    verify($this->testee->getLatestDraftIdByTriggerKeysAndAction($triggerKeys, SendEmailAction::KEY))
+      ->equals($draft->getId());
+  }
+
   public function testItCanFilterAutomationsByStatus(): void {
     $activeAutomation = $this->createEmptyAutomation('active-automation');
     $activeAutomation->setStatus(Automation::STATUS_ACTIVE);
@@ -371,5 +425,19 @@ class AutomationStorageTest extends \MailPoetTest {
       throw new \RuntimeException("Automation not stored.");
     }
     return $automation;
+  }
+
+  /** @param Step[] $steps */
+  private function createAutomationWithSteps(array $steps, string $status): Automation {
+    $automation = $this->createEmptyAutomation();
+    $automation->setSteps($steps);
+    $automation->setStatus($status);
+    $this->testee->updateAutomation($automation);
+    return $automation;
+  }
+
+  private function setUpdatedAt(Automation $automation, string $updatedAt): void {
+    global $wpdb;
+    $wpdb->update($wpdb->prefix . 'mailpoet_automations', ['updated_at' => $updatedAt], ['id' => $automation->getId()]);
   }
 }

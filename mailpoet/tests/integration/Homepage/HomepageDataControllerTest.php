@@ -3,12 +3,14 @@
 namespace MailPoet\Homepage;
 
 use Codeception\Stub;
+use MailPoet\Automation\Engine\Data\Automation as AutomationData;
 use MailPoet\Entities\NewsletterEntity;
 use MailPoet\Entities\StatisticsUnsubscribeEntity;
 use MailPoet\Entities\SubscriberEntity;
 use MailPoet\Entities\SubscriberSegmentEntity;
 use MailPoet\Services\AuthorizedSenderDomainController;
 use MailPoet\Settings\SettingsController;
+use MailPoet\Test\DataFactories\Automation;
 use MailPoet\Test\DataFactories\Form;
 use MailPoet\Test\DataFactories\Newsletter;
 use MailPoet\Test\DataFactories\Segment;
@@ -127,6 +129,45 @@ class HomepageDataControllerTest extends \MailPoetTest {
     $this->entityManager->flush();
     $productDiscoveryStatus = $this->homepageDataController->getPageData()['productDiscoveryStatus'];
     verify($productDiscoveryStatus['setUpWelcomeCampaign'])->true();
+  }
+
+  public function testItFetchesWelcomeCampaignDraftAutomationId(): void {
+    verify($this->homepageDataController->getPageData()['welcomeCampaignDraftAutomationId'])->null();
+
+    $email = (new Newsletter())->withAutomationType()->create();
+    $draft = (new Automation())
+      ->withSomeoneSubscribesTrigger()
+      ->withSendEmailStep($email)
+      ->withStatus(AutomationData::STATUS_DRAFT)
+      ->create();
+    verify($this->homepageDataController->getPageData()['welcomeCampaignDraftAutomationId'])->equals($draft->getId());
+
+    // No draft link once a welcome campaign is active
+    $activeWelcomeEmail = (new Newsletter())
+      ->withType(NewsletterEntity::TYPE_WELCOME)
+      ->withStatus(NewsletterEntity::STATUS_ACTIVE)
+      ->create();
+    verify($this->homepageDataController->getPageData()['welcomeCampaignDraftAutomationId'])->null();
+
+    $this->entityManager->remove($activeWelcomeEmail);
+    $this->entityManager->flush();
+    (new Automation())
+      ->withSomeoneSubscribesTrigger()
+      ->withSendEmailStep($email)
+      ->withStatusActive()
+      ->create();
+    verify($this->homepageDataController->getPageData()['welcomeCampaignDraftAutomationId'])->null();
+  }
+
+  public function testItDoesntFetchWelcomeCampaignDraftWhenProductDiscoveryDismissed(): void {
+    $email = (new Newsletter())->withAutomationType()->create();
+    (new Automation())
+      ->withSomeoneSubscribesTrigger()
+      ->withSendEmailStep($email)
+      ->withStatus(AutomationData::STATUS_DRAFT)
+      ->create();
+    $this->diContainer->get(SettingsController::class)->set('homepage.product_discovery_dismissed', true);
+    verify($this->homepageDataController->getPageData()['welcomeCampaignDraftAutomationId'])->null();
   }
 
   public function testItFetchesProductDiscoveryStatusSentNewsletters(): void {

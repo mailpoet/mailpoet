@@ -11,6 +11,7 @@ export type TaskListState = {
 export type ProductDiscoveryState = {
   isHidden: boolean;
   tasksStatus: ProductDiscoveryTasksStatus | null;
+  welcomeCampaignDraftAutomationId: number | null;
 };
 
 export type SubscribersCountChange = {
