@@ -77,6 +77,7 @@ class SubscriberPersonalDataEraserTest extends \MailPoetTest {
       ->withSubscribedIp('IP1')
       ->withConfirmedIp('IP2')
       ->withUnconfirmedData('xyz')
+      ->withTimeZone('Europe/Prague')
       ->create();
     $this->eraser->erase('subscriber@for.anon.test');
     $subscriberAfter = $this->subscribersRepository->findOneById($subscriber->getId());
@@ -87,6 +88,7 @@ class SubscriberPersonalDataEraserTest extends \MailPoetTest {
     verify($subscriberAfter->getSubscribedIp())->equals('0.0.0.0');
     verify($subscriberAfter->getConfirmedIp())->equals('0.0.0.0');
     verify($subscriberAfter->getUnconfirmedData())->equals('');
+    verify($subscriberAfter->getTimeZone())->null();
   }
 
   public function testItDeletesSubscriberEmailAddress() {

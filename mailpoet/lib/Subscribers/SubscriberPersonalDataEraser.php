@@ -89,6 +89,10 @@ class SubscriberPersonalDataEraser {
     $subscriber->setSubscribedIp('0.0.0.0');
     $subscriber->setConfirmedIp('0.0.0.0');
     $subscriber->setUnconfirmedData('');
+    $subscriber->setTimeZone(null);
+    $subscriber->setTimeZoneSource(null);
+    $subscriber->setTimeZoneConfidence(null);
+    $subscriber->setTimeZoneUpdatedAt(null);
     $this->entityManager->persist($subscriber);
     $this->entityManager->flush();
   }

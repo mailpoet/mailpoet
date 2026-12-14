@@ -28,6 +28,9 @@ class PrivacyPolicy {
         __('To send you emails, we use the name and email address you provide us. Our site also logs the IP address you used when you signed up for the service to prevent abuse of the system.', 'mailpoet') .
       '</p>' .
       '<p>' .
+        __('We may also store the time zone of your browser when you sign up, confirm or manage your subscription, or check out in our store, and use it or your billing country to send you emails at a suitable local time.', 'mailpoet') .
+      '</p>' .
+      '<p>' .
         Helpers::replaceLinkTags(
           __('This website can send emails through the [link]MailPoet Sending Service[/link]. This service allows us to track opens and clicks on our emails. We use this information to improve the content of our newsletters.', 'mailpoet'),
           'https://www.mailpoet.com/privacy-notice/',
