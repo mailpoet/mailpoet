@@ -110,7 +110,7 @@ export function FreeMailSenderNotice({
               {__('Use recommended sender', 'mailpoet')}
             </Notice.ActionButton>
           )}
-          {!recommendedSender && canAuthenticateSenderDomain(storeDomain) && (
+          {canAuthenticateSenderDomain(storeDomain) && (
             <Notice.ActionButton onClick={() => setIsDomainModalOpen(true)}>
               {__('Authenticate domain', 'mailpoet')}
             </Notice.ActionButton>
