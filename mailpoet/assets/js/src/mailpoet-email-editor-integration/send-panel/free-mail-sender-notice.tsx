@@ -56,7 +56,10 @@ export function FreeMailSenderNotice({
     return null;
   }
 
-  const recommendedSender = getRecommendedSender(storeDomain);
+  const recommendedSender = getRecommendedSender(
+    storeDomain,
+    isAuthorizedDomainRequired,
+  );
   const providerName = getProviderName(extractEmailDomain(senderAddress));
 
   const handleUseRecommendedSender = () => {
@@ -92,7 +95,7 @@ export function FreeMailSenderNotice({
             isAuthorizedDomainRequired
               ? /* translators: %1$s is the sender email provider name, e.g. "Gmail". %2$s is an email address on the site's domain, e.g. "contact@example.com". "Reply-to" is the name of a field below this text. */
                 __(
-                  'MailPoet can’t send this email from %1$s addresses. Use an address on your site’s domain, such as %2$s, and keep your %1$s address as Reply-to.',
+                  'MailPoet can’t send this email from %1$s addresses, because inboxes can’t confirm that you sent it. Use an address on your site’s domain, such as %2$s, and keep your %1$s address as Reply-to.',
                   'mailpoet',
                 )
               : /* translators: %1$s is the sender email provider name, e.g. "Gmail". %2$s is an email address on the site's domain, e.g. "contact@example.com". "Reply-to" is the name of a field below this text. */

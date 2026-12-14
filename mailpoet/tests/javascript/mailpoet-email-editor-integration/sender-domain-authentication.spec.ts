@@ -54,18 +54,25 @@ describe('Sender domain authentication', () => {
     setWindow({
       mailpoet_authorized_emails: ['me@gmail.com', 'hello@verified.com'],
     });
-    expect(getRecommendedSender('verified.com')).to.equal('hello@verified.com');
+    expect(getRecommendedSender('verified.com', false)).to.equal(
+      'hello@verified.com',
+    );
   });
 
   it('recommends a contact address when the whole domain is verified', () => {
     setWindow({ mailpoet_authorized_emails: ['me@gmail.com'] });
-    expect(getRecommendedSender('verified.com')).to.equal(
+    expect(getRecommendedSender('verified.com', false)).to.equal(
       'contact@verified.com',
     );
   });
 
+  it('does not recommend an authorized address when the domain must be verified', () => {
+    setWindow({ mailpoet_authorized_emails: ['hello@example.com'] });
+    expect(getRecommendedSender('example.com', true)).to.equal(null);
+  });
+
   it('recommends nothing when no address on the domain can send', () => {
     setWindow({ mailpoet_authorized_emails: ['me@gmail.com'] });
-    expect(getRecommendedSender('example.com')).to.equal(null);
+    expect(getRecommendedSender('example.com', false)).to.equal(null);
   });
 });

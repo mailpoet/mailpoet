@@ -26,14 +26,18 @@ export function canAuthenticateSenderDomain(domain: string): boolean {
   );
 }
 
-// An address on the domain that can send right away: an authorized one, or any
-// address once the domain is verified.
-export function getRecommendedSender(domain: string): string | null {
+// An address on the domain that can send right away: any address once the domain
+// is verified, or an authorized one when a verified domain isn't required.
+export function getRecommendedSender(
+  domain: string,
+  isVerifiedDomainRequired: boolean,
+): string | null {
+  const isVerified = isVerifiedDomain(domain);
+  if (isVerifiedDomainRequired && !isVerified) {
+    return null;
+  }
   const authorizedEmail = (window.mailpoet_authorized_emails ?? []).find(
     (email) => email.toLowerCase().endsWith(`@${domain}`),
   );
-  return (
-    authorizedEmail ??
-    (isVerifiedDomain(domain) ? getSuggestedSender(domain) : null)
-  );
+  return authorizedEmail ?? (isVerified ? getSuggestedSender(domain) : null);
 }
