@@ -115,7 +115,7 @@ class ManageSubscribersCest {
     $i->login();
     $i->amOnMailPoetPage('Subscribers');
     $i->waitForListingItemsToLoad();
-    $i->clickItemRowActionByItemName($newSubscriberEmail, 'Move to trash');
+    $i->clickItemRowActionByItemName($newSubscriberEmail, 'Trash');
     $i->changeGroupInListingFilter('trash');
     $i->waitForText($newSubscriberEmail);
     $i->clickItemRowActionByItemName($newSubscriberEmail, 'Restore');
@@ -136,9 +136,9 @@ class ManageSubscribersCest {
     $i->login();
     $i->amOnMailPoetPage('Subscribers');
     $i->waitForListingItemsToLoad();
-    $i->clickItemRowActionByItemName($newSubscriberEmail, 'Move to trash');
+    $i->clickItemRowActionByItemName($newSubscriberEmail, 'Trash');
     $i->waitForListingItemsToLoad();
-    $i->clickItemRowActionByItemName($newSubscriberEmail2, 'Move to trash');
+    $i->clickItemRowActionByItemName($newSubscriberEmail2, 'Trash');
     $i->waitForListingItemsToLoad();
     $i->changeGroupInListingFilter('trash');
     $i->waitForListingItemsToLoad();
@@ -164,7 +164,7 @@ class ManageSubscribersCest {
     $i->login();
     $i->amOnMailPoetPage('Subscribers');
     $i->waitForListingItemsToLoad();
-    $i->clickItemRowActionByItemName($newSubscriberEmail, 'Move to trash');
+    $i->clickItemRowActionByItemName($newSubscriberEmail, 'Trash');
 
     $i->changeGroupInListingFilter('trash');
     $i->waitForText($newSubscriberEmail, 20);

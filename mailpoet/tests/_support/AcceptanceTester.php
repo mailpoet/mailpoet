@@ -257,7 +257,7 @@ class AcceptanceTester extends \Codeception\Actor {
     $i = $this;
     $i->clickItemRowActionByItemName($itemName, $moreButtonAction);
     if ($confirmAction) {
-      $i->click($confirmAction);
+      $i->clickModalButton($confirmAction);
     }
   }
 

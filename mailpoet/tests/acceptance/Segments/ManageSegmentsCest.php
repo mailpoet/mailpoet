@@ -140,7 +140,7 @@ class ManageSegmentsCest {
     $i->amOnMailpoetPage('Segments');
 
     $i->wantTo('Trash existing segment');
-    $i->clickWooTableActionInsideMoreButton($segment->getName(), 'Move to trash', 'Trash');
+    $i->clickWooTableActionInsideMoreButton($segment->getName(), 'Trash', 'Trash');
     $i->waitForNoticeAndClose('Segment moved to trash.');
     $i->waitForText('No data to display');
     $i->changeWooTableTab('trash');
@@ -173,7 +173,7 @@ class ManageSegmentsCest {
     $i->amOnMailpoetPage('Segments');
 
     $i->wantTo('Trash and delete existing segment');
-    $i->clickWooTableActionInsideMoreButton($segment1->getName(), 'Move to trash', 'Trash');
+    $i->clickWooTableActionInsideMoreButton($segment1->getName(), 'Trash', 'Trash');
     $i->waitForNoticeAndClose('Segment moved to trash.');
     $i->waitForText('No data to display');
     $i->changeWooTableTab('trash');
@@ -268,7 +268,7 @@ class ManageSegmentsCest {
     $i->login();
     $i->amOnMailpoetPage('Segments');
     $i->waitForText($segmentTitle, 5, '[data-automation-id="mailpoet_dynamic_segment_name_' . $segment->getId() . '"]');
-    $i->clickWooTableActionInsideMoreButton($segmentTitle, 'Move to trash');
+    $i->clickWooTableActionInsideMoreButton($segmentTitle, 'Trash');
     $i->click(['xpath' => '//button[text()="Trash"]']); // confirmation modal, xpath to avoid clicking the Trash tab
     $i->waitForText("Segment '{$segmentTitle}' cannot be deleted because it’s used for '{$subject}' email");
     $i->seeNoJSErrors();

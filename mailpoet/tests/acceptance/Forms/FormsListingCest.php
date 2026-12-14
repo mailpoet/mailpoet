@@ -21,7 +21,7 @@ class FormsListingCest {
     $i->amOnMailpoetPage('Forms');
     $i->waitForText($formName, 5, '[data-automation-id="forms_listing"]');
     $i->seeNoJSErrors();
-    $i->clickItemRowActionByItemName($formName, 'Move to trash');
+    $i->clickItemRowActionByItemName($formName, 'Trash');
     $i->waitForText('No forms were found. Why not create a new one?');
     $i->waitForElementVisible('[data-automation-id="add_new_form"]');
   }

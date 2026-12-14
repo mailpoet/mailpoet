@@ -347,6 +347,13 @@
   padding: $grid-gap 0;
 }
 
+// DataViews keeps every column at least 15ch wide. Let the short Status and
+// Score columns shrink, so the dates are not cut off by the Actions column.
+.mailpoet-subscribers-dataviews
+  .dataviews-view-table__cell-content-wrapper:not(.dataviews-column-primary__media) {
+  min-width: 0;
+}
+
 .mailpoet-subscriber-stats-activity-dataviews {
   .dataviews-wrapper {
     min-height: 240px;

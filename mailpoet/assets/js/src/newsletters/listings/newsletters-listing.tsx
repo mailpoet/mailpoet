@@ -16,7 +16,7 @@ import {
   type SetStateAction,
 } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { __ } from '@wordpress/i18n';
+import { __, _x } from '@wordpress/i18n';
 
 import { MailPoet } from 'mailpoet';
 import { MailerError } from 'notices/mailer-error';
@@ -622,7 +622,8 @@ export function NewslettersListing({
     const list: Action<NewsletterListingItem>[] = [
       {
         id: 'trash',
-        label: __('Move to trash', 'mailpoet'),
+        label: _x('Trash', 'verb', 'mailpoet'),
+        isPrimary: true,
         context: 'list',
         supportsBulk: supportsBulkActions,
         isEligible: () => group !== 'trash',
@@ -633,6 +634,7 @@ export function NewslettersListing({
       {
         id: 'restore',
         label: __('Restore', 'mailpoet'),
+        isPrimary: true,
         context: 'list',
         supportsBulk: supportsBulkActions,
         isEligible: () => group === 'trash',

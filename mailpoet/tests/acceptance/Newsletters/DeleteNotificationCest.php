@@ -19,7 +19,7 @@ class DeleteNotificationCest {
     $i->click('Post Notifications', '[data-automation-id="newsletters_listing_tabs"]');
     //step 3 - Delete Notification
     $i->waitForText($newsletterName);
-    $i->clickItemRowActionByItemName($newsletterName, 'Move to trash');
+    $i->clickItemRowActionByItemName($newsletterName, 'Trash');
     $i->changeGroupInListingFilter('trash');
     $i->waitForText($newsletterName);
   }

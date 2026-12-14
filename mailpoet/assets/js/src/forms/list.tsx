@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { __, _n, sprintf } from '@wordpress/i18n';
+import { __, _n, _x, sprintf } from '@wordpress/i18n';
 import { Notice, TabPanel } from '@wordpress/components';
 import { escapeHTML } from '@wordpress/escape-html';
 import { DataViews, View, Action } from '@wordpress/dataviews';
@@ -260,7 +260,8 @@ function FormListComponent(): JSX.Element {
       },
       {
         id: 'trash',
-        label: __('Move to trash', 'mailpoet'),
+        label: _x('Trash', 'verb', 'mailpoet'),
+        isPrimary: true,
         supportsBulk: false,
         isEligible: (item) => !item.deleted_at,
         callback: (targets) => {
@@ -270,6 +271,7 @@ function FormListComponent(): JSX.Element {
       {
         id: 'restore',
         label: __('Restore', 'mailpoet'),
+        isPrimary: true,
         supportsBulk: false,
         isEligible: (item) => !!item.deleted_at,
         callback: (targets) => {

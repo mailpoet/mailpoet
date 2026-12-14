@@ -26,7 +26,7 @@ class DeleteNotificationHistoryCest {
     $i->click('[data-automation-id="history-' . $postNotification->getId() . '"]');
     //step 3 - Delete Notification
     $i->waitForElement('[data-automation-id="listing_item_' . $postNotificationHistory->getId() . '"]');
-    $i->clickItemRowActionByItemName($newsletterName, 'Move to trash');
+    $i->clickItemRowActionByItemName($newsletterName, 'Trash');
     $i->changeGroupInListingFilter('trash');
     $i->waitForText($newsletterName);
     //step 4 - Restore Notification
@@ -34,7 +34,7 @@ class DeleteNotificationHistoryCest {
     $i->waitForElementNotVisible('[data-automation-id="filters_trash"]');
     $i->waitForText($newsletterName);
     //step 4 - Delete permanently Notification
-    $i->clickItemRowActionByItemName($newsletterName, 'Move to trash');
+    $i->clickItemRowActionByItemName($newsletterName, 'Trash');
     $i->changeGroupInListingFilter('trash');
     $i->waitForText($newsletterName);
     $i->clickItemRowActionByItemName($newsletterName, 'Delete permanently');

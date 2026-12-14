@@ -16,7 +16,7 @@ class FormsDeletingCest {
     $i->amOnMailpoetPage('Forms');
     $i->waitForText($formName);
 
-    $i->clickItemRowActionByItemName($formName, 'Move to trash');
+    $i->clickItemRowActionByItemName($formName, 'Trash');
 
     $i->changeGroupInListingFilter('trash');
 

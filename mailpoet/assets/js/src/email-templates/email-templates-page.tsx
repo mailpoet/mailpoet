@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { DataViews, type Action, type View } from '@wordpress/dataviews';
-import { __, _n, sprintf } from '@wordpress/i18n';
+import { __, _n, _x, sprintf } from '@wordpress/i18n';
 import {
   Button,
   Dropdown,
@@ -531,7 +531,8 @@ export function EmailTemplatesPage() {
       },
       {
         id: 'trash',
-        label: __('Move to trash', 'mailpoet'),
+        label: _x('Trash', 'verb', 'mailpoet'),
+        isPrimary: true,
         isDestructive: true,
         supportsBulk: false,
         isEligible: isActiveSaved,
