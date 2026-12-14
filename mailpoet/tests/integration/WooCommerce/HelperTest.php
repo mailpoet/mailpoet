@@ -128,4 +128,29 @@ class HelperTest extends \MailPoetTest {
     $_REQUEST['instance_id'] = $instanceId; // workaround to make process_admin_options() save the instance data
     $shippingMethod->process_admin_options();
   }
+
+  /**
+   * @dataProvider dataForCheckoutRequests
+   */
+  public function testItRecognizesBlockCheckoutRequests(string $requestUri, bool $expected): void {
+    $originalUri = $_SERVER['REQUEST_URI'] ?? null;
+    $originalGet = $_GET;
+    $_SERVER['REQUEST_URI'] = $requestUri;
+    parse_str((string)wp_parse_url($requestUri, PHP_URL_QUERY), $_GET);
+
+    $result = $this->diContainer->get(Helper::class)->isCheckoutRequest();
+
+    $_SERVER['REQUEST_URI'] = $originalUri;
+    $_GET = $originalGet;
+    $this->assertSame($expected, $result);
+  }
+
+  public static function dataForCheckoutRequests(): array {
+    return [
+      'checkout' => ['/wp-json/wc/store/v1/checkout', true],
+      'batch' => ['/wp-json/wc/store/v1/batch', true],
+      'plain permalinks' => ['/?rest_route=%2Fwc%2Fstore%2Fv1%2Fcheckout', true],
+      'admin REST API' => ['/wp-json/wc/v3/customers', false],
+    ];
+  }
 }
