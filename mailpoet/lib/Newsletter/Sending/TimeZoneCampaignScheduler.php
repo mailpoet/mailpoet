@@ -417,12 +417,8 @@ class TimeZoneCampaignScheduler {
   private function groupSubscribersByTimeZone(array $subscriberIds, string $siteTimeZoneName): array {
     $groups = [];
     foreach (array_chunk($subscriberIds, 1000) as $idsChunk) {
-      $subscribers = $this->subscribersRepository->findBy(['id' => $idsChunk]);
-      foreach ($subscribers as $subscriber) {
-        if (!$subscriber instanceof SubscriberEntity || !$subscriber->getId()) {
-          continue;
-        }
-        $timeZone = SubscriberEntity::sanitizeTimeZone($subscriber->getTimeZone());
+      $timeZones = array_map([SubscriberEntity::class, 'sanitizeTimeZone'], $this->subscribersRepository->getTimeZones($idsChunk));
+      foreach ($timeZones as $subscriberId => $timeZone) {
         $fallbackUsed = $timeZone === null;
         $resolvedTimeZone = $timeZone ?: $siteTimeZoneName;
         $key = $resolvedTimeZone . ':' . (int)$fallbackUsed;
@@ -433,7 +429,7 @@ class TimeZoneCampaignScheduler {
             'subscriberIds' => [],
           ];
         }
-        $groups[$key]['subscriberIds'][] = (int)$subscriber->getId();
+        $groups[$key]['subscriberIds'][] = $subscriberId;
       }
     }
     return $groups;
