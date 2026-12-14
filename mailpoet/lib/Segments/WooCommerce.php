@@ -25,6 +25,15 @@ use MailPoetVendor\Doctrine\DBAL\ParameterType;
 use MailPoetVendor\Doctrine\ORM\EntityManager;
 
 class WooCommerce {
+  /** Sources of subscribers who were added on purpose, not created from an order or a WordPress account. */
+  private const ADDED_ON_PURPOSE_SOURCES = [
+    Source::FORM,
+    Source::IMPORTED,
+    Source::ADMINISTRATOR,
+    Source::API,
+    Source::WOOCOMMERCE_CHECKOUT,
+  ];
+
   /**
    * A trashed subscriber with one of these sources and no WooCommerce flag comes back from the trash
    * on an order or a new account. Customers keep these sources when their account is deleted. Anyone already
@@ -272,6 +281,7 @@ class WooCommerce {
     $lastCheckedOrderId = $lastCheckedOrderId + $batchSize;
     if (!$highestOrderId || $lastCheckedOrderId >= $highestOrderId) {
       $this->insertUsersToSegment();
+      $this->keepSubscribersWithoutListOffSegment();
       // Unmarks former customers, so it runs before the step that takes unmarked ones off the list
       $this->removeOrphanedSubscribers();
       $this->unsubscribeUsersFromSegment();
@@ -591,11 +601,53 @@ class WooCommerce {
     $this->segmentsCountRecalculator->recalculateForSubscribers($subscriberIds);
   }
 
+  /**
+   * With "Subscribe old WooCommerce customers" off, updateStatus() and updateGlobalStatus() unsubscribe customers
+   * who are only on the WooCommerce list. Subscribers who were added on purpose keep their status by staying off it.
+   * An unsubscribed membership would also keep them out of campaigns sent to all subscribers.
+   */
+  private function keepSubscribersWithoutListOffSegment(): void {
+    if ($this->shouldSubscribeOldCustomers()) {
+      return;
+    }
+    $subscribersTable = $this->entityManager->getClassMetadata(SubscriberEntity::class)->getTableName();
+    $subscriberSegmentsTable = $this->entityManager->getClassMetadata(SubscriberSegmentEntity::class)->getTableName();
+    $memberships = "
+      FROM {$subscriberSegmentsTable} mpss
+      JOIN {$subscribersTable} mps ON mpss.subscriber_id = mps.id
+      LEFT JOIN {$subscriberSegmentsTable} otherMpss ON otherMpss.subscriber_id = mps.id AND otherMpss.segment_id != mpss.segment_id
+      WHERE mpss.segment_id = :segmentId
+        AND mpss.status = :subscribedStatus
+        AND otherMpss.id IS NULL
+        AND mps.confirmed_at IS NULL
+        AND mps.confirmed_ip IS NULL
+        AND mps.status NOT IN (:excludedStatuses)
+        AND mps.source IN (:sources)
+    ";
+    $params = [
+      'segmentId' => $this->segmentsRepository->getWooCommerceSegment()->getId(),
+      'subscribedStatus' => SubscriberEntity::STATUS_SUBSCRIBED,
+      'excludedStatuses' => [SubscriberEntity::STATUS_UNSUBSCRIBED, SubscriberEntity::STATUS_UNCONFIRMED],
+      'sources' => self::ADDED_ON_PURPOSE_SOURCES,
+    ];
+    $types = [
+      'segmentId' => ParameterType::INTEGER,
+      'excludedStatuses' => ArrayParameterType::STRING,
+      'sources' => ArrayParameterType::STRING,
+    ];
+
+    $subscriberIds = $this->connection->executeQuery("SELECT mps.id {$memberships}", $params, $types)->fetchFirstColumn();
+    $this->connection->executeStatement("DELETE mpss {$memberships}", $params, $types);
+    $this->segmentsCountRecalculator->recalculateForSubscribers(array_map(function ($id): int {
+      return is_numeric($id) ? (int)$id : 0;
+    }, $subscriberIds));
+  }
+
   private function updateGlobalStatus(): void {
     $subscribersTable = $this->entityManager->getClassMetadata(SubscriberEntity::class)->getTableName();
     $subscriberSegmentsTable = $this->entityManager->getClassMetadata(SubscriberSegmentEntity::class)->getTableName();
     $wcSegment = $this->segmentsRepository->getWooCommerceSegment();
-    // Set global status unsubscribed to all woocommerce users without any segment
+    // Set global status unsubscribed to woocommerce users without an email, they are never on the segment
     $this->connection->executeQuery(
       "
       UPDATE {$subscribersTable} mps
@@ -603,6 +655,7 @@ class WooCommerce {
       SET mps.status = :statusUnsubscribed
       WHERE mpss.id IS NULL
         AND mps.is_woocommerce_user = 1
+        AND (mps.email = '' OR mps.email IS NULL)
     ",
       ['statusUnsubscribed' => SubscriberEntity::STATUS_UNSUBSCRIBED],
       ['statusUnsubscribed' => ParameterType::INTEGER]
@@ -738,13 +791,12 @@ class WooCommerce {
     $this->connection->executeQuery("DROP TABLE {$tmpEmailsTableName}");
   }
 
+  private function shouldSubscribeOldCustomers(): bool {
+    return $this->settings->get('mailpoet_subscribe_old_woocommerce_customers.enabled', false) === '1';
+  }
+
   private function updateStatus(): void {
-    $subscribeOldCustomers = $this->settings->get('mailpoet_subscribe_old_woocommerce_customers.enabled', false);
-    if ($subscribeOldCustomers !== "1") {
-      $status = SubscriberEntity::STATUS_UNSUBSCRIBED;
-    } else {
-      $status = SubscriberEntity::STATUS_SUBSCRIBED;
-    }
+    $status = $this->shouldSubscribeOldCustomers() ? SubscriberEntity::STATUS_SUBSCRIBED : SubscriberEntity::STATUS_UNSUBSCRIBED;
     $subscribersTable = $this->entityManager->getClassMetadata(SubscriberEntity::class)->getTableName();
     $subscriberSegmentsTable = $this->entityManager->getClassMetadata(SubscriberSegmentEntity::class)->getTableName();
     $wcSegment = $this->segmentsRepository->getWooCommerceSegment();
