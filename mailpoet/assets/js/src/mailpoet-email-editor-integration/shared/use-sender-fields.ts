@@ -29,6 +29,7 @@ export type UseSenderFields = {
   isSenderAddressAuthorized: boolean;
   showSenderDomainWarning: boolean;
   isPartiallyVerifiedDomain: boolean;
+  isAuthorizedDomainRequired: boolean;
   setSenderName: (value: string) => void;
   setSenderAddress: (value: string) => void;
   setReplyToName: (value: string) => void;
@@ -342,6 +343,7 @@ export function useSenderFields(): UseSenderFields {
     isSenderAddressAuthorized,
     showSenderDomainWarning,
     isPartiallyVerifiedDomain,
+    isAuthorizedDomainRequired: isAuthorizedDomainRequired(),
     setSenderName,
     setSenderAddress,
     setReplyToName,
