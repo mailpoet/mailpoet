@@ -428,6 +428,15 @@ class Shortcodes {
       $shortcodes,
       ($contentSource) ? $contentSource : $content
     );
+    $content = (string)$content;
+    // Only the HTML part is parsed as markup; the subject and text parts never are.
+    if ($part === PlaceholderCollector::PART_HTML) {
+      $content = $this->removeDisallowedUrls($content, $shortcodes, $processedShortcodes);
+    }
+    $shortcodesInsideTags = $part === PlaceholderCollector::PART_HTML ? $this->findShortcodesInsideTags($content, $shortcodes) : [];
+    $insideTagCounts = array_count_values(array_map(function (int $index) use ($shortcodes): string {
+      return $shortcodes[$index];
+    }, $shortcodesInsideTags));
     $placeholders = [];
     foreach ($processedShortcodes as $index => $processedShortcode) {
       $processedShortcode = (string)$processedShortcode;
@@ -435,18 +444,16 @@ class Shortcodes {
       // A shortcode value may be markup (e.g. [site:homepage_link]), so it is converted for the plain-text parts.
       if ($part === PlaceholderCollector::PART_SUBJECT) {
         $placeholders[] = $collector->addSubjectTextFromHtml($processedShortcode, $token);
-      } elseif ($part === PlaceholderCollector::PART_HTML) {
+      } elseif ($part === PlaceholderCollector::PART_TEXT) {
+        $placeholders[] = $collector->addTextFromHtml($processedShortcode, $token);
+      } elseif (substr_count($content, $token) > ($insideTagCounts[$token] ?? 0)) {
         $placeholders[] = $collector->addHtml($processedShortcode, $token);
       } else {
-        $placeholders[] = $collector->addTextFromHtml($processedShortcode, $token);
+        // Every occurrence is inside a tag or was removed with its URL, so no placeholder is
+        // issued: the sending service rejects a substitution that the template does not use.
+        $placeholders[] = $token;
       }
     }
-    $content = (string)$content;
-    // Only the HTML part is parsed as markup; the subject and text parts never are.
-    if ($part === PlaceholderCollector::PART_HTML) {
-      $content = $this->removeDisallowedUrls($content, $shortcodes, $processedShortcodes);
-    }
-    $shortcodesInsideTags = $part === PlaceholderCollector::PART_HTML ? $this->findShortcodesInsideTags($content, $shortcodes) : [];
     return $this->replaceOccurrences($content, $shortcodes, $placeholders, $shortcodesInsideTags, function (int $index) use ($collector, $processedShortcodes, $shortcodes): string {
       return $collector->addHtmlAttribute((string)$processedShortcodes[$index], $shortcodes[$index]);
     });

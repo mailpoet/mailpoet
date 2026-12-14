@@ -717,6 +717,30 @@ class NewsletterTest extends \MailPoetTest {
     $this->assertSame($fullNewsletter['body']['text'], strtr($template['body']['text'], $substitutions['text']));
   }
 
+  public function testItSendsNoUnusedHtmlSubstitutionForShortcodesOutsideBodyTextInTemplatedBatch(): void {
+    // The sending service rejects a batch with a substitution that its template does not use.
+    $newsletterTask = Stub::copy($this->newsletterTask, ['trackingEnabled' => false]);
+    $this->sendingQueueEntity->setNewsletterRenderedSubject('Newsletter');
+    $this->sendingQueueEntity->setNewsletterRenderedBody([
+      'html' => '<img alt="[subscriber:firstname | default:there]" />'
+        . '<a href="[link:subscription_unsubscribe_url]">Unsubscribe</a>'
+        . '<a href="javascript:[subscriber:lastname | default:x]">Removed</a>',
+      'text' => 'Newsletter',
+    ]);
+    $this->sendingQueuesRepository->flush();
+
+    $templatedNewsletter = $newsletterTask->prepareNewsletterForTemplatedSending($this->newsletter, $this->subscriber, $this->sendingQueueEntity);
+
+    $html = $templatedNewsletter['newsletter']['body']['html'];
+    $substitutions = $templatedNewsletter['substitutions']['html'];
+    $this->assertCount(2, $substitutions);
+    foreach (array_keys($substitutions) as $placeholder) {
+      $this->assertStringContainsString($placeholder, $html);
+    }
+    $fullNewsletter = $newsletterTask->prepareNewsletterForSending($this->newsletter, $this->subscriber, $this->sendingQueueEntity);
+    $this->assertSame($fullNewsletter['body']['html'], strtr($html, $substitutions));
+  }
+
   public function testItDeduplicatesRepeatedTrackedLinksIntoSingleHtmlPlaceholder(): void {
     $this->newsletterTask->trackingEnabled = true;
     $repeatedLink = Links::DATA_TAG_CLICK . '-abcdef123456';
