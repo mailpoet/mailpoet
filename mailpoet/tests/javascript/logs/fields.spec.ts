@@ -2,7 +2,6 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import apiFetch from '@wordpress/api-fetch';
 import {
-  formatCreatedAt,
   getLogActions,
   getLogFieldDefinitions,
   getLogDisplayMessage,
@@ -20,8 +19,16 @@ describe('logs fields', () => {
   });
 
   it('does not render Invalid date for null created_at values', () => {
-    expect(formatCreatedAt(null)).to.equal('—');
-    expect(formatCreatedAt(null)).not.to.equal('Invalid date');
+    const createdAt = getLogFields(new Set()).find(
+      (field) => field.id === 'created_at',
+    );
+    const html = renderToStaticMarkup(
+      createElement(createdAt.render, {
+        item: { created_at: null } as LogListingItem,
+        field: createdAt,
+      } as never),
+    );
+    expect(html).to.equal('<span class="mailpoet-logs-min-width">—</span>');
   });
 
   it('enables native filters and sorting on the supported columns', () => {

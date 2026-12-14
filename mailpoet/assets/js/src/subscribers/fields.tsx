@@ -3,6 +3,8 @@ import { __ } from '@wordpress/i18n';
 import type { Field } from '@wordpress/dataviews';
 import { MailPoet } from 'mailpoet';
 import { SegmentTags, SubscriberTags } from 'common';
+import { compactDateFormat } from 'common/dataviews/date-field';
+import { ListingDate } from 'common/listings/listing-date';
 import { Badge } from 'common/listings/newsletter-stats/badge';
 import { ListingsEngagementScore } from './listings-engagement-score';
 import type { Segment, Subscriber } from './api';
@@ -111,13 +113,7 @@ export function subscribedSegments(subscriber: Subscriber): Segment[] {
 
 function dateTime(value: string | null): JSX.Element | null {
   if (!value) return null;
-  return (
-    <>
-      {MailPoet.Date.short(value)}
-      <br />
-      {MailPoet.Date.time(value)}
-    </>
-  );
+  return <ListingDate date={value} />;
 }
 
 export function getSubscriberFields(
@@ -259,31 +255,35 @@ export function getSubscriberFields(
     ...statisticsFields,
     {
       id: 'last_subscribed_at',
-      label: __('Subscribed on', 'mailpoet'),
+      // translators: column with the date when the person subscribed
+      label: __('Subscribed', 'mailpoet'),
       type: 'date',
+      ...compactDateFormat,
       enableSorting: true,
       enableGlobalSearch: false,
       filterBy: DATE_OPERATORS,
-      render: ({ item }) => <span>{dateTime(item.last_subscribed_at)}</span>,
+      render: ({ item }) => dateTime(item.last_subscribed_at),
     },
     {
       id: 'unsubscribed_at',
-      label: __('Unsubscribed on', 'mailpoet'),
+      // translators: column with the date when the person unsubscribed
+      label: __('Unsubscribed', 'mailpoet'),
       type: 'date',
       // The server reads this from the unsubscribe records, so it can't sort or filter by it.
       enableSorting: false,
       enableGlobalSearch: false,
       filterBy: false,
-      render: ({ item }) => <span>{dateTime(item.unsubscribed_at)}</span>,
+      render: ({ item }) => dateTime(item.unsubscribed_at),
     },
     {
       id: 'created_at',
-      label: __('Created on', 'mailpoet'),
+      label: __('Created', 'mailpoet'),
       type: 'date',
+      ...compactDateFormat,
       enableSorting: true,
       enableGlobalSearch: false,
       filterBy: DATE_OPERATORS,
-      render: ({ item }) => <span>{dateTime(item.created_at)}</span>,
+      render: ({ item }) => dateTime(item.created_at),
     },
   ];
 }

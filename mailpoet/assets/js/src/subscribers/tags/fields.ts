@@ -1,8 +1,9 @@
 import { __, sprintf } from '@wordpress/i18n';
 import { createElement } from 'react';
 import type { Field } from '@wordpress/dataviews';
+import { compactDateFormat } from 'common/dataviews/date-field';
+import { ListingDate } from 'common/listings/listing-date';
 import type { SubscriberCountBucket, Tag } from './types';
-import { MailPoetDate } from '../../date';
 import { getSubscribersListingUrl } from './api';
 
 const baseListFields: Field<Tag>[] = [
@@ -46,17 +47,14 @@ const baseListFields: Field<Tag>[] = [
     id: 'created_at',
     label: __('Created', 'mailpoet'),
     type: 'date',
+    ...compactDateFormat,
     enableSorting: true,
     enableGlobalSearch: false,
     filterBy: { operators: ['on', 'beforeInc', 'afterInc', 'between'] },
     render: ({ item }) =>
-      createElement(
-        'span',
-        null,
-        item.created_at
-          ? MailPoetDate.format(item.created_at, { format: 'M j, Y' })
-          : '',
-      ),
+      item.created_at
+        ? createElement(ListingDate, { date: item.created_at })
+        : null,
   },
 ];
 

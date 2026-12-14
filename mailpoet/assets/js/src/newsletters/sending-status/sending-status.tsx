@@ -162,7 +162,7 @@ function buildFields(
       : []),
     {
       id: 'error',
-      label: __('Failure reason (if applicable)', 'mailpoet'),
+      label: __('Failure reason', 'mailpoet'),
       enableSorting: false,
       enableGlobalSearch: false,
       render: ({ item }) => (

@@ -1,7 +1,8 @@
 import { createElement } from 'react';
 import { __ } from '@wordpress/i18n';
 import type { Field } from '@wordpress/dataviews';
-import { MailPoet } from 'mailpoet';
+import { compactDateFormat } from 'common/dataviews/date-field';
+import { ListingDate } from 'common/listings/listing-date';
 import { SegmentTags } from 'common/tag/tags';
 import type { FormListingItem } from './api';
 import { FormStatusToggle } from './status-toggle';
@@ -38,15 +39,7 @@ function renderDateTime(value: string | null): JSX.Element {
   if (!value) {
     return createElement('span', null, '—');
   }
-  const date = MailPoet.Date.short(value);
-  const time = MailPoet.Date.time(value);
-  return createElement(
-    'span',
-    null,
-    createElement('span', null, date),
-    createElement('br', null),
-    createElement('span', null, time),
-  );
+  return createElement(ListingDate, { date: value });
 }
 
 // The lists the Lists column shows, including those in the trash.
@@ -117,8 +110,9 @@ export const listFields: Field<FormListingItem>[] = [
   },
   {
     id: 'created_at',
-    label: __('Created date', 'mailpoet'),
+    label: __('Created', 'mailpoet'),
     type: 'date',
+    ...compactDateFormat,
     enableSorting: true,
     enableGlobalSearch: false,
     filterBy: { operators: ['on', 'beforeInc', 'afterInc', 'between'] },
@@ -126,8 +120,9 @@ export const listFields: Field<FormListingItem>[] = [
   },
   {
     id: 'updated_at',
-    label: __('Modified date', 'mailpoet'),
+    label: __('Modified', 'mailpoet'),
     type: 'date',
+    ...compactDateFormat,
     enableSorting: true,
     enableGlobalSearch: false,
     filterBy: { operators: ['on', 'beforeInc', 'afterInc', 'between'] },

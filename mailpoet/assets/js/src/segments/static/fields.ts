@@ -2,6 +2,8 @@ import { createElement } from 'react';
 import { __ } from '@wordpress/i18n';
 import type { Field } from '@wordpress/dataviews';
 import { MailPoet } from 'mailpoet';
+import { compactDateFormat } from 'common/dataviews/date-field';
+import { ListingDate } from 'common/listings/listing-date';
 import { ListingsEngagementScore } from 'subscribers/listings-engagement-score';
 import type { SegmentListingItem } from './api';
 
@@ -17,13 +19,7 @@ function count(item: SegmentListingItem, status: string): JSX.Element {
 
 function dateTime(value: string | null): JSX.Element {
   if (!value) return createElement('span', null, '—');
-  return createElement(
-    'span',
-    null,
-    createElement('span', null, MailPoet.Date.short(value)),
-    createElement('br', null),
-    createElement('span', null, MailPoet.Date.time(value)),
-  );
+  return createElement(ListingDate, { date: value });
 }
 
 const engagementScoreFields: Field<SegmentListingItem>[] = MailPoet
@@ -143,8 +139,9 @@ export const segmentFields: Field<SegmentListingItem>[] = [
   },
   {
     id: 'created_at',
-    label: MailPoet.I18n.t('createdOn'),
+    label: __('Created', 'mailpoet'),
     type: 'date',
+    ...compactDateFormat,
     enableSorting: true,
     enableGlobalSearch: false,
     filterBy: {

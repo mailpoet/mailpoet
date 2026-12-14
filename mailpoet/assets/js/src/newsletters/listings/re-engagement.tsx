@@ -6,6 +6,7 @@ import ReactStringReplace from 'react-string-replace';
 import type { Action, Field } from '@wordpress/dataviews';
 
 import { MailPoet } from 'mailpoet';
+import { ListingDate } from 'common/listings/listing-date';
 import { Toggle } from 'common/form/toggle/toggle';
 import { FilterSegmentTag, SegmentTags } from 'common/tag/tags';
 import { ScheduledIcon } from 'common/listings/newsletter-status';
@@ -210,19 +211,12 @@ function buildFields(
     },
     {
       id: 'updated_at',
-      label: __('Last modified', 'mailpoet'),
-      header: __('Last modified on', 'mailpoet'),
+      label: __('Modified', 'mailpoet'),
       type: 'datetime',
       enableSorting: true,
       enableGlobalSearch: false,
       render: ({ item }) =>
-        item.updated_at ? (
-          <>
-            {MailPoet.Date.short(item.updated_at)}
-            <br />
-            {MailPoet.Date.time(item.updated_at)}
-          </>
-        ) : null,
+        item.updated_at ? <ListingDate date={item.updated_at} /> : null,
     },
     activationSegmentsField,
   ];

@@ -12,6 +12,7 @@ export {
   persistDataViewsPreference,
   usePersistedDataViewsPreference,
 } from './preferences';
+export { compactDateFormat } from './date-field';
 export { useShowFiltersWhenActive } from './use-show-filters-when-active';
 export {
   hasActiveFilter,

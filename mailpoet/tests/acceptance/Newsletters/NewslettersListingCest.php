@@ -48,7 +48,7 @@ class NewslettersListingCest {
     $middle = $this->createNewsletterWithDates('Created second, edited first', '2026-02-01 10:00:00', '2026-01-15 10:00:00');
     $newest = $this->createNewsletterWithDates('Created last, edited second', '2026-03-01 10:00:00', '2026-02-15 10:00:00');
 
-    $i->wantTo('Sort newsletters by Date created, oldest first');
+    $i->wantTo('Sort newsletters by Created, oldest first');
     $i->login();
     $i->amOnPage('/wp-admin/admin.php?page=mailpoet-newsletters#/standard/sort_by[created_at]/sort_order[asc]');
     $i->waitForListingItemsToLoad();
@@ -57,16 +57,16 @@ class NewslettersListingCest {
       $this->grabListedNewsletterIds($i)
     );
 
-    $i->wantTo('See Date created selected and Last modified offered in Sort by');
+    $i->wantTo('See Created selected and Modified offered in Sort by');
     $i->click(['xpath' => '//button[@aria-label="View options"]']);
     $sortBy = ['xpath' => '//*[@role="combobox"][@aria-labelledby=//label[normalize-space(.)="Sort by"]/@id]'];
     $i->waitForElementVisible($sortBy);
-    $i->see('Date created', $sortBy);
+    $i->see('Created', $sortBy);
     $i->click($sortBy);
-    $i->waitForElementVisible(['xpath' => '//*[@role="listbox"]//*[@role="option"][normalize-space(.)="Last modified"]']);
+    $i->waitForElementVisible(['xpath' => '//*[@role="listbox"]//*[@role="option"][normalize-space(.)="Modified"]']);
     $i->pressKey('body', WebDriverKeys::ESCAPE);
 
-    $i->wantTo('Sort newsletters by Last modified, newest first');
+    $i->wantTo('Sort newsletters by Modified, newest first');
     $i->amOnPage('/wp-admin/admin.php?page=mailpoet-newsletters#/standard/sort_by[updated_at]/sort_order[desc]');
     $i->reloadPage();
     $i->waitForListingItemsToLoad();
@@ -362,11 +362,11 @@ class NewslettersListingCest {
     $i->amOnPage('/wp-admin/admin.php?page=mailpoet-newsletters#/standard/filter[sent_to=2026-01-14]');
     $i->waitForElement('[data-automation-id="listing_item_' . $early->getId() . '"]');
     $i->dontSeeElement('[data-automation-id="listing_item_' . $edge->getId() . '"]');
-    $i->waitForElement(['xpath' => '//*[contains(@class, "dataviews-filters__summary-chip-container")][contains(., "Date sent")][contains(., "is before:")]']);
+    $i->waitForElement(['xpath' => '//*[contains(@class, "dataviews-filters__summary-chip-container")][contains(., "Sent")][contains(., "is before:")]']);
 
     $i->reloadPage();
     $i->waitForElement('[data-automation-id="listing_item_' . $early->getId() . '"]');
-    $i->waitForElement(['xpath' => '//*[contains(@class, "dataviews-filters__summary-chip-container")][contains(., "Date sent")][contains(., "is before:")]']);
+    $i->waitForElement(['xpath' => '//*[contains(@class, "dataviews-filters__summary-chip-container")][contains(., "Sent")][contains(., "is before:")]']);
     $i->waitForHashFilterValue('sent_to', '2026-01-14');
     $i->dontSeeElement('[data-automation-id="listing_item_' . $edge->getId() . '"]');
   }
@@ -381,7 +381,7 @@ class NewslettersListingCest {
     $addFilter = ['xpath' => '//button[@aria-label="Add filter" or normalize-space(.)="Add filter"]'];
     $i->waitForElementClickable($addFilter);
     $i->click($addFilter);
-    $i->click(['xpath' => '//*[@role="menuitem"][contains(normalize-space(.), "Date sent")]']);
+    $i->click(['xpath' => '//*[@role="menuitem"][contains(normalize-space(.), "Sent")]']);
     $i->waitForJS('var select = document.querySelector(".dataviews-filters__summary-operators-filter-select [role=combobox]"); return !!select && select.textContent.trim() === "Between (inc)";', 10);
   }
 
@@ -406,7 +406,7 @@ class NewslettersListingCest {
     $i->login();
     $i->amOnPage('/wp-admin/admin.php?page=mailpoet-newsletters#/notification/history/' . $parent->getId() . '/filter[sent_from=2026-01-01&sent_to=2026-01-31]');
     $i->waitForElement('[data-automation-id="listing_item_' . $january->getId() . '"]');
-    $i->waitForElement($this->filterChip('Sent on'));
+    $i->waitForElement($this->filterChip('Sent'));
     $i->dontSeeElement('[data-automation-id="listing_item_' . $march->getId() . '"]');
   }
 
@@ -431,7 +431,7 @@ class NewslettersListingCest {
     $i->login();
     $i->amOnPage('/wp-admin/admin.php?page=mailpoet-newsletters#/notification/history/' . $parent->getId() . '/filter[sent_from=2026-01-10&sent_to=2026-01-10]');
     $i->waitForElement('[data-automation-id="listing_item_' . $day->getId() . '"]');
-    $i->waitForElement(['xpath' => '//*[contains(@class, "dataviews-filters__summary-chip-container")][contains(., "Sent on")][contains(., "is:")]']);
+    $i->waitForElement(['xpath' => '//*[contains(@class, "dataviews-filters__summary-chip-container")][contains(., "Sent")][contains(., "is:")]']);
     $i->dontSeeElement(['xpath' => '//*[contains(@class, "dataviews-filters__summary-chip-container")][contains(., "or after") or contains(., "between")]']);
     $i->dontSeeElement('[data-automation-id="listing_item_' . $other->getId() . '"]');
   }
