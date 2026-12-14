@@ -14,6 +14,7 @@ use MailPoet\Newsletter\Sending\ScheduledTasksRepository;
 use MailPoet\Newsletter\Sending\ScheduledTaskSubscribersRepository;
 use MailPoet\Newsletter\Sending\SendingQueuesRepository;
 use MailPoet\Newsletter\Sending\TimeZoneCampaignScheduler;
+use MailPoet\Subscribers\BillingCountryTimeZoneResolver;
 use MailPoet\Test\DataFactories\Newsletter as NewsletterFactory;
 use MailPoet\Test\DataFactories\NewsletterOption;
 use MailPoet\Test\DataFactories\ScheduledTask as ScheduledTaskFactory;
@@ -78,6 +79,37 @@ class TimeZoneCampaignSchedulerTest extends \MailPoetTest {
     verify($perTimezone['America/New_York'] ?? 0)->equals(1);
     verify($perTimezone['Europe/Bratislava'] ?? 0)->equals(2);
     verify($totalSubscribers)->equals(3);
+  }
+
+  public function testItUsesTheBillingCountryOnlyForSubscribersWithoutATimeZone(): void {
+    $segment = (new SegmentFactory())->create();
+    $known = (new SubscriberFactory())->withSegments([$segment])->withTimeZone('America/New_York')->create();
+    $customer = (new SubscriberFactory())->withSegments([$segment])->create();
+    (new SubscriberFactory())->withSegments([$segment])->create();
+    $newsletter = (new NewsletterFactory())->withDefaultBody()->withSegments([$segment])->create();
+    $this->createTimeZoneScheduleOptions($newsletter, $this->getUtcDate('+3 days'), '12:00:00');
+    $resolver = Stub::make(BillingCountryTimeZoneResolver::class, [
+      'getTimeZones' => function (array $subscriberIds) use ($known, $customer): array {
+        return array_intersect_key(
+          [(int)$known->getId() => 'Asia/Tokyo', (int)$customer->getId() => 'Asia/Tokyo'],
+          array_flip($subscriberIds)
+        );
+      },
+    ]);
+
+    $this->getScheduler(false, 'Europe/Bratislava', $resolver)->schedule($newsletter);
+
+    $batches = [];
+    foreach ($this->diContainer->get(SendingQueuesRepository::class)->findBy(['newsletter' => $newsletter]) as $queue) {
+      $meta = $queue->getMeta() ?? [];
+      $batches[$meta[TimeZoneCampaignScheduler::META_GROUP_TIMEZONE]] = [$queue->getCountTotal(), $meta[TimeZoneCampaignScheduler::META_FALLBACK_USED]];
+    }
+    ksort($batches);
+    $this->assertSame([
+      'America/New_York' => [1, false],
+      'Asia/Tokyo' => [1, false],
+      'Europe/Bratislava' => [1, true],
+    ], $batches);
   }
 
   public function testItReplacesExistingWebsiteTimeQueueWhenSchedulingByTimeZone(): void {
@@ -547,8 +579,13 @@ class TimeZoneCampaignSchedulerTest extends \MailPoetTest {
     return $dateTime->setTime((int)$dateTime->format('H'), $rounded, 0);
   }
 
-  private function getScheduler(bool $restricted = false, string $siteTimeZone = 'Europe/Bratislava'): TimeZoneCampaignScheduler {
+  private function getScheduler(
+    bool $restricted = false,
+    string $siteTimeZone = 'Europe/Bratislava',
+    ?BillingCountryTimeZoneResolver $billingCountryTimeZoneResolver = null
+  ): TimeZoneCampaignScheduler {
     return $this->getServiceWithOverrides(TimeZoneCampaignScheduler::class, [
+      'billingCountryTimeZoneResolver' => $billingCountryTimeZoneResolver ?? $this->diContainer->get(BillingCountryTimeZoneResolver::class),
       'capabilitiesManager' => Stub::makeEmpty(CapabilitiesManager::class, [
         'getCapability' => new Capability('sendByTimezone', Capability::TYPE_BOOLEAN, $restricted),
       ]),
