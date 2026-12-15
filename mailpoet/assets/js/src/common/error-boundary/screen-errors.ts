@@ -24,7 +24,9 @@ export function getLastScreenError(win: Window = window): string | null {
       win.localStorage.getItem(storageKey) ?? 'null',
     ) as SavedError | null;
     return saved?.error
-      ? `${saved.time} on ${saved.page || 'unknown page'}: ${saved.error}`
+      ? `${saved.time.replace('T', ' ').slice(0, 19)} UTC on ${
+          saved.page || 'unknown page'
+        }: ${saved.error}`
       : null;
   } catch {
     return null;
