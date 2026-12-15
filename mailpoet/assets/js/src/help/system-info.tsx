@@ -1,6 +1,7 @@
 import { MailPoet } from 'mailpoet';
 import _ from 'underscore';
 import { CopyToClipboardButton } from 'common/button/copy-to-clipboard-button';
+import { getLastScreenError } from 'common/error-boundary/screen-errors';
 
 function handleFocus(event) {
   event.target.select();
@@ -31,7 +32,14 @@ function printData(data: Record<string, string> | undefined, id: string) {
 export function SystemInfo() {
   const id = 'mailpoet-system-info';
 
-  const systemInfoData = window.systemInfoData;
+  const lastScreenError = getLastScreenError();
+  const systemInfoData =
+    window.systemInfoData && lastScreenError
+      ? {
+          ...window.systemInfoData,
+          'Last screen error in this browser': lastScreenError,
+        }
+      : window.systemInfoData;
   return (
     <>
       <div className="mailpoet_notice notice inline">
