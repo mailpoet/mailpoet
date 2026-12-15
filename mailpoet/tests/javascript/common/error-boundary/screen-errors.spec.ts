@@ -1,0 +1,53 @@
+import { JSDOM } from 'jsdom';
+import {
+  getLastScreenError,
+  keepScriptErrors,
+  saveScreenError,
+} from '../../../../assets/js/src/common/error-boundary/screen-errors';
+
+const scriptsUrl =
+  'https://example.com/wp-content/plugins/mailpoet/assets/dist/js/';
+
+describe('screen errors', () => {
+  let dom: JSDOM;
+  let win: Window;
+
+  beforeEach(() => {
+    dom = new JSDOM('<!doctype html><body></body>', {
+      url: 'https://example.com/wp-admin/admin.php?page=mailpoet-newsletters&id=5',
+    });
+    win = dom.window as unknown as Window;
+  });
+
+  afterEach(() => {
+    dom.window.close();
+  });
+
+  it('keeps the last error with the page it happened on', () => {
+    saveScreenError('TypeError: first', win);
+    saveScreenError('TypeError: second', win);
+
+    const lastError = getLastScreenError(win);
+    expect(lastError).to.contain('on mailpoet-newsletters: TypeError: second');
+    expect(lastError).not.to.contain('id=5');
+  });
+
+  it('keeps errors from MailPoet scripts only', () => {
+    keepScriptErrors(scriptsUrl, win);
+    const JsdomErrorEvent = dom.window.ErrorEvent as typeof ErrorEvent;
+    const dispatch = (filename: string, message: string) =>
+      win.dispatchEvent(
+        new JsdomErrorEvent('error', { filename, message, lineno: 7 }),
+      );
+
+    dispatch(
+      `${scriptsUrl}admin.js?ver=5.48.0`,
+      'ReferenceError: x is not defined',
+    );
+    dispatch('chrome-extension://abc/content.js', 'Extension error');
+
+    const lastError = getLastScreenError(win);
+    expect(lastError).to.contain('ReferenceError: x is not defined');
+    expect(lastError).to.contain('admin.js?ver=5.48.0:7');
+  });
+});

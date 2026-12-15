@@ -1,5 +1,6 @@
 import { Component, Children, ReactNode } from 'react';
 import { getComponentDisplayName } from './utils';
+import { saveScreenError } from './screen-errors';
 
 type ErrorBoundaryState = {
   hasError: boolean;
@@ -33,7 +34,8 @@ export class ErrorBoundary extends Component<
   }
 
   componentDidCatch() {
-    // Error details are captured via getDerivedStateFromError
+    // getDerivedStateFromError has already put the error details into the state
+    saveScreenError(this.state.error ?? '');
   }
 
   render() {
