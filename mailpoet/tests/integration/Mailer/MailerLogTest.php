@@ -317,6 +317,16 @@ class MailerLogTest extends \MailPoetTest {
     );
   }
 
+  public function testItLogsTransactionalEmailSendingErrorWithoutAddresses() {
+    MailerLog::processTransactionalEmailError(MailerError::OPERATION_SEND, 'Recipient jane@example.com rejected', 'smtp_550');
+    MailerLog::processTransactionalEmailError(MailerError::OPERATION_SEND, 'Recipient jane@example.com rejected', 'smtp_550');
+
+    $logs = $this->entityManager->getRepository(LogEntity::class)->findAll();
+    verify(array_map(function (LogEntity $log) {
+      return [$log->getRawMessage(), $log->getLevel()];
+    }, $logs))->equals([['Sending a confirmation email failed: Recipient j***@e***.com rejected', 400]]);
+  }
+
   public function testItSkipsTransactionalEmailSendingErrorWhenLastLoggedIsWithinIgnoreThreshold() {
     $mailerLog = MailerLog::createMailerLog();
     $almostTwoMinutesAgo = time() - 110;
@@ -353,8 +363,9 @@ class MailerLogTest extends \MailPoetTest {
     verify($mailerLog['transactional_email_error_count'])->null();
     verify(MailerLog::isSendingPaused())->true();
     $logs = $this->entityManager->getRepository(LogEntity::class)->findAll();
-    $this->assertInstanceOf(LogEntity::class, $logs[0]);
-    verify($logs[0]->getMessage())->stringContainsString('Email sending was paused due a transactional email error. The error message and code are in the log details.');
+    verify($logs)->arrayCount(2); // the failure itself, then the pause
+    $this->assertInstanceOf(LogEntity::class, $logs[1]);
+    verify($logs[1]->getMessage())->stringContainsString('Email sending was paused due a transactional email error. The error message and code are in the log details.');
   }
 
   public function testItEnforcesSendingLimit() {

@@ -4,6 +4,7 @@ namespace MailPoet\Mailer;
 
 use MailPoet\Logging\LoggerFactory;
 use MailPoet\Settings\SettingsController;
+use MailPoet\Util\Helpers;
 
 /**
  * @phpstan-type MailerLogError array{
@@ -217,6 +218,10 @@ class MailerLog {
     if ($lastErrorTime && $lastErrorTime > $ignoreErrorThreshold) {
       return;
     }
+    LoggerFactory::getInstance()->getLogger(LoggerFactory::TOPIC_SENDING)->error(
+      'Sending a confirmation email failed: ' . Helpers::maskEmailsInText($errorMessage),
+      ['operation' => $operation, 'error_code' => $errorCode]
+    );
     $mailerLog = self::setError($mailerLog, $operation, $errorMessage, $errorCode);
     $mailerLog['transactional_email_last_error_at'] = time();
     $mailerLog['transactional_email_error_count'] = ($mailerLog['transactional_email_error_count'] ?? 0) + 1;
