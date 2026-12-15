@@ -176,7 +176,7 @@ class SendingErrorHandlerTest extends \MailPoetTest {
   }
 
   public function testItLogsAHardErrorWithTheServiceAnswer() {
-    $error = new MailerError(MailerError::OPERATION_SEND, MailerError::LEVEL_HARD, 'Email service is temporarily not available', 120, [], MailerError::ERROR_TYPE_HTTP_5XX, 'HTTP 503: Service Unavailable');
+    $error = new MailerError(MailerError::OPERATION_SEND, MailerError::LEVEL_HARD, 'Email service is temporarily not available', 120, [new SubscriberError('john@doe.com', null)], MailerError::ERROR_TYPE_HTTP_5XX, 'HTTP 503: Service Unavailable');
     $errorHandler = $this->diContainer->get(SendingErrorHandler::class);
 
     try {
@@ -193,6 +193,7 @@ class SendingErrorHandlerTest extends \MailPoetTest {
     verify($log->getName())->equals(LoggerFactory::TOPIC_SENDING);
     verify($log->getMessage())->stringContainsString('Email service is temporarily not available');
     verify($log->getMessage())->stringContainsString('HTTP 503: Service Unavailable');
+    verify($log->getMessage())->stringNotContainsString('john@doe.com');
   }
 
   private function getErrorHandlerWithTracker(MssSendingIssueTracker $tracker, bool $isUsingTemplatedSending): SendingErrorHandler {
