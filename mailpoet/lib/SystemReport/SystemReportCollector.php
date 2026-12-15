@@ -41,6 +41,9 @@ class SystemReportCollector {
   /** @var Bridge */
   private $bridge;
 
+  /** @var RecentProblems */
+  private $recentProblems;
+
   public function __construct(
     SettingsController $settings,
     WPFunctions $wp,
@@ -48,7 +51,8 @@ class SystemReportCollector {
     WooCommerceHelper $wooCommerceHelper,
     DataInconsistencyController $dataInconsistencyController,
     Bridge $bridge,
-    CronHelper $cronHelper
+    CronHelper $cronHelper,
+    RecentProblems $recentProblems
   ) {
     $this->settings = $settings;
     $this->wp = $wp;
@@ -57,6 +61,7 @@ class SystemReportCollector {
     $this->dataInconsistencyController = $dataInconsistencyController;
     $this->bridge = $bridge;
     $this->cronHelper = $cronHelper;
+    $this->recentProblems = $recentProblems;
   }
 
   public function getData($maskApiKey = false) {
@@ -184,7 +189,7 @@ class SystemReportCollector {
           : 'None',
       ]),
       'Data inconsistency status' => $this->formatCompositeField($this->convertKeysToTitleCase($inconsistencyStatus)),
-    ];
+    ] + $this->recentProblems->getData();
   }
 
   /**

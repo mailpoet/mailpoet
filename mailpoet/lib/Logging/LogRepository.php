@@ -11,11 +11,14 @@ use MailPoet\Util\Helpers;
 use MailPoetVendor\Carbon\Carbon;
 use MailPoetVendor\Doctrine\DBAL\ArrayParameterType;
 use MailPoetVendor\Doctrine\DBAL\ParameterType;
+use MailPoetVendor\Monolog\Logger;
 
 /**
  * @extends Repository<LogEntity>
  */
 class LogRepository extends Repository {
+  private const RECENT_ERRORS_SEARCHED_ROWS = 10000;
+
   use ListingDateRangeFilterTrait;
 
   public function saveLog(LogEntity $log): void {
@@ -43,6 +46,38 @@ class LogRepository extends Repository {
       $this->entityManager->getUnitOfWork()->registerManaged($log, ['id' => $log->getId()], []);
       $this->entityManager->refresh($log);
     }
+  }
+
+  /**
+   * The newest error-level rows since the given date. The table has no index on level
+   * or date and can hold millions of rows, so only the newest rows are searched.
+   *
+   * @return array<int, array{created_at: string, name: string|null, message: string|null}>
+   */
+  public function getRecentErrors(\DateTimeInterface $since, int $limit): array {
+    $connection = $this->entityManager->getConnection();
+    $table = $this->entityManager->getClassMetadata(LogEntity::class)->getTableName();
+    $maxId = $connection->fetchOne("SELECT MAX(id) FROM $table");
+    $minId = (is_numeric($maxId) ? (int)$maxId : 0) - self::RECENT_ERRORS_SEARCHED_ROWS;
+    /** @var array<int, array{created_at: string, name: string|null, message: string|null}> $errors */
+    $errors = $connection->fetchAllAssociative(
+      "SELECT created_at, name, COALESCE(raw_message, message) AS message FROM $table
+      WHERE id > :minId AND level >= :level AND created_at >= :since
+      ORDER BY id DESC
+      LIMIT :limit",
+      [
+        'minId' => $minId,
+        'level' => Logger::ERROR,
+        'since' => $since->format('Y-m-d H:i:s'),
+        'limit' => $limit,
+      ],
+      [
+        'minId' => ParameterType::INTEGER,
+        'level' => ParameterType::INTEGER,
+        'limit' => ParameterType::INTEGER,
+      ]
+    );
+    return $errors;
   }
 
   /**

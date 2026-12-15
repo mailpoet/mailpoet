@@ -499,6 +499,7 @@ class ContainerConfigurator implements IContainerConfigurator {
     $container->autowire(\MailPoet\Form\Util\Styles::class);
     $container->autowire(\MailPoet\Form\Util\CustomFonts::class)->setPublic(true);
     $container->autowire(\MailPoet\SystemReport\SystemReportCollector::class)->setPublic(true);
+    $container->autowire(\MailPoet\SystemReport\RecentProblems::class)->setPublic(true);
     // Homepage
     $container->autowire(\MailPoet\Homepage\HomepageDataController::class)->setPublic(true);
     // Listing
