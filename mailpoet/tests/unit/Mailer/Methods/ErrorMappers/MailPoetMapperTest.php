@@ -236,6 +236,18 @@ class MailPoetMapperTest extends \MailPoetUnitTest {
     verify($error->getMessage())->equals('Email service is temporarily not available, please try again in a few minutes.');
   }
 
+  public function testGetErrorMasksAddressesBeforeShorteningTheServiceAnswer() {
+    $apiResult = [
+      'code' => API::RESPONSE_CODE_TEMPORARY_UNAVAILABLE,
+      'status' => API::SENDING_STATUS_SEND_ERROR,
+      'error' => str_repeat('x', 491) . ' jane.doe@example.com',
+      'message' => 'Service Unavailable',
+    ];
+
+    $error = $this->mapper->getErrorForResult($apiResult, $this->subscribers);
+    verify($error->getServiceAnswer())->stringNotContainsString('jane.doe');
+  }
+
   public function testGetErrorKeepsTheServiceAnswer() {
     $apiResult = [
       'code' => API::RESPONSE_CODE_TEMPORARY_UNAVAILABLE,

@@ -111,7 +111,8 @@ class MailPoetMapper {
     }
     $answer = $result['error'] ?? $result['message'] ?? '';
     $answer = is_string($answer) ? $answer : (string)json_encode($answer);
-    $serviceAnswer = $resultCode ? sprintf('HTTP %d: %s', $resultCode, mb_substr($answer, 0, 500)) : null;
+    // Masked before shortening, so a cut can't leave part of an address unmasked
+    $serviceAnswer = $resultCode ? sprintf('HTTP %d: %s', $resultCode, mb_substr(Helpers::maskEmailsInText($answer), 0, 500)) : null;
     return new MailerError($operation, $level, $message, $retryInterval, $subscribersErrors, $result['error_type'] ?? null, $serviceAnswer);
   }
 
