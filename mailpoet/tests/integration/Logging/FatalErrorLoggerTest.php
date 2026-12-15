@@ -18,6 +18,12 @@ class FatalErrorLoggerTest extends \MailPoetTest {
     parent::_before();
     $this->fatalErrorLogger = $this->diContainer->get(FatalErrorLogger::class);
     $this->logRepository = $this->diContainer->get(LogRepository::class);
+    $this->deleteRepeatGuards();
+  }
+
+  public function _after() {
+    $this->deleteRepeatGuards();
+    parent::_after();
   }
 
   public function testItLogsAFatalErrorInMailPoetOnce(): void {
@@ -71,5 +77,14 @@ class FatalErrorLoggerTest extends \MailPoetTest {
     ]);
 
     verify($this->logRepository->findAll())->arrayCount(0);
+  }
+
+  /**
+   * The once-an-hour guards are transients, and the test cleanup empties only MailPoet's tables.
+   */
+  private function deleteRepeatGuards(): void {
+    global $wpdb;
+    $wpdb->query("DELETE FROM {$wpdb->options} WHERE option_name LIKE '%transient%mailpoet\\_fatal\\_error\\_%'");
+    wp_cache_flush();
   }
 }
