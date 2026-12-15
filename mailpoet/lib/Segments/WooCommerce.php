@@ -26,13 +26,13 @@ use MailPoetVendor\Doctrine\ORM\EntityManager;
 
 class WooCommerce {
   /**
-   * Sources of the subscribers that come back from the trash when they become customers again. Others,
-   * e.g. a form sign-up, may have been trashed by an admin. No data tells who trashed the subscriber.
+   * Sources of the former customers that come back from the trash when they order or sign up again.
+   * The trash keeps these sources only for former customers MailPoet trashed. Others, e.g. a form
+   * sign-up, or anyone already in the trash when their account was deleted, may have been trashed by an admin.
    */
-  private const RESTORABLE_SOURCES = [
+  public const RESTORABLE_SOURCES = [
     Source::WOOCOMMERCE_USER,
     Source::WOOCOMMERCE_CHECKOUT,
-    Source::WORDPRESS_USER_DELETED,
   ];
 
   /**
@@ -179,10 +179,6 @@ class WooCommerce {
         }
         if ($wpUser->last_name && !$isLinkUnconfirmed) { // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
           $data['last_name'] = $wpUser->last_name; // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
-        }
-        // A former customer who creates an account again comes back from the trash
-        if (!empty($newCustomer) && !$subscriber->getIsWoocommerceUser() && in_array($subscriber->getSource(), self::RESTORABLE_SOURCES, true)) {
-          $subscriber->setDeletedAt(null);
         }
         $subscriber = $this->subscriberSaveController->createOrUpdate($data, $subscriber);
         // add subscriber to the WooCommerce Customers segment when relation doesn't exist
@@ -332,14 +328,6 @@ class WooCommerce {
     // Mark WP users having a customer role as WooCommerce subscribers
     global $wpdb;
     $subscribersTable = $this->entityManager->getClassMetadata(SubscriberEntity::class)->getTableName();
-    // Take former customers who have an account again out of the trash
-    $this->connection->executeStatement("
-      UPDATE LOW_PRIORITY {$subscribersTable} mps
-        JOIN {$wpdb->usermeta} wpum ON mps.wp_user_id = wpum.user_id AND wpum.meta_key = :capabilities
-      SET mps.deleted_at = NULL
-        WHERE wpum.meta_value LIKE '%\"customer\"%' AND mps.is_woocommerce_user = 0 AND mps.deleted_at IS NOT NULL
-          AND mps.source IN (:sources)
-    ", ['capabilities' => $wpdb->prefix . 'capabilities', 'sources' => self::RESTORABLE_SOURCES], ['sources' => ArrayParameterType::STRING]);
     // Users who haven't confirmed the address of their linked subscriber keep its source,
     // unless the WP user sync created that subscriber for them
     $this->connection->executeQuery("
@@ -430,8 +418,8 @@ class WooCommerce {
 
     // Save timestamp about changes before insert
     $this->subscriberChangesNotifier->subscribersBatchUpdate();
-    // Take former customers who ordered again out of the trash. Those with an account
-    // come back with the customer role instead, see markRegisteredCustomers().
+    // Take former customers who ordered again out of the trash. Those who sign up come
+    // back when the account links to them, see WP::handleCreatingOrUpdatingSubscriber().
     $this->connection->executeStatement('
       UPDATE ' . $subscribersTable . ' mps
       SET mps.deleted_at = NULL

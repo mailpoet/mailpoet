@@ -231,7 +231,6 @@ class WP {
         ->execute();
 
       $subscriber->setWpUserId(null);
-      $subscriber->setSource(Source::WORDPRESS_USER_DELETED);
       if ($isFormerCustomer) {
         $subscriber->setIsWoocommerceUser(false);
       }
@@ -243,11 +242,15 @@ class WP {
       $hasOtherActiveSegments = $this->hasOtherActiveSegments($subscriber);
       $isWooCustomer = !$isFormerCustomer && $this->wooHelper->isWooCommerceActive() && in_array('customer', $wpUser->roles, true); // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
       if (!$hasOtherActiveSegments && !$isWooCustomer && $subscriber->getDeletedAt() === null) {
-        // A former customer keeps the status, as in the WooCommerce Customers sync
+        // A former customer keeps the status and source, as in the WooCommerce Customers sync, so an order brings them back
         if (!$isFormerCustomer) {
           $subscriber->setStatus(SubscriberEntity::STATUS_UNCONFIRMED);
         }
         $subscriber->setDeletedAt(Carbon::now()->millisecond(0));
+        $keepsSource = $isFormerCustomer && in_array($subscriber->getSource(), WooCommerce::RESTORABLE_SOURCES, true);
+      }
+      if (empty($keepsSource)) {
+        $subscriber->setSource(Source::WORDPRESS_USER_DELETED);
       }
 
       $this->subscribersRepository->persist($subscriber);
@@ -308,8 +311,12 @@ class WP {
       $source = $subscriber->getSource();
       $isFormerCustomer = $source === Source::WOOCOMMERCE_USER && !$hasOrders && $this->wooHelper->isWooCommerceActive();
       if ($source === Source::WORDPRESS_USER || $isFormerCustomer) {
-        $subscriber->setSource(Source::WORDPRESS_USER_DELETED);
-        if (!$this->hasOtherActiveSegments($subscriber) && $subscriber->getDeletedAt() === null) {
+        $trashes = !$this->hasOtherActiveSegments($subscriber) && $subscriber->getDeletedAt() === null;
+        // A former customer MailPoet trashes keeps the source, so an order brings them back
+        if (!$isFormerCustomer || !$trashes) {
+          $subscriber->setSource(Source::WORDPRESS_USER_DELETED);
+        }
+        if ($trashes) {
           $subscriber->setDeletedAt(Carbon::now()->millisecond(0));
         }
       }
@@ -422,6 +429,12 @@ class WP {
     $isRelinkingDeletedWpUser = $subscriber !== null
       && $subscriber->getSource() === Source::WORDPRESS_USER_DELETED
       && $subscriber->getWpUserId() !== $wpUserId;
+    // A former customer MailPoet trashed comes back on signing up, as on an order
+    $isLinkingFormerCustomer = $subscriber !== null
+      && $subscriber->getWpUserId() !== $wpUserId
+      && $subscriber->getDeletedAt() !== null
+      && !$subscriber->getIsWoocommerceUser()
+      && in_array($subscriber->getSource(), WooCommerce::RESTORABLE_SOURCES, true);
     if (!is_null($subscriber)) {
       $data['id'] = $subscriber->getId();
       unset($data['status']); // don't override status for existing users
@@ -434,6 +447,9 @@ class WP {
         if ($subscriber->getDeletedAt() !== null) {
           $data['deleted_at'] = null;
         }
+      }
+      if ($isLinkingFormerCustomer) {
+        $data['deleted_at'] = null;
       }
     }
 
@@ -752,6 +768,9 @@ class WP {
       }
     }
 
+    $customerSources = implode(', ', array_map(function (int $index): string {
+      return ':customerSource' . $index;
+    }, array_keys(WooCommerce::RESTORABLE_SOURCES)));
     $insertSql =
       "INSERT IGNORE INTO {$this->subscribersTable} (wp_user_id, email, status, created_at, `source`, deleted_at)
         SELECT wu.id, wu.user_email, :subscriberStatus, CURRENT_TIMESTAMP(), :source, {$deletedAt}
@@ -763,7 +782,10 @@ class WP {
         ON DUPLICATE KEY UPDATE
           wp_user_id = IF({$canLink}, wu.id, existingSubscriber.wp_user_id),
           deleted_at = IF(
-            {$canLink} AND existingSubscriber.`source` = :deletedSource AND existingSubscriber.deleted_at IS NOT NULL,
+            {$canLink} AND existingSubscriber.deleted_at IS NOT NULL AND (
+              existingSubscriber.`source` = :deletedSource
+              OR (existingSubscriber.`source` IN ({$customerSources}) AND existingSubscriber.is_woocommerce_user = 0)
+            ),
             NULL,
             existingSubscriber.deleted_at
           ),
@@ -776,6 +798,9 @@ class WP {
     $stmt->bindValue('subscriberStatus', $subscriberStatus);
     $stmt->bindValue('source', Source::WORDPRESS_USER);
     $stmt->bindValue('deletedSource', Source::WORDPRESS_USER_DELETED);
+    foreach (WooCommerce::RESTORABLE_SOURCES as $index => $customerSource) {
+      $stmt->bindValue('customerSource' . $index, $customerSource);
+    }
     $stmt->bindValue('unconfirmedLinkMetaKey', $this->wpUserSubscriberLink->getUnconfirmedMetaKey());
     $stmt->executeStatement();
 

@@ -789,6 +789,8 @@ class WooCommerceTest extends \MailPoetTest {
     $subscriber = $this->reloadSubscriber($subscriber);
     $this->assertNotWooCustomer($subscriber);
     $this->assertNotNull($subscriber->getDeletedAt());
+    // So an order brings them back
+    $this->assertSame(Source::WOOCOMMERCE_USER, $subscriber->getSource());
   }
 
   public function testItKeepsCustomerWithOrdersWhenTheirAccountIsDeleted(): void {
@@ -924,32 +926,6 @@ class WooCommerceTest extends \MailPoetTest {
     return ['account created' => [false], 'full sync' => [true]];
   }
 
-  public function testItRestoresFormerCustomerWhoCreatesAnAccount(): void {
-    $subscriber = $this->createTrashedFormerCustomer();
-    $user = $this->insertRegisteredCustomer();
-    $subscriber->setWpUserId($user->ID);
-    $this->entityManager->flush();
-
-    $this->wooCommerceSegment->synchronizeRegisteredCustomer($user->ID, 'woocommerce_created_customer');
-
-    $subscriber = $this->reloadSubscriber($subscriber);
-    $this->assertNull($subscriber->getDeletedAt());
-    $this->assertTrue($subscriber->getIsWoocommerceUser());
-  }
-
-  public function testTheSyncRestoresFormerCustomerWithANewAccount(): void {
-    $subscriber = $this->createTrashedFormerCustomer();
-    $user = $this->insertRegisteredCustomer();
-    $subscriber->setWpUserId($user->ID);
-    $this->entityManager->flush();
-
-    $this->synchronizeAllCustomers();
-
-    $subscriber = $this->reloadSubscriber($subscriber);
-    $this->assertNull($subscriber->getDeletedAt());
-    $this->assertTrue($subscriber->getIsWoocommerceUser());
-  }
-
   public function testItKeepsAccountWithGuestOrdersOnTheList(): void {
     // An account without the customer role that bought as a guest with its own address
     $user = $this->insertRegisteredCustomer();
@@ -964,6 +940,91 @@ class WooCommerceTest extends \MailPoetTest {
     $subscriber = $this->reloadSubscriber($subscriber);
     $this->assertTrue($subscriber->getIsWoocommerceUser());
     $this->assertCount(1, $this->getWCSubscribersByEmails([$user->user_email])); // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
+  }
+
+  /**
+   * @dataProvider providerSignUps
+   */
+  public function testItRestoresFormerCustomerWhoSignsUp(bool $isFullSync, string $role): void {
+    $subscriber = $this->createTrashedFormerCustomer();
+    $email = (string)$subscriber->getEmail();
+
+    if ($isFullSync) {
+      // The same address as the former customer's
+      $user = $this->insertRegisteredCustomer((int)str_replace(['user-sync-test', '@example.com'], '', $email));
+      $this->assertSame($email, $user->user_email); // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
+      $user->set_role($role);
+      $this->synchronizeAllCustomers();
+    } else {
+      // Signs up, e.g. through wp-login.php or My account
+      $userId = wp_insert_user(['user_login' => 'user-sync-test' . mt_rand(), 'user_email' => $email, 'user_pass' => wp_generate_password(), 'role' => $role]);
+      $this->assertIsInt($userId);
+    }
+
+    $subscriber = $this->reloadSubscriber($subscriber);
+    $this->assertNull($subscriber->getDeletedAt());
+    $this->assertNotNull($subscriber->getWpUserId());
+
+    $this->wooCommerceSegment->synchronizeGuestCustomer($this->createOrder(['email' => $email]));
+    $this->synchronizeAllCustomers();
+    $subscriber = $this->reloadSubscriber($subscriber);
+    $this->assertNull($subscriber->getDeletedAt());
+    $this->assertTrue($subscriber->getIsWoocommerceUser());
+  }
+
+  public function testItKeepsCustomerTrashedByAnAdminInTheTrashWhenTheySignUp(): void {
+    $guest = $this->insertGuestCustomer();
+    $this->synchronizeAllCustomers();
+    $subscriber = $this->subscribersRepository->findOneBy(['email' => $guest['email']]);
+    $this->assertInstanceOf(SubscriberEntity::class, $subscriber);
+    $subscriber->setDeletedAt(Carbon::now());
+    $this->entityManager->flush();
+
+    $userId = wp_insert_user(['user_login' => 'user-sync-test' . mt_rand(), 'user_email' => $guest['email'], 'user_pass' => wp_generate_password(), 'role' => 'subscriber']);
+    $this->assertIsInt($userId);
+
+    $this->assertNotNull($this->reloadSubscriber($subscriber)->getDeletedAt());
+  }
+
+  public static function providerSignUps(): array {
+    return [
+      'account created, no customer role' => [false, 'subscriber'],
+      'account created, customer role' => [false, 'customer'],
+      'full sync, no customer role' => [true, 'subscriber'],
+      'full sync, customer role' => [true, 'customer'],
+    ];
+  }
+
+  /**
+   * @dataProvider providerLinks
+   */
+  public function testItKeepsCustomerTrashedBeforeTheirAccountIsDeletedInTheTrashAfterAnOrder(bool $isUnconfirmed): void {
+    $user = $this->insertRegisteredCustomer();
+    $subscriber = $this->createCustomerOfUser($user, SubscriberEntity::STATUS_SUBSCRIBED);
+    $subscriber->setDeletedAt(Carbon::now());
+    $this->entityManager->flush();
+    if ($isUnconfirmed) {
+      $this->diContainer->get(WPUserSubscriberLink::class)->markUnconfirmed($user->ID, $user->user_email); // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
+    }
+    $this->tester->deleteWordPressUser($user->user_email); // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
+
+    $this->wooCommerceSegment->synchronizeGuestCustomer($this->createOrder(['email' => $subscriber->getEmail()]));
+    $this->synchronizeAllCustomers();
+
+    $this->assertNotNull($this->reloadSubscriber($subscriber)->getDeletedAt());
+  }
+
+  public function testItRestoresCustomerTrashedWhenTheirAccountWasDeletedAfterAnOrder(): void {
+    $user = $this->insertRegisteredCustomer();
+    $subscriber = $this->createCustomerOfUser($user, SubscriberEntity::STATUS_SUBSCRIBED);
+    $this->tester->deleteWordPressUser($user->user_email); // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
+    $this->assertNotNull($this->reloadSubscriber($subscriber)->getDeletedAt());
+
+    $this->wooCommerceSegment->synchronizeGuestCustomer($this->createOrder(['email' => $subscriber->getEmail()]));
+
+    $subscriber = $this->reloadSubscriber($subscriber);
+    $this->assertNull($subscriber->getDeletedAt());
+    $this->assertSame(Source::WOOCOMMERCE_USER, $subscriber->getSource());
   }
 
   public function testItDoesntDeleteNonWCData(): void {
