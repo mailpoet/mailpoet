@@ -54,8 +54,12 @@ class PluginInstallRule implements Rule {
 
   private const FORBIDDEN_OPTIONS = ['active_plugins', 'active_sitewide_plugins', 'update_plugins'];
 
-  // Plain PHP and WP_Filesystem calls that write files
-  private const FILE_WRITE_FUNCTIONS = ['copy', 'rename', 'move', 'file_put_contents', 'put_contents', 'mkdir', 'wp_mkdir_p', 'touch'];
+  // PHP, WP_Filesystem and ZipArchive calls that write files, with the position of their destination argument.
+  // Only a destination that names WP_PLUGIN_DIR in the call itself is caught, not one stored in a variable first.
+  private const FILE_WRITE_FUNCTIONS = [
+    'copy' => 1, 'rename' => 1, 'move' => 1, 'file_put_contents' => 0, 'put_contents' => 0,
+    'mkdir' => 0, 'wp_mkdir_p' => 0, 'touch' => 0, 'extractto' => 0,
+  ];
 
   private const PLUGIN_DIR_CONSTANTS = ['WP_PLUGIN_DIR', 'WPMU_PLUGIN_DIR'];
 
@@ -142,12 +146,9 @@ class PluginInstallRule implements Rule {
         }
       }
     }
-    if (in_array($name, self::FILE_WRITE_FUNCTIONS, true)) {
-      foreach (array_slice($args, 0, 2) as $arg) {
-        if ($this->usesPluginDir($arg)) {
-          return 'Don’t write files into the plugins folder.';
-        }
-      }
+    $destination = $args[self::FILE_WRITE_FUNCTIONS[$name] ?? -1] ?? null;
+    if ($destination !== null && $this->usesPluginDir($destination)) {
+      return 'Don’t write files into the plugins folder.';
     }
     return null;
   }
