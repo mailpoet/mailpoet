@@ -27,7 +27,7 @@ use MailPoetVendor\Doctrine\ORM\EntityManager;
 class WooCommerce {
   /**
    * A trashed subscriber with one of these sources and no WooCommerce flag comes back from the trash
-   * on an order or a new account. Former customers MailPoet trashes keep these sources. Anyone already
+   * on an order or a new account. Customers keep these sources when their account is deleted. Anyone already
    * in the trash when their account is deleted gets the deleted WP user source, so an order doesn't
    * bring them back (a new account with the same email still does). A guest an admin trashed whose
    * orders are later deleted can't be told apart and comes back too.

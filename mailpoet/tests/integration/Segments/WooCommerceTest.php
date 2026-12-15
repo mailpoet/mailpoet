@@ -793,6 +793,19 @@ class WooCommerceTest extends \MailPoetTest {
     $this->assertSame(Source::WOOCOMMERCE_USER, $subscriber->getSource());
   }
 
+  public function testItKeepsTheSourceOfCustomerOfUnconfirmedAccountOnAnotherListWhenTheAccountIsDeleted(): void {
+    $user = $this->insertRegisteredCustomer();
+    $subscriber = $this->createCustomerOfUser($user, SubscriberEntity::STATUS_SUBSCRIBED);
+    $this->createSubscriberSegment($subscriber, $this->createSegment());
+    $this->diContainer->get(WPUserSubscriberLink::class)->markUnconfirmed($user->ID, $user->user_email); // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
+
+    $this->tester->deleteWordPressUser($user->user_email); // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
+
+    $subscriber = $this->reloadSubscriber($subscriber);
+    $this->assertNull($subscriber->getDeletedAt());
+    $this->assertSame(Source::WOOCOMMERCE_USER, $subscriber->getSource());
+  }
+
   public function testItKeepsCustomerWithOrdersWhenTheirAccountIsDeleted(): void {
     $user = $this->insertRegisteredCustomerWithOrder();
     $subscriber = $this->createCustomerOfUser($user, SubscriberEntity::STATUS_SUBSCRIBED);
@@ -1031,6 +1044,22 @@ class WooCommerceTest extends \MailPoetTest {
     $this->synchronizeAllCustomers();
 
     $this->assertNotNull($this->reloadSubscriber($subscriber)->getDeletedAt());
+  }
+
+  public function testItRestoresCustomerWhoseAccountAndThenOrdersWereDeletedAfterAnOrder(): void {
+    $user = $this->insertRegisteredCustomerWithOrder();
+    $subscriber = $this->createCustomerOfUser($user, SubscriberEntity::STATUS_SUBSCRIBED);
+    $this->tester->deleteWordPressUser($user->user_email); // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
+    $this->assertNull($this->reloadSubscriber($subscriber)->getDeletedAt());
+    $this->tester->deleteTestWooOrder((int)$user->orderId);
+    $this->synchronizeAllCustomers();
+    $this->assertNotNull($this->reloadSubscriber($subscriber)->getDeletedAt());
+
+    $this->wooCommerceSegment->synchronizeGuestCustomer($this->createOrder(['email' => $subscriber->getEmail()]));
+
+    $subscriber = $this->reloadSubscriber($subscriber);
+    $this->assertNull($subscriber->getDeletedAt());
+    $this->assertSame(Source::WOOCOMMERCE_USER, $subscriber->getSource());
   }
 
   public function testItRestoresCustomerTrashedWhenTheirAccountWasDeletedAfterAnOrder(): void {
