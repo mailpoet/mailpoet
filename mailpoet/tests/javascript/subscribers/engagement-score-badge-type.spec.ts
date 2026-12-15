@@ -26,6 +26,6 @@ describe('getEngagementScoreIntent', () => {
       ['excellent', 'good', 'average', 'dormant', 'unknown'].map((type) =>
         getEngagementScoreIntent(type as 'excellent'),
       ),
-    ).to.deep.equal(['stable', 'informational', 'low', 'medium', 'draft']);
+    ).to.deep.equal(['stable', 'informational', 'low', 'none', 'draft']);
   });
 });

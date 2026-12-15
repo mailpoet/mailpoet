@@ -50,7 +50,7 @@ const INTENTS: Record<
   excellent: 'stable',
   good: 'informational',
   average: 'low',
-  dormant: 'medium',
+  dormant: 'none',
   unknown: 'draft',
 };
 

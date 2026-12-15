@@ -32,7 +32,7 @@ function getEngagementBadgeLabel(type: EngagementScoreBadgeType): string {
   const labels = {
     unknown: __('Unknown', 'mailpoet'),
     dormant: __('Dormant', 'mailpoet'),
-    average: __('Average', 'mailpoet'),
+    average: __('Low', 'mailpoet'),
     good: __('Good', 'mailpoet'),
     excellent: __('Excellent', 'mailpoet'),
   };
