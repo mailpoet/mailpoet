@@ -10,6 +10,7 @@ use MailPoet\Settings\SettingsController;
 use MailPoet\WP\Functions as WPFunctions;
 use MailPoetVendor\Monolog\Logger;
 use PHPUnit\Framework\MockObject\MockObject;
+use WP_Error;
 
 require_once('BridgeTestMockAPI.php');
 
@@ -111,7 +112,7 @@ class BridgeApiTest extends \MailPoetTest {
     verify($errorLog->getMessage())->stringContainsString('"key_type":"mss"');
   }
 
-  public function testItLogsAKeyCheckWithoutAnAnswerAsAnError() {
+  public function testItLogsAKeyCheckWithAServerErrorAsAnError() {
     $this->wpMock
       ->expects($this->once())
       ->method('wpRemoteRetrieveResponseCode')
@@ -123,6 +124,19 @@ class BridgeApiTest extends \MailPoetTest {
     $this->assertInstanceOf(LogEntity::class, $errorLog);
     verify($errorLog->getLevel())->equals(Logger::ERROR);
     verify($errorLog->getMessage())->stringContainsString('The server answered with HTTP code 503 (key-validation.failed).');
+  }
+
+  public function testItLogsTheReasonWhenAKeyCheckGetsNoAnswer() {
+    $this->wpMock->method('wpRemotePost')->willReturn(new WP_Error('http_request_failed', 'cURL error 28: Operation timed out'));
+    $this->wpMock->method('isWpError')->willReturn(true);
+    $this->wpMock->method('wpRemoteRetrieveResponseCode')->willReturn('');
+    $this->api->checkMSSKey();
+    $logs = $this->logRepository->findAll();
+    verify($logs)->arrayCount(1);
+    $errorLog = $logs[0];
+    $this->assertInstanceOf(LogEntity::class, $errorLog);
+    verify($errorLog->getLevel())->equals(Logger::ERROR);
+    verify($errorLog->getMessage())->stringContainsString('cURL error 28: Operation timed out');
   }
 
   public function testItCanGetSenderDomains() {
