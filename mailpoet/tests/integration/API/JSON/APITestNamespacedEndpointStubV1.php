@@ -4,6 +4,7 @@ namespace MailPoet\API\JSON\v1;
 
 use MailPoet\API\JSON\Endpoint as APIEndpoint;
 use MailPoet\Config\AccessControl;
+use MailPoet\InvalidStateException;
 use MailPoet\UnexpectedValueException;
 
 class APITestNamespacedEndpointStubV1 extends APIEndpoint {
@@ -25,6 +26,10 @@ class APITestNamespacedEndpointStubV1 extends APIEndpoint {
 
   public function restricted($data) {
     return $this->successResponse($data);
+  }
+
+  public function testErrorWithoutDetails($data) {
+    throw new InvalidStateException('Some broken state');
   }
 
   public function testError($data) {
