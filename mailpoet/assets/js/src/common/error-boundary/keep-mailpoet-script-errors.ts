@@ -1,7 +1,10 @@
 import { keepScriptErrors } from './screen-errors';
 
-// This bundle sits next to MailPoet's other scripts, so its folder is where they load from.
-const src = (document.currentScript as HTMLScriptElement | null)?.src;
-if (src) {
-  keepScriptErrors(src.slice(0, src.lastIndexOf('/') + 1));
+// MailPoet's scripts load from its assets/dist/js/ folder and its subfolders, such as
+// the email editor's, so the listener keeps errors from anywhere under that folder.
+const distFolder = '/assets/dist/js/';
+const src = (document.currentScript as HTMLScriptElement | null)?.src ?? '';
+const distIndex = src.indexOf(distFolder);
+if (distIndex !== -1) {
+  keepScriptErrors(src.slice(0, distIndex + distFolder.length));
 }
