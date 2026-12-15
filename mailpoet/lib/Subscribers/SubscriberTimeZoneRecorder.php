@@ -41,10 +41,7 @@ class SubscriberTimeZoneRecorder {
     if ($timeZone === 'Atlantic/Reykjavik' && !in_array($subscriber->getTimeZone(), [null, $timeZone], true)) {
       return;
     }
-    // Anyone can type any email at checkout, so checkout ranks below pages opened from the subscriber's own link
-    $confidence = $source === SubscriberEntity::TIME_ZONE_SOURCE_WOOCOMMERCE_CHECKOUT
-      ? SubscriberEntity::TIME_ZONE_CONFIDENCE_CHECKOUT
-      : SubscriberEntity::TIME_ZONE_CONFIDENCE_BROWSER;
+    $confidence = $this->getConfidence($source);
     $currentConfidence = (int)$subscriber->getTimeZoneConfidence();
     if ($currentConfidence > $confidence || ($currentConfidence === $confidence && $subscriber->getTimeZone() === $timeZone)) {
       return;
@@ -62,6 +59,19 @@ class SubscriberTimeZoneRecorder {
         'MailPoet couldn’t save the subscriber’s time zone.',
         ['subscriber_id' => $subscriber->getId(), 'error' => $e->getMessage()]
       );
+    }
+  }
+
+  private function getConfidence(string $source): int {
+    switch ($source) {
+      // Anyone can type any email at checkout
+      case SubscriberEntity::TIME_ZONE_SOURCE_WOOCOMMERCE_CHECKOUT:
+        return SubscriberEntity::TIME_ZONE_CONFIDENCE_CHECKOUT;
+      // Email security scanners open confirmation links too, so a form the subscriber filled in wins
+      case SubscriberEntity::TIME_ZONE_SOURCE_CONFIRMATION_PAGE:
+        return SubscriberEntity::TIME_ZONE_CONFIDENCE_CONFIRMATION_PAGE;
+      default:
+        return SubscriberEntity::TIME_ZONE_CONFIDENCE_BROWSER;
     }
   }
 }

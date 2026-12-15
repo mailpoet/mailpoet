@@ -72,9 +72,11 @@ class SubscriberEntity {
   public const TIME_ZONE_SOURCE_FORM = 'form';
   public const TIME_ZONE_SOURCE_MANUAL = 'manual';
   public const TIME_ZONE_SOURCE_SITE_FALLBACK = 'site_fallback';
-  public const TIME_ZONE_SOURCE_SUBSCRIPTION_PAGE = 'subscription_page';
+  public const TIME_ZONE_SOURCE_CONFIRMATION_PAGE = 'confirmation_page';
+  public const TIME_ZONE_SOURCE_MANAGE_SUBSCRIPTION_PAGE = 'manage_subscription_page';
   public const TIME_ZONE_SOURCE_WOOCOMMERCE_CHECKOUT = 'woocommerce_checkout';
   public const TIME_ZONE_CONFIDENCE_CHECKOUT = 80;
+  public const TIME_ZONE_CONFIDENCE_CONFIRMATION_PAGE = 85;
   public const TIME_ZONE_CONFIDENCE_BROWSER = 90;
   public const TIME_ZONE_CONFIDENCE_MANUAL = 100;
 

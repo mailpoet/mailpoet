@@ -7,7 +7,8 @@ use MailPoet\Settings\SettingsController;
 use MailPoet\Test\DataFactories\Subscriber as SubscriberFactory;
 
 class SubscriberTimeZoneRecorderTest extends \MailPoetTest {
-  private const PAGE = SubscriberEntity::TIME_ZONE_SOURCE_SUBSCRIPTION_PAGE;
+  private const PAGE = SubscriberEntity::TIME_ZONE_SOURCE_MANAGE_SUBSCRIPTION_PAGE;
+  private const CONFIRMATION = SubscriberEntity::TIME_ZONE_SOURCE_CONFIRMATION_PAGE;
   private const CHECKOUT = SubscriberEntity::TIME_ZONE_SOURCE_WOOCOMMERCE_CHECKOUT;
 
   /**
@@ -32,6 +33,8 @@ class SubscriberTimeZoneRecorderTest extends \MailPoetTest {
       'a checkout fills a missing time zone' => [null, 'Asia/Tokyo', self::CHECKOUT, 'Asia/Tokyo'],
       'a checkout keeps the one from a form' => [SubscriberEntity::TIME_ZONE_CONFIDENCE_BROWSER, 'Asia/Tokyo', self::CHECKOUT, 'Europe/Prague'],
       'a page visit updates the one from a form' => [SubscriberEntity::TIME_ZONE_CONFIDENCE_BROWSER, 'Asia/Tokyo', self::PAGE, 'Asia/Tokyo'],
+      'a Confirmation page visit keeps the one from a form' => [SubscriberEntity::TIME_ZONE_CONFIDENCE_BROWSER, 'Asia/Tokyo', self::CONFIRMATION, 'Europe/Prague'],
+      'a Confirmation page visit replaces the one from checkout' => [SubscriberEntity::TIME_ZONE_CONFIDENCE_CHECKOUT, 'Asia/Tokyo', self::CONFIRMATION, 'Asia/Tokyo'],
       'a page visit keeps the one set by an admin' => [SubscriberEntity::TIME_ZONE_CONFIDENCE_MANUAL, 'Asia/Tokyo', self::PAGE, 'Europe/Prague'],
       'the zone faked by private browsers keeps the saved one' => [SubscriberEntity::TIME_ZONE_CONFIDENCE_BROWSER, 'Atlantic/Reykjavik', self::PAGE, 'Europe/Prague'],
       'a visitor from Iceland' => [null, 'Atlantic/Reykjavik', self::PAGE, 'Atlantic/Reykjavik'],
