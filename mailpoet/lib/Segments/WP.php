@@ -297,7 +297,7 @@ class WP {
    * Unlinks the subscriber and takes it off the WP Users list. It also leaves
    * the WooCommerce Customers list unless its email has orders. Its status,
    * other lists and custom fields stay. A subscriber with the WP user source,
-   * or one with the WooCommerce customer source and no orders, goes to the
+   * or one with a WooCommerce source and no orders, goes to the
    * trash without lists left, as on a regular unlink. The first gets the deleted
    * WP user source, and so does the second if it was already in the trash.
    */
@@ -320,7 +320,7 @@ class WP {
       }
       // The link set this source on a subscriber of an earlier deleted WP user, e.g. one taken out of the trash
       $source = $subscriber->getSource();
-      $isFormerCustomer = $source === Source::WOOCOMMERCE_USER && !$hasOrders && $this->wooHelper->isWooCommerceActive();
+      $isFormerCustomer = in_array($source, WooCommerce::RESTORABLE_SOURCES, true) && !$hasOrders && $this->wooHelper->isWooCommerceActive();
       if ($source === Source::WORDPRESS_USER || $isFormerCustomer) {
         $wasTrashed = $subscriber->getDeletedAt() !== null;
         // A former customer keeps the source, so an order brings them back, unless they were already in the trash

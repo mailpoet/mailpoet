@@ -1028,11 +1028,12 @@ class WooCommerceTest extends \MailPoetTest {
   }
 
   /**
-   * @dataProvider providerLinks
+   * @dataProvider providerTrashedBeforeDeletion
    */
-  public function testItKeepsCustomerTrashedBeforeTheirAccountIsDeletedInTheTrashAfterAnOrder(bool $isUnconfirmed): void {
+  public function testItKeepsCustomerTrashedBeforeTheirAccountIsDeletedInTheTrashAfterAnOrder(bool $isUnconfirmed, string $source): void {
     $user = $this->insertRegisteredCustomer();
     $subscriber = $this->createCustomerOfUser($user, SubscriberEntity::STATUS_SUBSCRIBED);
+    $subscriber->setSource($source);
     $subscriber->setDeletedAt(Carbon::now());
     $this->entityManager->flush();
     if ($isUnconfirmed) {
@@ -1044,6 +1045,14 @@ class WooCommerceTest extends \MailPoetTest {
     $this->synchronizeAllCustomers();
 
     $this->assertNotNull($this->reloadSubscriber($subscriber)->getDeletedAt());
+  }
+
+  public static function providerTrashedBeforeDeletion(): array {
+    return [
+      'confirmed link' => [false, Source::WOOCOMMERCE_USER],
+      'unconfirmed link' => [true, Source::WOOCOMMERCE_USER],
+      'unconfirmed link, checkout source' => [true, Source::WOOCOMMERCE_CHECKOUT],
+    ];
   }
 
   public function testItRestoresCustomerWhoseAccountAndThenOrdersWereDeletedAfterAnOrder(): void {
