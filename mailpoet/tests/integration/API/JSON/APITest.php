@@ -574,7 +574,7 @@ class APITest extends \MailPoetTest {
 
   public function testItLogsOnlyUnexpectedErrorsAtTheDefaultLevel() {
     $this->api->addEndpointNamespace('MailPoet\API\JSON\v1', 'v1');
-    foreach (['testError', 'testBadRequest'] as $method) {
+    foreach (['testError', 'testErrorWithoutDetails', 'testBadRequest'] as $method) {
       $this->api->setRequestData([
         'endpoint' => 'a_p_i_test_namespaced_endpoint_stub_v1',
         'method' => $method,
@@ -584,11 +584,12 @@ class APITest extends \MailPoetTest {
     }
 
     $logs = $this->diContainer->get(LogRepository::class)->findAll();
-    verify($logs)->arrayCount(1);
-    $log = reset($logs);
-    $this->assertInstanceOf(LogEntity::class, $log);
-    verify($log->getMessage())->stringContainsString('Some Error');
-    verify($log->getLevel())->equals(400);
+    verify(array_map(function (LogEntity $log) {
+      return [$log->getRawMessage(), $log->getLevel()];
+    }, $logs))->equals([
+      ['An API request failed: Some Error', 400],
+      ['An API request failed: Some broken state', 400],
+    ]);
   }
 
   public function testItReturnsAGenericMessageForAnUnexpectedError() {
