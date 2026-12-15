@@ -67,12 +67,13 @@ class FatalErrorLogger {
 
   private function isMailPoetFile(string $file): bool {
     $paths = [Env::$path];
-    $premiumEnvClass = 'MailPoet\Premium\Config\Env';
-    if (class_exists($premiumEnvClass)) {
-      $paths[] = get_class_vars($premiumEnvClass)['path'] ?? null;
+    if (class_exists(\MailPoet\Premium\Config\Env::class)) {
+      $paths[] = \MailPoet\Premium\Config\Env::$path;
     }
+    // Windows paths use backslashes
+    $file = $this->wp->wpNormalizePath($file);
     foreach ($paths as $path) {
-      if (is_string($path) && strpos($file, rtrim($path, '/') . '/') === 0) {
+      if (is_string($path) && strpos($file, rtrim($this->wp->wpNormalizePath($path), '/') . '/') === 0) {
         return true;
       }
     }

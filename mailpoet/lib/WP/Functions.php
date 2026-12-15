@@ -1068,6 +1068,10 @@ class Functions {
     return wp_mkdir_p($dir);
   }
 
+  public function wpNormalizePath(string $path): string {
+    return wp_normalize_path($path);
+  }
+
   public function wpIsWritable(string $path): bool {
     return wp_is_writable($path);
   }
