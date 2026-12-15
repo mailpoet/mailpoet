@@ -10,6 +10,7 @@ import { initHooks } from './hooks';
 import { initTranslations } from './translations';
 import { initRichText } from './rich-text/init.ts';
 import './template-selection';
+import 'common/error-boundary/keep-mailpoet-script-errors'; // side effect - adds a window error listener
 import { registerTranslations } from '../common';
 
 function App() {
