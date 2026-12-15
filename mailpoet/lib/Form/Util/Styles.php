@@ -204,18 +204,12 @@ class Styles {
       $success = $formSettings['success_validation_color'];
       $styles .= "
         $selector .mailpoet_validate_success {color: $success}
-        $selector input.parsley-success {color: $success}
-        $selector select.parsley-success {color: $success}
-        $selector textarea.parsley-success {color: $success}
       ";
     }
     if (isset($formSettings['error_validation_color']) && self::isColorValue($formSettings['error_validation_color'])) {
       $error = $formSettings['error_validation_color'];
       $styles .= "
         $selector .mailpoet_validate_error {color: $error}
-        $selector input.parsley-error {color: $error}
-        $selector select.parsley-error {color: $error}
-        $selector textarea.textarea.parsley-error {color: $error}
         $selector .parsley-errors-list {color: $error}
         $selector .parsley-required {color: $error}
         $selector .parsley-custom-error-message {color: $error}

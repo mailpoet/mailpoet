@@ -175,6 +175,17 @@ class StylesTest extends \MailPoetUnitTest {
     verify($styles)->stringContainsString('#prefix .mailpoet_validate_success {color: xxx}');
   }
 
+  public function testItAppliesMessageColorsOnlyToMessages() {
+    $form = Fixtures::get('simple_form_body');
+    $form['settings'] = ['success_validation_color' => '#00ff00', 'error_validation_color' => '#ffffff'];
+    $styles = $this->styles->renderFormMessageStyles($this->createForm($form), '#prefix');
+    verify($styles)->stringContainsString('#prefix .parsley-errors-list {color: #ffffff}');
+    verify($styles)->stringContainsString('#prefix .parsley-required {color: #ffffff}');
+    verify($styles)->stringContainsString('#prefix .parsley-custom-error-message {color: #ffffff}');
+    verify($styles)->stringNotContainsString('.parsley-success {color');
+    verify($styles)->stringNotContainsString('.parsley-error {color');
+  }
+
   public function testItSkipsMessageColorsThatAreNotColorValues() {
     $form = Fixtures::get('simple_form_body');
     $form['settings'] = [
