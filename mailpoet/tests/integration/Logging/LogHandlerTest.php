@@ -64,6 +64,23 @@ class LogHandlerTest extends \MailPoetTest {
     verify($createdAt->format('Y-m-d H:i:s'))->equals($time->format('Y-m-d H:i:s'));
   }
 
+  public function testAFailedLogWriteDoesNotReachTheCaller(): void {
+    $logRepository = $this->createMock(LogRepository::class);
+    $logRepository->method('saveLog')->willThrowException(new \RuntimeException('The database rejects writes'));
+    $logHandler = new LogHandler($logRepository);
+
+    $handled = $logHandler->handle([
+      'level' => \MailPoetVendor\Monolog\Logger::ERROR,
+      'extra' => [],
+      'context' => [],
+      'channel' => 'name',
+      'datetime' => new \DateTime(),
+      'message' => 'some log message',
+    ]);
+
+    verify($handled)->false();
+  }
+
   /**
    * Error is caused by unique index on email in the subscribers table
    */
