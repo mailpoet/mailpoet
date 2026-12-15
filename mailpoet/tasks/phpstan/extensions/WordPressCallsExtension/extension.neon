@@ -1,0 +1,6 @@
+services:
+  # rejects direct WordPress function calls in lib/, see MailPoet\WP\Functions
+  -
+    class: MailPoet\PHPStan\Extensions\WordPressCallsExtension\DirectWordPressCallRule
+    tags:
+      - phpstan.rules.rule
