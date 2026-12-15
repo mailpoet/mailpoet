@@ -10,6 +10,7 @@ import { store as editorStore } from '@wordpress/editor';
 import { store as noticesStore } from '@wordpress/notices';
 import { registerPlugin } from '@wordpress/plugins';
 import { MailPoet } from 'mailpoet';
+import 'common/error-boundary/keep-mailpoet-script-errors'; // side effect - adds a window error listener
 import type {
   EmailContentValidationRule,
   RecentEmailsQuery,
