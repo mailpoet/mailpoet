@@ -13,6 +13,7 @@ use MailPoet\Newsletter\Sending\ScheduledTaskSubscribersRepository;
 use MailPoet\Newsletter\Sending\SendingQueuesRepository;
 use MailPoet\Services\AuthorizedSenderDomainController;
 use MailPoet\Settings\SettingsController;
+use MailPoet\Util\Helpers;
 
 class SendingErrorHandler {
   /** @var ScheduledTaskSubscribersRepository */
@@ -68,10 +69,10 @@ class SendingErrorHandler {
 
   private function processHardError(MailerError $error, int $batchSize) {
     // A hard error ends the sending run, so this logs at most once per run.
-    // Without the failed subscribers' addresses: the log is kept for weeks and System Info goes to support.
+    // Addresses are masked: the log is kept for weeks and System Info goes to support.
     $serviceAnswer = $error->getServiceAnswer();
     $this->loggerFactory->getLogger(LoggerFactory::TOPIC_SENDING)->error(
-      'Sending failed: ' . $error->getMessage() . ($serviceAnswer ? ' Service answer: ' . $serviceAnswer : ''),
+      Helpers::maskEmailsInText('Sending failed: ' . $error->getMessage() . ($serviceAnswer ? ' Service answer: ' . $serviceAnswer : '')),
       [
         'operation' => $error->getOperation(),
         'error_type' => $error->getErrorType(),
