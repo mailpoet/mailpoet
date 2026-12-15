@@ -26,9 +26,11 @@ use MailPoetVendor\Doctrine\ORM\EntityManager;
 
 class WooCommerce {
   /**
-   * Sources of the former customers that come back from the trash when they order or sign up again.
-   * The trash keeps these sources only for former customers MailPoet trashed. Others, e.g. a form
-   * sign-up, or anyone already in the trash when their account was deleted, may have been trashed by an admin.
+   * A trashed subscriber with one of these sources and no WooCommerce flag comes back from the trash
+   * on an order or a new account. Former customers MailPoet trashes keep these sources. Anyone already
+   * in the trash when their account is deleted gets the deleted WP user source, so an order doesn't
+   * bring them back (a new account with the same email still does). A guest an admin trashed whose
+   * orders are later deleted can't be told apart and comes back too.
    */
   public const RESTORABLE_SOURCES = [
     Source::WOOCOMMERCE_USER,

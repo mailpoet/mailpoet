@@ -986,6 +986,25 @@ class WooCommerceTest extends \MailPoetTest {
     $this->assertNotNull($this->reloadSubscriber($subscriber)->getDeletedAt());
   }
 
+  public function testItRestoresFormerCustomerWithAnAccountAnAdminCreatesWhileTheWordPressUsersListIsOff(): void {
+    $subscriber = $this->createTrashedFormerCustomer();
+    $wpSegment = $this->segmentsRepository->getWPUsersSegment();
+    $wpSegment->setDeletedAt(Carbon::now());
+    $this->entityManager->flush();
+    wp_set_current_user(1);
+
+    try {
+      $userId = wp_insert_user(['user_login' => 'user-sync-test' . mt_rand(), 'user_email' => $subscriber->getEmail(), 'user_pass' => wp_generate_password(), 'role' => 'subscriber']);
+    } finally {
+      wp_set_current_user(0);
+    }
+    $this->assertIsInt($userId);
+
+    $subscriber = $this->reloadSubscriber($subscriber);
+    $this->assertNull($subscriber->getDeletedAt());
+    $this->assertSame(SubscriberEntity::STATUS_SUBSCRIBED, $subscriber->getStatus());
+  }
+
   public static function providerSignUps(): array {
     return [
       'account created, no customer role' => [false, 'subscriber'],
