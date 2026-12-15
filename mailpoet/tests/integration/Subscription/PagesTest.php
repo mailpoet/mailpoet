@@ -20,6 +20,7 @@ use MailPoet\Newsletter\NewslettersRepository;
 use MailPoet\Newsletter\Scheduler\WelcomeScheduler;
 use MailPoet\Newsletter\Sending\ScheduledTasksRepository;
 use MailPoet\Newsletter\Sending\SendingQueuesRepository;
+use MailPoet\Router\Router;
 use MailPoet\Segments\SegmentsRepository;
 use MailPoet\Settings\SettingsController;
 use MailPoet\Settings\TrackingConfig;
@@ -846,24 +847,41 @@ class PagesTest extends \MailPoetTest {
     verify($this->subscriber->getTimeZone())->equals('Asia/Tokyo');
   }
 
+  public function testOnlyTheManagePageReplacesATimeZoneFromAForm() {
+    $this->subscriber->setTimeZone('Europe/Prague');
+    $this->subscriber->setTimeZoneConfidence(SubscriberEntity::TIME_ZONE_CONFIDENCE_BROWSER);
+    $this->entityManager->flush();
+
+    $this->getPages()->init(false, $this->testData + ['time_zone_page' => 'confirmation'])->saveTimeZone('Asia/Tokyo');
+    $this->entityManager->refresh($this->subscriber);
+    verify($this->subscriber->getTimeZone())->equals('Europe/Prague');
+
+    $this->getPages()->init(false, $this->testData + ['time_zone_page' => 'manage'])->saveTimeZone('Asia/Tokyo');
+    $this->entityManager->refresh($this->subscriber);
+    verify($this->subscriber->getTimeZone())->equals('Asia/Tokyo');
+  }
+
   /**
    * @dataProvider dataForTimeZoneCollection
    */
-  public function testItAsksForTheTimeZoneOfRealVisitors(string $action, array $extraData, bool $expected) {
+  public function testItAsksForTheTimeZoneOfRealVisitors(string $action, array $extraData, ?string $expected) {
     wp_dequeue_script('mailpoet_subscriber_time_zone');
     wp_deregister_script('mailpoet_subscriber_time_zone');
     $this->getPages()->init($action, $extraData + $this->testData)->setPageContent('[mailpoet_page]');
 
     $script = wp_scripts()->get_data('mailpoet_subscriber_time_zone', 'data');
-    $this->assertSame($expected, is_string($script) && strpos($script, 'action=save_time_zone') !== false);
+    $this->assertSame($expected !== null, is_string($script) && strpos($script, 'action=save_time_zone') !== false);
+    if ($expected !== null && is_string($script) && preg_match('/data=([A-Za-z0-9+\/]+)/', $script, $matches)) {
+      $this->assertSame($expected, Router::decodeRequestData($matches[1])['time_zone_page'] ?? null);
+    }
   }
 
   public static function dataForTimeZoneCollection(): array {
     return [
-      'confirmation page' => [Pages::ACTION_CONFIRM, [], true],
-      'manage page' => [Pages::ACTION_MANAGE, [], true],
-      'confirmation page preview' => [Pages::ACTION_CONFIRM, ['preview' => 1], false],
-      'manage page preview' => [Pages::ACTION_MANAGE, ['preview' => 1], false],
+      'confirmation page' => [Pages::ACTION_CONFIRM, [], 'confirmation'],
+      'manage page' => [Pages::ACTION_MANAGE, [], 'manage'],
+      'confirmation page preview' => [Pages::ACTION_CONFIRM, ['preview' => 1], null],
+      'manage page preview' => [Pages::ACTION_MANAGE, ['preview' => 1], null],
     ];
   }
 

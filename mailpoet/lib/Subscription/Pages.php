@@ -384,16 +384,21 @@ class Pages {
       $this->subscriberTimeZoneRecorder->record(
         $this->subscriber,
         $timeZone,
-        SubscriberEntity::TIME_ZONE_SOURCE_SUBSCRIPTION_PAGE
+        ($this->data['time_zone_page'] ?? null) === 'manage'
+          ? SubscriberEntity::TIME_ZONE_SOURCE_MANAGE_SUBSCRIPTION_PAGE
+          : SubscriberEntity::TIME_ZONE_SOURCE_CONFIRMATION_PAGE
       );
     }
   }
 
-  private function collectTimeZone(SubscriberEntity $subscriber): void {
+  /**
+   * @param 'confirmation'|'manage' $page
+   */
+  private function collectTimeZone(SubscriberEntity $subscriber, string $page): void {
     if ($this->settings->isSettingEnabled('collect_subscriber_timezones.enabled')) {
       // The script gets the subscriber's personal link
       Headers::preventPageCaching();
-      $this->assetsController->setupTimeZoneCollection($this->subscriptionUrlFactory->getSaveTimeZoneUrl($subscriber));
+      $this->assetsController->setupTimeZoneCollection($this->subscriptionUrlFactory->getSaveTimeZoneUrl($subscriber, $page));
     }
   }
 
@@ -463,7 +468,7 @@ class Pages {
 
     $this->assetsController->setupFrontEndDependencies();
     if ($this->action === self::ACTION_CONFIRM && $this->subscriber !== null && !$this->isPreview()) {
-      $this->collectTimeZone($this->subscriber);
+      $this->collectTimeZone($this->subscriber, 'confirmation');
     }
 
     if (strpos($pageContent, '[mailpoet_page]') !== false) {
@@ -620,7 +625,7 @@ class Pages {
     // demo data, so they don't need this.
     if (!$this->isPreview()) {
       Headers::preventPageCaching();
-      $this->collectTimeZone($subscriber);
+      $this->collectTimeZone($subscriber, 'manage');
     }
 
     return $this->wp->applyFilters(
