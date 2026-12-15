@@ -47,6 +47,12 @@ class FatalErrorLoggerTest extends \MailPoetTest {
       'line' => 1,
     ]);
     $this->fatalErrorLogger->logFatalError([
+      'type' => E_ERROR,
+      'message' => 'Call to undefined method',
+      'file' => Env::$path . '-add-on/add-on.php',
+      'line' => 1,
+    ]);
+    $this->fatalErrorLogger->logFatalError([
       'type' => E_WARNING,
       'message' => 'Undefined variable',
       'file' => Env::$path . '/lib/Cron/Daemon.php',
