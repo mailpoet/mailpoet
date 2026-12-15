@@ -76,6 +76,10 @@ class Helper {
     }
   }
 
+  public function isCheckout(): bool {
+    return is_checkout();
+  }
+
   public function wcGetOrder($order = false) {
     return wc_get_order($order);
   }
@@ -429,7 +433,7 @@ class Helper {
    * @return bool
    */
   public function isCheckoutRequest(): bool {
-    return is_checkout() || $this->isWooCommerceStoreApiRequest();
+    return $this->isCheckout() || $this->isWooCommerceStoreApiRequest();
   }
 
   public function isWooCommerceEmailImprovementsEnabled(): bool {

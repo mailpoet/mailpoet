@@ -17,6 +17,7 @@ use MailPoet\Subscribers\SubscribersRepository;
 use MailPoet\Subscribers\SubscriberTimeZoneRecorder;
 use MailPoet\Subscribers\TrackingConsentCapture;
 use MailPoet\Util\Helpers;
+use MailPoet\Util\Request;
 use MailPoet\WP\Functions as WPFunctions;
 use MailPoetVendor\Carbon\Carbon;
 
@@ -92,6 +93,9 @@ class Subscription {
   /** @var SubscriberTimeZoneRecorder */
   private $subscriberTimeZoneRecorder;
 
+  /** @var Request */
+  private $request;
+
   public function __construct(
     SettingsController $settings,
     ConfirmationEmailMailer $confirmationEmailMailer,
@@ -105,7 +109,8 @@ class Subscription {
     SubscriberActions $subscriberActions,
     ConfirmationEmailResolver $confirmationEmailResolver,
     AssetsController $assetsController,
-    SubscriberTimeZoneRecorder $subscriberTimeZoneRecorder
+    SubscriberTimeZoneRecorder $subscriberTimeZoneRecorder,
+    Request $request
   ) {
     $this->settings = $settings;
     $this->wp = $wp;
@@ -120,6 +125,7 @@ class Subscription {
     $this->confirmationEmailResolver = $confirmationEmailResolver;
     $this->assetsController = $assetsController;
     $this->subscriberTimeZoneRecorder = $subscriberTimeZoneRecorder;
+    $this->request = $request;
   }
 
   public function extendWooCommerceCheckoutForm() {
@@ -160,7 +166,7 @@ class Subscription {
     if (!$this->settings->isSettingEnabled('collect_subscriber_timezones.enabled')) {
       return;
     }
-    echo '<input type="hidden" name="' . esc_attr(SubscriberEntity::TIME_ZONE_FIELD_NAME) . '" value="" />';
+    echo '<input type="hidden" name="mailpoet_subscriber_timezone" value="" />';
     $this->assetsController->setupTimeZoneCollection();
   }
 
@@ -285,10 +291,11 @@ class Subscription {
 
     $subscribed = $this->handleSubscriberOptin($subscriber, $checkoutOptin, $trackingConsent, $isNewSubscriber, $consentFieldRendered);
 
-    $timeZone = isset($_POST[SubscriberEntity::TIME_ZONE_FIELD_NAME]) && is_string($_POST[SubscriberEntity::TIME_ZONE_FIELD_NAME])
-      ? sanitize_text_field(wp_unslash($_POST[SubscriberEntity::TIME_ZONE_FIELD_NAME]))
-      : null;
-    $this->subscriberTimeZoneRecorder->record($subscriber, $timeZone, SubscriberEntity::TIME_ZONE_SOURCE_WOOCOMMERCE_CHECKOUT);
+    $this->subscriberTimeZoneRecorder->record(
+      $subscriber,
+      $this->request->getStringParam(SubscriberEntity::TIME_ZONE_FIELD_NAME),
+      SubscriberEntity::TIME_ZONE_SOURCE_WOOCOMMERCE_CHECKOUT
+    );
 
     return $subscribed;
   }
