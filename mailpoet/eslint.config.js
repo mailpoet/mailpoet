@@ -3,6 +3,38 @@ const es6Config = require('@mailpoet/eslint-config/eslint-es6.config');
 const esTsConfig = require('@mailpoet/eslint-config/eslint-ts.config');
 const globals = require('@mailpoet/eslint-config/globals');
 
+// Free MailPoet must not install, activate or update plugins (WordPress.org guideline 8, see AGENTS.md).
+// From JS that means WordPress's plugins REST route or the wp.updates script.
+const noPluginInstalls = {
+  meta: { type: 'problem', schema: [] },
+  create(context) {
+    const report = (node) =>
+      context.report({
+        node,
+        message:
+          'Free MailPoet must not install, activate or update plugins (WordPress.org guideline 8, see AGENTS.md).',
+      });
+    const checkText = (node, text) => {
+      if (typeof text === 'string' && text.includes('wp/v2/plugins')) {
+        report(node);
+      }
+    };
+    return {
+      Literal: (node) => checkText(node, node.value),
+      TemplateElement: (node) => checkText(node, node.value.cooked),
+      MemberExpression: (node) => {
+        const object =
+          node.object.type === 'MemberExpression'
+            ? node.object.property
+            : node.object;
+        if (object.name === 'wp' && node.property.name === 'updates') {
+          report(node);
+        }
+      },
+    };
+  },
+};
+
 module.exports = [
   {
     ignores: [
@@ -73,6 +105,14 @@ module.exports = [
         },
       ],
     },
+  },
+
+  {
+    files: ['assets/js/src/**/*.{js,jsx,ts,tsx}'],
+    plugins: {
+      mailpoet: { rules: { 'no-plugin-installs': noPluginInstalls } },
+    },
+    rules: { 'mailpoet/no-plugin-installs': 'error' },
   },
 
   // TS config overrides
