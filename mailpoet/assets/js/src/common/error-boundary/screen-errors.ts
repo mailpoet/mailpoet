@@ -5,11 +5,24 @@ const maxLength = 2000;
 
 type SavedError = { time: string; page: string; error: string };
 
+// Same rule as Helpers::maskEmailsInText() in PHP: john.doe@example.com becomes j***@e***.com.
+// An address is a run of characters that don't separate words in error messages, an "@",
+// and another such run.
+function maskEmailsInText(text: string): string {
+  return text.replace(/[^\s<>()[\]"',;:]+@[^\s<>()[\]"',;:]+/g, (email) => {
+    const at = email.lastIndexOf('@');
+    const domain = email.slice(at + 1);
+    const dot = domain.lastIndexOf('.');
+    const tld = dot > 0 ? domain.slice(dot) : '';
+    return at > 0 && domain ? `${email[0]}***@${domain[0]}***${tld}` : '***';
+  });
+}
+
 export function saveScreenError(error: string, win: Window = window): void {
   const saved: SavedError = {
     time: new Date().toISOString(),
     page: new URLSearchParams(win.location.search).get('page') ?? '',
-    error: error.slice(0, maxLength),
+    error: maskEmailsInText(error).slice(0, maxLength),
   };
   try {
     win.localStorage.setItem(storageKey, JSON.stringify(saved));
