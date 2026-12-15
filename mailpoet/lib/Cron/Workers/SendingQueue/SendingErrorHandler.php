@@ -67,6 +67,16 @@ class SendingErrorHandler {
   }
 
   private function processHardError(MailerError $error, int $batchSize) {
+    // A hard error ends the sending run, so this logs at most once per run.
+    $serviceAnswer = $error->getServiceAnswer();
+    $this->loggerFactory->getLogger(LoggerFactory::TOPIC_SENDING)->error(
+      'Sending failed: ' . $error->getMessageWithFailedSubscribers() . ($serviceAnswer ? ' Service answer: ' . $serviceAnswer : ''),
+      [
+        'operation' => $error->getOperation(),
+        'error_type' => $error->getErrorType(),
+        'retry_interval' => $error->getRetryInterval(),
+      ]
+    );
     if ($error->getRetryInterval() !== null) {
       MailerLog::processNonBlockingError($error->getOperation(), $error->getMessageWithFailedSubscribers(), $error->getRetryInterval());
     } else {

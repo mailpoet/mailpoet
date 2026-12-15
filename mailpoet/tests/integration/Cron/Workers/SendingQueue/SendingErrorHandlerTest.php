@@ -6,9 +6,11 @@ use Codeception\Stub;
 use Codeception\Stub\Expected;
 use MailPoet\Cron\Workers\SendingQueue\SendingErrorHandler;
 use MailPoet\Cron\Workers\SendingQueue\SendingThrottlingHandler;
+use MailPoet\Entities\LogEntity;
 use MailPoet\Entities\ScheduledTaskEntity;
 use MailPoet\Entities\SendingQueueEntity;
 use MailPoet\Logging\LoggerFactory;
+use MailPoet\Logging\LogRepository;
 use MailPoet\Mailer\Mailer;
 use MailPoet\Mailer\MailerError;
 use MailPoet\Mailer\MailerLog;
@@ -171,6 +173,26 @@ class SendingErrorHandlerTest extends \MailPoetTest {
 
     $this->expectExceptionMessage('Sending has been paused.');
     $this->processHardError($errorHandler);
+  }
+
+  public function testItLogsAHardErrorWithTheServiceAnswer() {
+    $error = new MailerError(MailerError::OPERATION_SEND, MailerError::LEVEL_HARD, 'Email service is temporarily not available', 120, [], MailerError::ERROR_TYPE_HTTP_5XX, 'HTTP 503: Service Unavailable');
+    $errorHandler = $this->diContainer->get(SendingErrorHandler::class);
+
+    try {
+      $errorHandler->processError($error, new ScheduledTaskEntity(), [1], ['a@example.com']);
+    } catch (\Exception $e) {
+      // processError() ends the sending run with an exception
+    }
+
+    $logs = $this->diContainer->get(LogRepository::class)->findAll();
+    verify($logs)->arrayCount(1);
+    $log = reset($logs);
+    $this->assertInstanceOf(LogEntity::class, $log);
+    verify($log->getLevel())->equals(Logger::ERROR);
+    verify($log->getName())->equals(LoggerFactory::TOPIC_SENDING);
+    verify($log->getMessage())->stringContainsString('Email service is temporarily not available');
+    verify($log->getMessage())->stringContainsString('HTTP 503: Service Unavailable');
   }
 
   private function getErrorHandlerWithTracker(MssSendingIssueTracker $tracker, bool $isUsingTemplatedSending): SendingErrorHandler {

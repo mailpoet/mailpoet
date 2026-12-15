@@ -40,6 +40,9 @@ class MailerError {
   /** @var string|null */
   private $errorType;
 
+  /** @var string|null */
+  private $serviceAnswer;
+
   /**
    * @param string $operation
    * @param string $level
@@ -47,6 +50,7 @@ class MailerError {
    * @param int|null $retryInterval
    * @param array $subscribersErrors
    * @param string|null $errorType One of the ERROR_TYPE_* constants
+   * @param string|null $serviceAnswer What the sending service answered, for the log
    */
   public function __construct(
     $operation,
@@ -54,7 +58,8 @@ class MailerError {
     $message = null,
     $retryInterval = null,
     array $subscribersErrors = [],
-    ?string $errorType = null
+    ?string $errorType = null,
+    ?string $serviceAnswer = null
   ) {
     $this->operation = $operation;
     $this->level = $level;
@@ -62,6 +67,7 @@ class MailerError {
     $this->retryInterval = $retryInterval;
     $this->subscribersErrors = $subscribersErrors;
     $this->errorType = $errorType;
+    $this->serviceAnswer = $serviceAnswer;
   }
 
   /**
@@ -101,6 +107,10 @@ class MailerError {
 
   public function getErrorType(): ?string {
     return $this->errorType;
+  }
+
+  public function getServiceAnswer(): ?string {
+    return $this->serviceAnswer;
   }
 
   public function getMessageWithFailedSubscribers() {
