@@ -236,6 +236,18 @@ class MailPoetMapperTest extends \MailPoetUnitTest {
     verify($error->getMessage())->equals('Email service is temporarily not available, please try again in a few minutes.');
   }
 
+  public function testGetErrorKeepsTheServiceAnswer() {
+    $apiResult = [
+      'code' => API::RESPONSE_CODE_TEMPORARY_UNAVAILABLE,
+      'status' => API::SENDING_STATUS_SEND_ERROR,
+      'error' => '<html>503 Service Temporarily Unavailable</html>',
+      'message' => 'Service Unavailable',
+    ];
+
+    $error = $this->mapper->getErrorForResult($apiResult, $this->subscribers);
+    verify($error->getServiceAnswer())->equals('HTTP 503: <html>503 Service Temporarily Unavailable</html>');
+  }
+
   public function testGetErrorEmailVolumeLimitWithAndWithoutKnownLimit(): void {
     $apiResult = [
       'code' => API::RESPONSE_CODE_CAN_NOT_SEND,

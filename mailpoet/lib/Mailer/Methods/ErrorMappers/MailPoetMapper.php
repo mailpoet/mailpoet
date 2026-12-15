@@ -109,7 +109,10 @@ class MailPoetMapper {
       default:
         $message = $result['message'];
     }
-    return new MailerError($operation, $level, $message, $retryInterval, $subscribersErrors, $result['error_type'] ?? null);
+    $answer = $result['error'] ?? $result['message'] ?? '';
+    $answer = is_string($answer) ? $answer : (string)json_encode($answer);
+    $serviceAnswer = $resultCode ? sprintf('HTTP %d: %s', $resultCode, mb_substr($answer, 0, 500)) : null;
+    return new MailerError($operation, $level, $message, $retryInterval, $subscribersErrors, $result['error_type'] ?? null, $serviceAnswer);
   }
 
   private function getSubscribersErrors($resultParsed, $subscribers) {
