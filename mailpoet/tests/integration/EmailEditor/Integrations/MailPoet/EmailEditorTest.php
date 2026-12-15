@@ -40,6 +40,16 @@ class EmailEditorTest extends \MailPoetTest {
     verify($definitions[EmailPresetPostType::NAME]['args']['capabilities'])->equals($definitions[EmailEditor::MAILPOET_EMAIL_POST_TYPE]['args']['capabilities']);
   }
 
+  public function testItRegistersTheSaveAsPresetActionOnlyWhenTheFeatureIsEnabled() {
+    $callback = [$this->emailEditor, 'registerEntityActions'];
+    $this->emailEditor->initialize();
+    verify(has_action('wp_entity_actions_api_init', $callback))->false();
+
+    $this->setEmailPresetsFlag(true);
+    $this->emailEditor->initialize();
+    verify(has_action('wp_entity_actions_api_init', $callback))->equals(10);
+  }
+
   public function testItOpensTheEditorForPresetsOnlyWhenTheFeatureIsEnabled() {
     $renderer = $this->createMock(EditorPageRenderer::class);
     $emailEditor = $this->getServiceWithOverrides(EmailEditor::class, ['editorPageRenderer' => $renderer]);
@@ -228,6 +238,7 @@ class EmailEditorTest extends \MailPoetTest {
       set_current_screen('front');
     }
     remove_filter('woocommerce_email_editor_post_types', [$this->emailEditor, 'addEmailPostType']);
+    remove_action('wp_entity_actions_api_init', [$this->emailEditor, 'registerEntityActions']);
     $this->truncateEntity(NewsletterEntity::class);
     $this->truncateEntity(FeatureFlagEntity::class);
     $this->diContainer->get(FeaturesController::class)->resetCache();

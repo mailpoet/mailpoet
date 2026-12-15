@@ -1312,4 +1312,16 @@ class Functions {
   public function wpUniqueId($prefix = ''): string {
     return wp_unique_id($prefix);
   }
+
+  /**
+   * @param array[] $actions
+   * @return string[]
+   */
+  public function wpRegisterEntityActions(string $origin, string $kind, string $name, array $actions, ?string $scriptModule = null): array {
+    // wp_register_entity_actions exists only in WP 7.2+
+    if (!function_exists('wp_register_entity_actions')) {
+      return [];
+    }
+    return wp_register_entity_actions($origin, $kind, $name, $actions, $scriptModule);
+  }
 }

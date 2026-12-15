@@ -300,31 +300,39 @@ const initializeMailPoetEmailEditor = (): void => {
     });
   }
 
-  // WordPress 7.2 removed the private action behind registerEntityAction.
-  if (
-    isEmailPresetsEnabled &&
-    !isPreset &&
-    typeof registerEntityAction === 'function'
-  ) {
+  if (isEmailPresetsEnabled && !isPreset) {
     const { saveAsPresetAction } =
       require('./email-presets/save-as-preset-action') as SaveAsPresetActionModule;
 
-    // The editor registers its own post actions on these hooks, so ours lands in the same dropdown.
-    const registerSaveAsPresetAction = (postType: string) => {
-      if (postType === MAILPOET_EMAIL_POST_TYPE) {
-        registerEntityAction('postType', postType, saveAsPresetAction);
-      }
-    };
-    addAction(
-      'core.registerPostTypeSchema',
+    // WordPress 7.2+ registers the action on the server (EmailEditor::registerEntityActions) and takes its JavaScript part from this filter.
+    addFilter(
+      'woocommerce_email_editor_entity_actions',
       'mailpoet/email-editor-integration/save-as-preset',
-      registerSaveAsPresetAction,
+      (actions: Record<string, unknown>) => ({
+        ...actions,
+        [saveAsPresetAction.id]: saveAsPresetAction,
+      }),
     );
-    addAction(
-      'core.registerPostTypeActions',
-      'mailpoet/email-editor-integration/save-as-preset',
-      registerSaveAsPresetAction,
-    );
+
+    // WordPress 7.1 and earlier. 7.2 removed the private action behind registerEntityAction.
+    if (typeof registerEntityAction === 'function') {
+      // The editor registers its own post actions on these hooks, so ours lands in the same dropdown.
+      const registerSaveAsPresetAction = (postType: string) => {
+        if (postType === MAILPOET_EMAIL_POST_TYPE) {
+          registerEntityAction('postType', postType, saveAsPresetAction);
+        }
+      };
+      addAction(
+        'core.registerPostTypeSchema',
+        'mailpoet/email-editor-integration/save-as-preset',
+        registerSaveAsPresetAction,
+      );
+      addAction(
+        'core.registerPostTypeActions',
+        'mailpoet/email-editor-integration/save-as-preset',
+        registerSaveAsPresetAction,
+      );
+    }
   }
 
   // Register MailPoet sidebar panels component
