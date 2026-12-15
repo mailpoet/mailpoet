@@ -64,7 +64,7 @@ Launch multiple sub-agents in parallel using the Agent tool. Each agent receives
 
 **IMPORTANT:** Tailor each agent’s prompt based on the change type identified in Step 2. For PHP-heavy changes, emphasize PHP patterns, Doctrine, WordPress conventions. For frontend changes, emphasize React patterns, TypeScript, accessibility. For mixed changes, cover both.
 
-Give each sub-agent the rules and checklists in [review-checklist.md](review-checklist.md), and check the change against `AGENTS.md`: Code rules, Backward compatibility and Boundaries. Always add the Devil’s Advocate sub-agent described there.
+Give each sub-agent the rules and checklists in [review-checklist.md](review-checklist.md), and check the change against `AGENTS.md`: Code rules, Backward compatibility, WordPress.org guidelines and Boundaries. Always add the Devil’s Advocate sub-agent described there.
 
 ## Step 4: Manual Testing
 
