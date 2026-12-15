@@ -51,3 +51,13 @@ export function keepScriptErrors(scriptsUrl: string, win: Window = window) {
     );
   });
 }
+
+// MailPoet's scripts load from its assets/dist/js/ folder and its subfolders, such as
+// the email editor's, so errors from anywhere under that folder are MailPoet's.
+export function getMailPoetScriptsUrl(scriptSrc: string): string | null {
+  const distFolder = '/assets/dist/js/';
+  const distIndex = scriptSrc.indexOf(distFolder);
+  return distIndex === -1
+    ? null
+    : scriptSrc.slice(0, distIndex + distFolder.length);
+}
