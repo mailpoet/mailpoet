@@ -79,6 +79,13 @@ class HelpersTest extends \MailPoetUnitTest {
     verify(Helpers::maskEmail('john@doe@example.com'))->equals('j***@e***.com');
   }
 
+  public function testMaskEmailsInText() {
+    verify(Helpers::maskEmailsInText('Recipients failed: <jane@example.com>, \'john@doe.org\'.'))
+      ->equals('Recipients failed: <j***@e***.com>, \'j***@d***.org\'.');
+    verify(Helpers::maskEmailsInText('SMTP Error: jane@example.com: 550 5.7.1'))->equals('SMTP Error: j***@e***.com: 550 5.7.1');
+    verify(Helpers::maskEmailsInText('Connection refused'))->equals('Connection refused');
+  }
+
   public function testMaskEmailHandlesValuesThatAreNotEmails() {
     verify(Helpers::maskEmail('a@localhost'))->equals('a***@l***');
     verify(Helpers::maskEmail('notanemail'))->equals('***');
