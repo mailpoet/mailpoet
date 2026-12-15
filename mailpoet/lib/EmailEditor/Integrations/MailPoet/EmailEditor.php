@@ -2,6 +2,7 @@
 
 namespace MailPoet\EmailEditor\Integrations\MailPoet;
 
+use Automattic\WooCommerce\EmailEditor\Engine\Email_Editor;
 use MailPoet\API\REST\API;
 use MailPoet\Config\AccessControl;
 use MailPoet\EmailEditor\Integrations\MailPoet\EmailPresets\EmailPresetPatterns;
@@ -106,7 +107,28 @@ class EmailEditor {
       $this->emailPresetPostType->registerMeta();
       $this->emailPresetPatterns->initialize();
       $this->emailPresetsApi->initialize();
+      $this->wp->addAction('wp_entity_actions_api_init', [$this, 'registerEntityActions']);
     }
+  }
+
+  /**
+   * WordPress 7.2+ reads post actions from the server. The JavaScript part of the action
+   * comes from the email editor's script module, see the `woocommerce_email_editor_entity_actions` filter.
+   */
+  public function registerEntityActions(): void {
+    $this->wp->wpRegisterEntityActions(
+      'mailpoet',
+      'postType',
+      self::MAILPOET_EMAIL_POST_TYPE,
+      [
+        [
+          'id' => 'mailpoet-save-as-preset',
+          'label' => __('Save as preset', 'mailpoet'),
+          'supportsBulk' => false,
+        ],
+      ],
+      Email_Editor::ENTITY_ACTIONS_SCRIPT_MODULE_ID
+    );
   }
 
   public function addEmailPostType(array $postTypes): array {
