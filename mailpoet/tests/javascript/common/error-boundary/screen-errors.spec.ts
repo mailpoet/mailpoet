@@ -1,6 +1,7 @@
 import { JSDOM } from 'jsdom';
 import {
   getLastScreenError,
+  getMailPoetScriptsUrl,
   keepScriptErrors,
   saveScreenError,
 } from '../../../../assets/js/src/common/error-boundary/screen-errors';
@@ -51,5 +52,19 @@ describe('screen errors', () => {
     const lastError = getLastScreenError(win);
     expect(lastError).to.contain('ReferenceError: x is not defined');
     expect(lastError).to.contain('admin.js?ver=5.48.0:7');
+  });
+
+  it('finds the MailPoet scripts folder from any of its scripts', () => {
+    const plugin = 'https://example.com/wp-content/plugins/mailpoet';
+    expect(
+      getMailPoetScriptsUrl(
+        `${plugin}/assets/dist/js/email_editor_integration/email_editor_integration.js?ver=1`,
+      ),
+    ).to.equal(scriptsUrl);
+    expect(
+      getMailPoetScriptsUrl(`${plugin}/assets/dist/js/mailpoet.js`),
+    ).to.equal(scriptsUrl);
+    expect(getMailPoetScriptsUrl(`${plugin}/mailpoet.js`)).to.equal(null);
+    expect(getMailPoetScriptsUrl('')).to.equal(null);
   });
 });
