@@ -433,6 +433,10 @@ class Newsletter {
     try {
       $this->sendingQueuesRepository->flush();
     } catch (\Throwable $e) {
+      $this->loggerFactory->getLogger(LoggerFactory::TOPIC_SENDING)->error(
+        'MailPoet could not save the newsletter it is sending: ' . $e->getMessage(),
+        ['queue_id' => $queue->getId()]
+      );
       $this->stopNewsletterPreProcessing(sprintf('QUEUE-%d-SAVE', $queue->getId()));
     }
     return $newsletter;

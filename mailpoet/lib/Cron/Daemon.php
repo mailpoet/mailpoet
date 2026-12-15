@@ -120,7 +120,7 @@ class Daemon {
           break;
         }
 
-        // A paused or retrying send was already logged with its reason when it failed.
+        // A paused or retrying send is logged with its reason where it fails.
         $level = $e instanceof SendingOnHoldException ? Logger::INFO : Logger::ERROR;
         $this->loggerFactory->getLogger(LoggerFactory::TOPIC_CRON)->log($level, 'A background task failed: ' . $e->getMessage(), ['error' => $e, 'worker' => $workerName]);
       }

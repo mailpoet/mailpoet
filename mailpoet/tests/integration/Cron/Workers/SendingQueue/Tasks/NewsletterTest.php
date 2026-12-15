@@ -15,6 +15,7 @@ use MailPoet\Cron\Workers\SendingQueue\Tasks\Newsletter as NewsletterTask;
 use MailPoet\Cron\Workers\SendingQueue\Tasks\Posts as PostsTask;
 use MailPoet\Cron\Workers\StatsNotifications\NewsletterLinkRepository;
 use MailPoet\DI\ContainerWrapper;
+use MailPoet\Entities\LogEntity;
 use MailPoet\Entities\NewsletterEntity;
 use MailPoet\Entities\NewsletterLinkEntity;
 use MailPoet\Entities\NewsletterOptionFieldEntity;
@@ -23,6 +24,7 @@ use MailPoet\Entities\ScheduledTaskEntity;
 use MailPoet\Entities\SendingQueueEntity;
 use MailPoet\Entities\SubscriberEntity;
 use MailPoet\Logging\LoggerFactory;
+use MailPoet\Logging\LogRepository;
 use MailPoet\Mailer\MailerLog;
 use MailPoet\Newsletter\Links\Links;
 use MailPoet\Newsletter\NewsletterPostsRepository;
@@ -1757,7 +1759,7 @@ class NewsletterTest extends \MailPoetTest {
   public function testItLogsErrorWhenQueueWithCannotBeSaved() {
     $sendingQueuesRepositoryStub = $this->createStub(SendingQueuesRepository::class);
     $sendingQueuesRepositoryStub->method('flush')
-      ->willThrowException(new \Exception());
+      ->willThrowException(new \Exception('Data too long for column newsletter_rendered_body'));
 
     $newsletterTask = Stub::copy(
       new NewsletterTask(),
@@ -1776,6 +1778,9 @@ class NewsletterTest extends \MailPoetTest {
         verify($mailerLog['error']['error_message'])->equals('There was an error processing your newsletter during sending. If possible, please contact us and report this issue.');
       }
     }
+    $log = $this->diContainer->get(LogRepository::class)->findOneBy(['level' => 400]);
+    $this->assertInstanceOf(LogEntity::class, $log);
+    verify($log->getRawMessage())->equals('MailPoet could not save the newsletter it is sending: Data too long for column newsletter_rendered_body');
   }
 
   public function testItJustReturnsNewsletterWhenRenderedBodyAlreadyExists() {
