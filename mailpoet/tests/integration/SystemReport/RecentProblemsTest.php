@@ -9,6 +9,9 @@ class RecentProblemsTest extends \MailPoetTest {
   /** @var RecentProblems */
   private $recentProblems;
 
+  /** @var string[] */
+  private $createdActionIds = [];
+
   public function _before() {
     parent::_before();
     $this->recentProblems = $this->diContainer->get(RecentProblems::class);
@@ -30,26 +33,35 @@ class RecentProblemsTest extends \MailPoetTest {
     verify(substr_count($errors, "\n"))->equals(1);
   }
 
-  public function testItCountsFailedMailPoetActionsAndShowsTheLastMessage(): void {
-    $this->createFailedAction('mailpoet/test-cron-hook', 'mailpoet-cron', 'First failure');
-    $this->createFailedAction('mailpoet/test-automation-hook', 'mailpoet-automation', 'action marked as failed after 300 seconds');
-    $this->createFailedAction('other-plugin/hook', 'other-plugin', 'Not ours');
-    $oldFailure = $this->createFailedAction('mailpoet/test-old-hook', 'mailpoet-cron', 'Too old');
-    global $wpdb;
-    $wpdb->update($wpdb->prefix . 'actionscheduler_actions', ['last_attempt_gmt' => gmdate('Y-m-d H:i:s', time() - 8 * DAY_IN_SECONDS)], ['action_id' => $oldFailure]);
+  public function testItCountsFailedMailPoetActionsAndShowsTheLastFailure(): void {
+    $this->createFailedAction('mailpoet/test-cron-hook', 'mailpoet-cron', 'Latest failure', time() - HOUR_IN_SECONDS);
+    // created later, so it has the higher ID, but it failed earlier
+    $this->createFailedAction('mailpoet/test-automation-hook', 'mailpoet-automation', 'Earlier failure', time() - DAY_IN_SECONDS);
+    $this->createFailedAction('other-plugin/hook', 'other-plugin', 'Not ours', time());
+    $this->createFailedAction('mailpoet/test-old-hook', 'mailpoet-cron', 'Too old', time() - 8 * DAY_IN_SECONDS);
 
     $failed = $this->recentProblems->getData()['Failed background tasks (last 7 days)'];
 
-    verify($failed)->stringStartsWith('2 (last: mailpoet/test-automation-hook');
-    verify($failed)->stringContainsString('action marked as failed after 300 seconds');
+    verify($failed)->stringStartsWith('2 (last: mailpoet/test-cron-hook');
+    verify($failed)->stringContainsString('Latest failure');
   }
 
-  private function createFailedAction(string $hook, string $group, string $message): string {
+  public function _after() {
+    // Action Scheduler's tables aren't MailPoet's, so the test cleanup doesn't empty them
+    foreach ($this->createdActionIds as $id) {
+      \ActionScheduler_Store::instance()->delete_action($id);
+    }
+    $this->createdActionIds = [];
+    parent::_after();
+  }
+
+  private function createFailedAction(string $hook, string $group, string $message, int $failedAt): void {
     // Scheduled ahead so the test runner doesn't pick the action up.
     $id = (string)as_schedule_single_action(time() + HOUR_IN_SECONDS, $hook, [], $group);
-    \ActionScheduler_Store::instance()->log_execution($id);
+    $this->createdActionIds[] = $id;
     \ActionScheduler_Store::instance()->mark_failure($id);
     \ActionScheduler_Logger::instance()->log($id, $message);
-    return $id;
+    global $wpdb;
+    $wpdb->update($wpdb->prefix . 'actionscheduler_actions', ['last_attempt_gmt' => gmdate('Y-m-d H:i:s', $failedAt)], ['action_id' => $id]);
   }
 }

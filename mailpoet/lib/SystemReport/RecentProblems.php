@@ -58,7 +58,8 @@ class RecentProblems {
     }
     $store = \ActionScheduler_Store::instance();
     $count = 0;
-    $lastId = 0;
+    $lastId = null;
+    $lastFailedAt = null;
     foreach ([CronActionScheduler::GROUP_ID, AutomationActionScheduler::GROUP_ID] as $group) {
       $query = [
         'group' => $group,
@@ -68,20 +69,28 @@ class RecentProblems {
         'modified_compare' => '>=',
       ];
       $count += (int)$store->query_actions($query, 'count');
-      $ids = $store->query_actions($query + ['per_page' => 1, 'orderby' => 'action_id', 'order' => 'DESC']);
-      $lastId = max($lastId, (int)($ids[0] ?? 0));
+      $ids = $store->query_actions($query + ['per_page' => 1, 'orderby' => 'modified', 'order' => 'DESC']);
+      if (!isset($ids[0])) {
+        continue;
+      }
+      // for a failed action, this is when it last ran
+      $failedAt = $store->get_date((string)$ids[0]);
+      if ($lastFailedAt === null || $failedAt > $lastFailedAt) {
+        $lastId = (string)$ids[0];
+        $lastFailedAt = $failedAt;
+      }
     }
-    if (!$count) {
+    if (!$count || $lastId === null || $lastFailedAt === null) {
       return 'None';
     }
 
-    $logs = \ActionScheduler_Logger::instance()->get_logs((string)$lastId);
+    $logs = \ActionScheduler_Logger::instance()->get_logs($lastId);
     $lastLog = end($logs);
     return sprintf(
       '%d (last: %s, %s: %s)',
       $count,
-      $store->fetch_action((string)$lastId)->get_hook(),
-      $lastLog ? $this->formatDate($lastLog->get_date()) : 'unknown date',
+      $store->fetch_action($lastId)->get_hook(),
+      $this->formatDate($lastFailedAt),
       $lastLog ? $this->shorten($lastLog->get_message()) : 'no message'
     );
   }
