@@ -47,11 +47,14 @@ class FatalErrorLogger {
    */
   public function logFatalError(?array $error = null): void {
     $error = $error ?? error_get_last();
-    if (!$error || !in_array($error['type'], self::FATAL_ERROR_TYPES, true) || !$this->isMailPoetFile($error['file'])) {
+    if (!$error || !in_array($error['type'], self::FATAL_ERROR_TYPES, true)) {
       return;
     }
     self::$memoryReserve = null;
     try {
+      if (!$this->isMailPoetFile($error['file'])) {
+        return;
+      }
       $key = 'mailpoet_fatal_error_' . md5($error['message'] . $error['file'] . $error['line']);
       if ($this->wp->getTransient($key)) {
         return;
