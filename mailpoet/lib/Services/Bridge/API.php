@@ -7,6 +7,7 @@ use MailPoet\Logging\LoggerFactory;
 use MailPoet\Mailer\MailerError;
 use MailPoet\Settings\SettingsController;
 use MailPoet\WP\Functions as WPFunctions;
+use MailPoetVendor\Monolog\Logger;
 use WP_Error;
 
 class API {
@@ -631,7 +632,10 @@ class API {
       'home_url' => $this->wp->homeUrl(),
       'key_type' => $keyType,
     ];
-    $this->loggerFactory->getLogger($topic)->info("MailPoet could not validate the {$keyType} key. " . ($code > 0 ? "The server answered with HTTP code {$code}" : 'MailPoet got no response from the server') . ' (key-validation.failed).', $logData);
+    // 401, 402 and 403 are answers about the key, which the stored key state already shows.
+    // No answer or any other code means the check itself failed.
+    $level = in_array($code, [401, 402, 403], true) ? Logger::INFO : Logger::ERROR;
+    $this->loggerFactory->getLogger($topic)->log($level, "MailPoet could not validate the {$keyType} key. " . ($code > 0 ? "The server answered with HTTP code {$code}" : 'MailPoet got no response from the server') . ' (key-validation.failed).', $logData);
   }
 
   private function logInvalidDataFormat(string $method, ?string $response = null): void {

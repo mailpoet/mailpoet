@@ -111,6 +111,20 @@ class BridgeApiTest extends \MailPoetTest {
     verify($errorLog->getMessage())->stringContainsString('"key_type":"mss"');
   }
 
+  public function testItLogsAKeyCheckWithoutAnAnswerAsAnError() {
+    $this->wpMock
+      ->expects($this->once())
+      ->method('wpRemoteRetrieveResponseCode')
+      ->willReturn(503);
+    $this->api->checkMSSKey();
+    $logs = $this->logRepository->findAll();
+    verify($logs)->arrayCount(1);
+    $errorLog = $logs[0];
+    $this->assertInstanceOf(LogEntity::class, $errorLog);
+    verify($errorLog->getLevel())->equals(Logger::ERROR);
+    verify($errorLog->getMessage())->stringContainsString('The server answered with HTTP code 503 (key-validation.failed).');
+  }
+
   public function testItCanGetSenderDomains() {
     $domainResult = BridgeTestMockAPI::VERIFIED_DOMAIN_RESPONSE;
     $domainResult['domain'] = 'mailpoet.com';
