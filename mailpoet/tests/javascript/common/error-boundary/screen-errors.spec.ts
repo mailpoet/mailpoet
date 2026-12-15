@@ -28,7 +28,9 @@ describe('screen errors', () => {
     saveScreenError('TypeError: second', win);
 
     const lastError = getLastScreenError(win);
-    expect(lastError).to.contain('on mailpoet-newsletters: TypeError: second');
+    expect(lastError).to.match(
+      /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} UTC on mailpoet-newsletters: TypeError: second$/,
+    );
     expect(lastError).not.to.contain('id=5');
   });
 
