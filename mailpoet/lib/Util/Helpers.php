@@ -160,6 +160,17 @@ class Helpers {
     return substr($email, 0, 1) . self::EMAIL_MASK . '@' . self::maskEmailDomain($domain);
   }
 
+  /**
+   * Masks every email address in a text, such as an error message, with maskEmail().
+   * An address is a run of characters that don't separate words in such messages
+   * (whitespace, brackets, quotes, commas, colons, semicolons), an "@", and another such run.
+   */
+  public static function maskEmailsInText(string $text): string {
+    return (string)preg_replace_callback('/[^\s<>()\[\]"\',;:]+@[^\s<>()\[\]"\',;:]+/', function (array $matches): string {
+      return self::maskEmail($matches[0]);
+    }, $text);
+  }
+
   private static function maskEmailDomain(string $domain): string {
     $masked = substr($domain, 0, 1) . self::EMAIL_MASK;
     $dotPosition = strrpos($domain, '.');
