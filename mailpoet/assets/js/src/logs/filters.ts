@@ -77,6 +77,7 @@ export const LOG_TOPIC_LABELS: Record<string, string> = {
   migrations: 'Migrations',
   pages: 'MailPoet pages',
   captcha: 'CAPTCHA',
+  'php-errors': 'PHP errors',
   woocommerce_first_purchase: 'WooCommerce: first purchase',
   woocommerce_product_purchased_in_category:
     'WooCommerce: purchased in category',
