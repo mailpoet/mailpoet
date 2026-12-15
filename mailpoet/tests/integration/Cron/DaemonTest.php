@@ -11,6 +11,7 @@ use MailPoet\Cron\Workers\WorkersFactory;
 use MailPoet\Entities\LogEntity;
 use MailPoet\Logging\LoggerFactory;
 use MailPoet\Logging\LogRepository;
+use MailPoet\Mailer\MailerLog;
 use MailPoet\Mailer\SendingEnvironment;
 use MailPoet\Mailer\SendingLimitReachedException;
 use MailPoet\Settings\SettingsController;
@@ -99,6 +100,31 @@ class DaemonTest extends \MailPoetTest {
     verify($infoLog->getMessage())->stringContainsString($message);
     $daemonSetting = $this->settings->get(CronHelper::DAEMON_SETTING);
     verify($daemonSetting['last_error'] ?? null)->null();
+  }
+
+  public function testItLogsPausedSendingAsInfoAndNotAsError() {
+    $this->settings->set('logging', 'everything');
+    // loggers cache their handler's minimum level at creation, so drop instances created before the setting change
+    $this->diContainer->get(LoggerFactory::class)->clearLoggerInstances();
+    $cronWorkerRunner = $this->make(CronWorkerRunner::class, [
+      'run' => function () {
+        MailerLog::pauseSending(MailerLog::getMailerLog());
+        MailerLog::enforceExecutionRequirements();
+      },
+    ]);
+    $data = [
+      'token' => 123,
+    ];
+    $this->settings->set(CronHelper::DAEMON_SETTING, $data);
+    $daemon = $this->getServiceWithOverrides(Daemon::class, [
+      'cronWorkerRunner' => $cronWorkerRunner,
+      'workersFactory' => $this->createWorkersFactoryMock(),
+    ]);
+    $daemon->run($data);
+    verify($this->logRepository->findOneBy(['name' => 'cron', 'level' => 400]))->null();
+    $infoLog = $this->logRepository->findOneBy(['name' => 'cron', 'level' => 200]);
+    $this->assertInstanceOf(LogEntity::class, $infoLog);
+    verify($infoLog->getMessage())->stringContainsString('Sending has been paused.');
   }
 
   public function testItTerminatesWhenExecutionLimitIsReached() {
