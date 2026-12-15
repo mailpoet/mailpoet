@@ -89,11 +89,11 @@ Free MailPoet is hosted on WordPress.org, so [guideline 8](https://developer.wor
 - `activate_plugin()` or `activate_plugins()` on another plugin, or writing the `active_plugins` option;
 - adding other plugins to WordPress’s update list or plugin information: `pre_set_site_transient_update_plugins`, `plugins_api`, `update_plugins_{hostname}` and similar hooks;
 - copying, unzipping or linking files into the plugins folder;
-- installing or activating a plugin from JS through WordPress’s `/wp/v2/plugins` REST endpoint.
+- installing or activating a plugin from JS through WordPress’s `/wp/v2/plugins` REST endpoint or `wp.updates`.
 
 Allowed: upsells, a download the user saves in the browser, a link to WordPress’s own activate action, version checks and notices. If a request needs one of the forbidden actions, say so and propose the allowed flow. MailPoet Premium updates itself. `lib/Config/Updater.php` and the `plugins_api` filter in `lib/Config/Installer.php` still offer Premium updates until the release of 26 January 2027 removes them; don’t extend them.
 
-PHPStan enforces this (`mailpoet.pluginInstall`). Don’t suppress it or the Semgrep `arbitrary-plugin-install` warning, and don’t add a baseline entry or an exception for it; change the design instead.
+PHPStan (`mailpoet.pluginInstall`) and ESLint (`mailpoet/no-plugin-installs`) enforce this. They don’t catch a path held in a variable or a hook name built at runtime, so reviewers still check. Don’t suppress either rule or the Semgrep `arbitrary-plugin-install` warning, and don’t add a baseline entry or an exception for it; change the design instead.
 
 ## Verify in the context the feature runs in
 
