@@ -8,6 +8,9 @@ require_once __DIR__ . '/Endpoint.php';
 use MailPoet\API\REST\API;
 use MailPoet\API\REST\EndpointContainer;
 use MailPoet\API\REST\Request;
+use MailPoet\Entities\LogEntity;
+use MailPoet\Logging\LoggerFactory;
+use MailPoet\Logging\LogRepository;
 use MailPoet\REST\Automation\API\Endpoints\Endpoint;
 use MailPoet\REST\Test;
 use MailPoet\WP\Functions as WPFunctions;
@@ -107,6 +110,20 @@ class EndpointTest extends Test {
     $this->assertSame($request->getParams(), ['required' => 'required']);
   }
 
+  public function testItLogsUnexpectedErrors(): void {
+    $path = strtolower(__FUNCTION__);
+    $this->registerTestingGetRoute($path, function () {
+      throw new \RuntimeException('Broken in the endpoint');
+    });
+
+    $this->get("$this->prefix/$path", ['query' => ['required' => 'required']]);
+
+    $logs = $this->diContainer->get(LogRepository::class)->findAll();
+    verify(array_map(function (LogEntity $log) {
+      return [$log->getRawMessage(), $log->getLevel()];
+    }, $logs))->equals([['A REST API request failed: Broken in the endpoint', 400]]);
+  }
+
   private function registerTestingGetRoute(string $path, ?callable $requestCallback = null): void {
     $api = $this->createApi($requestCallback);
     $api->registerGetRoute("mailpoet-api-testing-route/$path", Endpoint::class);
@@ -127,7 +144,8 @@ class EndpointTest extends Test {
           return new Endpoint($requestCallback);
         },
       ]),
-      $this->diContainer->get(WPFunctions::class)
+      $this->diContainer->get(WPFunctions::class),
+      $this->diContainer->get(LoggerFactory::class)
     );
   }
 }

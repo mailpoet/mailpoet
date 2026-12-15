@@ -2,6 +2,7 @@
 
 namespace MailPoet\API\REST;
 
+use MailPoet\Logging\LoggerFactory;
 use MailPoet\Validator\Schema;
 use MailPoet\WP\Functions as WPFunctions;
 use Throwable;
@@ -19,12 +20,17 @@ class API {
   /** @var WPFunctions */
   private $wp;
 
+  /** @var LoggerFactory */
+  private $loggerFactory;
+
   public function __construct(
     EndpointContainer $endpointContainer,
-    WPFunctions $wp
+    WPFunctions $wp,
+    LoggerFactory $loggerFactory
   ) {
     $this->endpointContainer = $endpointContainer;
     $this->wp = $wp;
+    $this->loggerFactory = $loggerFactory;
   }
 
   public function init(): void {
@@ -101,6 +107,12 @@ class API {
       ? new ErrorResponse($e->getStatusCode(), $e->getMessage(), $e->getErrorCode(), $e->getErrors())
       : new ErrorResponse(500, __('An unknown error occurred.', 'mailpoet'), 'mailpoet_automation_unknown_error');
 
+    if (!$e instanceof Exception) {
+      $this->loggerFactory->getLogger(LoggerFactory::TOPIC_API)->error('A REST API request failed: ' . $e->getMessage(), [
+        'file' => $e->getFile(),
+        'line' => $e->getLine(),
+      ]);
+    }
     if ($response->get_status() >= 500 && function_exists('error_log')) {
       // phpcs:disable QITStandard.PHP.DebugCode.DebugFunctionFound
       error_log((string)$e); // phpcs:ignore Squiz.PHP.DiscouragedFunctions
