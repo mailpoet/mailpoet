@@ -118,7 +118,11 @@ function SubscriberTags({ children, subscribers }: SubscriberTagsProps) {
     target: `admin.php?page=mailpoet-subscribers#/filter[tag=${item.tag_id}]`,
     tooltip: __('View subscribers', 'mailpoet'),
   }));
-  return <Tags tags={tags}>{children}</Tags>;
+  return (
+    <Tags tags={tags} intent="informational">
+      {children}
+    </Tags>
+  );
 }
 
 function FilterSegmentTag({ children, newsletter }: FilterSegmentTagProps) {
