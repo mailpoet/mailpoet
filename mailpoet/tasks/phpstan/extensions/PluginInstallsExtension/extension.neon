@@ -1,0 +1,6 @@
+services:
+  # rejects code in lib/ that installs, activates, updates or copies other plugins (WordPress.org guideline 8)
+  -
+    class: MailPoet\PHPStan\Extensions\PluginInstallsExtension\PluginInstallRule
+    tags:
+      - phpstan.rules.rule
