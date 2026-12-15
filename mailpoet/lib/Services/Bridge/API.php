@@ -145,9 +145,10 @@ class API {
         }
         break;
       default:
-        $this->logKeyCheckError((int)$code, $keyCheckType);
         $body = null;
         $errorMessage = $this->wp->wpRemoteRetrieveBody($result);
+        $reason = $this->wp->isWpError($result) ? $result->get_error_message() : $errorMessage;
+        $this->logKeyCheckError((int)$code, $keyCheckType, mb_substr((string)$reason, 0, 500));
         break;
     }
 
@@ -621,7 +622,7 @@ class API {
     $this->loggerFactory->getLogger(LoggerFactory::TOPIC_MSS)->error('MailPoet did not get an answer from the MailPoet Sending Service (requests-curl.failed).', $logData);
   }
 
-  private function logKeyCheckError(int $code, string $keyType): void {
+  private function logKeyCheckError(int $code, string $keyType, string $reason): void {
     $topic = LoggerFactory::TOPIC_MSS;
     if ($keyType === self::KEY_CHECK_TYPE_PREMIUM) {
       $topic = LoggerFactory::TOPIC_PREMIUM;
@@ -635,7 +636,7 @@ class API {
     // 401, 402 and 403 are answers about the key, which the stored key state already shows.
     // No answer or any other code means the check itself failed.
     $level = in_array($code, [401, 402, 403], true) ? Logger::INFO : Logger::ERROR;
-    $this->loggerFactory->getLogger($topic)->log($level, "MailPoet could not validate the {$keyType} key. " . ($code > 0 ? "The server answered with HTTP code {$code}" : 'MailPoet got no response from the server') . ' (key-validation.failed).', $logData);
+    $this->loggerFactory->getLogger($topic)->log($level, "MailPoet could not validate the {$keyType} key. " . ($code > 0 ? "The server answered with HTTP code {$code}" : 'MailPoet got no response from the server') . ' (key-validation.failed).' . ($reason !== '' ? " Reason: {$reason}" : ''), $logData);
   }
 
   private function logInvalidDataFormat(string $method, ?string $response = null): void {
