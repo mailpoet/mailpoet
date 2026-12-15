@@ -81,6 +81,20 @@ Internal `public` classes (e.g. `MailPoet\Services\Bridge`) are not third-party 
 - Guard reads of globals and `WC()` state that may not exist in cron, CLI or REST requests.
 - Say whether site-state changes work on multisite. Derive paths and URLs (`plugins_url()`, `wp_upload_dir()`), never concatenate them.
 
+## WordPress.org guidelines
+
+Free MailPoet is hosted on WordPress.org, so [guideline 8](https://developer.wordpress.org/plugins/wordpress-org/detailed-plugin-guidelines/#8-plugins-may-not-send-executable-code-via-third-party-systems) applies: the free plugin must never download, install, activate, or update another plugin, MailPoet Premium included. We broke this twice (2020, and 2022–23 with the upsell modal). Forbidden in `mailpoet/`:
+
+- `Plugin_Upgrader` or any other `WP_Upgrader` that installs or updates a plugin (`Language_Pack_Upgrader` for MailPoet’s own translations is fine);
+- `activate_plugin()` or `activate_plugins()` on another plugin, or writing the `active_plugins` option;
+- adding other plugins to WordPress’s update list or plugin information: `pre_set_site_transient_update_plugins`, `plugins_api`, `update_plugins_{hostname}` and similar hooks;
+- copying, unzipping or linking files into the plugins folder;
+- installing or activating a plugin from JS through WordPress’s `/wp/v2/plugins` REST endpoint.
+
+Allowed: upsells, a download the user saves in the browser, a link to WordPress’s own activate action, version checks and notices. If a request needs one of the forbidden actions, say so and propose the allowed flow. MailPoet Premium updates itself. `lib/Config/Updater.php` and the `plugins_api` filter in `lib/Config/Installer.php` still offer Premium updates until the release of 26 January 2027 removes them; don’t extend them.
+
+PHPStan enforces this (`mailpoet.pluginInstall`). Don’t suppress it or the Semgrep `arbitrary-plugin-install` warning, and don’t add a baseline entry or an exception for it; change the design instead.
+
 ## Verify in the context the feature runs in
 
 WordPress loads differently per request type (front end, wp-admin, REST, AJAX, cron, WP-CLI), and plugins skip work in some of them – WooCommerce 11.1+ does not register its blocks on cron or AJAX requests. Emails are rendered and sent from cron; checkout hooks run in front-end or Store API requests.
@@ -126,4 +140,4 @@ Skills live in `.ai/skills/` (`.claude/skills` links there). Claude Code loads t
 
 - **Always:** run `pnpm qa` and the tests for the code you touched before pushing; sanitize input and escape output; follow the PR template; validate input; keep PHP 7.4 compatible; use the `mailpoet` text domain (`mailpoet-premium` in Premium).
 - **Ask first:** new Composer or npm dependencies; a new user-facing term; CI workflow changes; changes to a surface listed under Backward compatibility; changes to `.wp-env.json`, `tests_env/` or the DB schema.
-- **Never:** commit to `trunk`; commit `.env`, secrets or API keys; edit generated or vendored files (`vendor/`, `vendor-prefixed/`, `lib-3rd-party/`, `generated/`, `assets/dist/`); skip hooks with `--no-verify`.
+- **Never:** commit to `trunk`; commit `.env`, secrets or API keys; edit generated or vendored files (`vendor/`, `vendor-prefixed/`, `lib-3rd-party/`, `generated/`, `assets/dist/`); skip hooks with `--no-verify`; make free MailPoet install, activate or update another plugin (see WordPress.org guidelines).
