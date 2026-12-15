@@ -47,6 +47,14 @@ class WP {
    */
   private $syncCreatedSubscriber = [];
 
+  /**
+   * Per-request, keyed by WP user id: the account brought a former customer back from the trash.
+   * wp_insert_user() syncs on set_user_role before user_register, so the link is made on the first.
+   *
+   * @var array<int, bool>
+   */
+  private $restoredFormerCustomer = [];
+
   /** @var SubscribersRepository */
   private $subscribersRepository;
 
@@ -240,6 +248,7 @@ class WP {
       // Skip when the subscriber was already trashed (e.g. manually by an admin) so we keep
       // the original deleted_at and status as audit information.
       $hasOtherActiveSegments = $this->hasOtherActiveSegments($subscriber);
+      $keepsSource = false;
       $isWooCustomer = !$isFormerCustomer && $this->wooHelper->isWooCommerceActive() && in_array('customer', $wpUser->roles, true); // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
       if (!$hasOtherActiveSegments && !$isWooCustomer && $subscriber->getDeletedAt() === null) {
         // A former customer keeps the status and source, as in the WooCommerce Customers sync, so an order brings them back
@@ -249,7 +258,7 @@ class WP {
         $subscriber->setDeletedAt(Carbon::now()->millisecond(0));
         $keepsSource = $isFormerCustomer && in_array($subscriber->getSource(), WooCommerce::RESTORABLE_SOURCES, true);
       }
-      if (empty($keepsSource)) {
+      if (!$keepsSource) {
         $subscriber->setSource(Source::WORDPRESS_USER_DELETED);
       }
 
@@ -450,6 +459,7 @@ class WP {
       }
       if ($isLinkingFormerCustomer) {
         $data['deleted_at'] = null;
+        $this->restoredFormerCustomer[$wpUserId] = true;
       }
     }
 
@@ -474,7 +484,7 @@ class WP {
     // A subscriber linked to an account that hasn't confirmed its address isn't the account's to trash,
     // unless the sync created it for the account in this request
     $isOthersSubscriber = $isLinkUnconfirmed && !$this->wasSubscriberCreatedBySync($wpUserId);
-    if ($addingNewUserToDisabledWPSegment && !$isRelinkingDeletedWpUser && !$isOthersSubscriber && !$otherActiveSegments && !$isWooCustomer) {
+    if ($addingNewUserToDisabledWPSegment && !$isRelinkingDeletedWpUser && empty($this->restoredFormerCustomer[$wpUserId]) && !$isOthersSubscriber && !$otherActiveSegments && !$isWooCustomer) {
       $data['deleted_at'] = Carbon::now()->millisecond(0);
       $data['status'] = SubscriberEntity::STATUS_UNCONFIRMED;
     }
