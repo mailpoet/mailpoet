@@ -68,7 +68,7 @@ class PluginInstallRule implements Rule {
   private const ALLOWED_HOOKS = [
     '/lib/Config/Updater.php' => ['pre_set_site_transient_update_plugins'],
     '/lib/Config/Installer.php' => ['plugins_api'],
-    // Adds only MailPoet's translations to the update list, no plugin entries
+    // Adds only translation packs (free's and Premium's) to the update list, no plugin entries
     '/lib/Config/TranslationUpdater.php' => ['pre_set_site_transient_update_plugins'],
   ];
 
