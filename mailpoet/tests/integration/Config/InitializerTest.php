@@ -7,7 +7,9 @@ use MailPoet\Config\ActivationInProgressException;
 use MailPoet\Config\Activator;
 use MailPoet\Config\Env;
 use MailPoet\Config\Initializer;
+use MailPoet\Config\PremiumInstallState;
 use MailPoet\Config\UpdateFailureNotifier;
+use MailPoet\Config\Updater;
 use MailPoet\Entities\SettingEntity;
 use MailPoet\InvalidStateException;
 use MailPoet\Migrator\Migrator;
@@ -224,6 +226,18 @@ class InitializerTest extends \MailPoetTest {
     verify($this->renderNotice($failingInitializer->runActivator()))->stringContainsString('notice-error');
   }
 
+  public function testItAddsNoPremiumUpdatesWhenThePlatformManagesPremium(): void {
+    $initializer = $this->getServiceWithOverrides(Initializer::class, [
+      'premiumInstallState' => $this->make(PremiumInstallState::class, [
+        'isPremiumManagedByPlatform' => Expected::once(true),
+      ]),
+    ]);
+    $updatersBefore = $this->countPremiumUpdaters();
+
+    verify($initializer->setupUpdater())->false();
+    verify($this->countPremiumUpdaters())->same($updatersBefore);
+  }
+
   /**
    * activate() is stubbed; the db_version reads stay real so the tests exercise them.
    */
@@ -241,6 +255,25 @@ class InitializerTest extends \MailPoetTest {
     ob_start();
     $notice->displayWPNotice();
     return (string)ob_get_clean();
+  }
+
+  private function countPremiumUpdaters(): int {
+    $filters = $GLOBALS['wp_filter'];
+    $this->assertIsArray($filters);
+    $hook = $filters['pre_set_site_transient_update_plugins'] ?? null;
+    if (!$hook instanceof \WP_Hook) {
+      return 0;
+    }
+    $count = 0;
+    foreach ($hook->callbacks as $callbacks) {
+      foreach ($callbacks as $callback) {
+        $function = $callback['function'];
+        if (is_array($function) && ($function[0] ?? null) instanceof Updater) {
+          $count++;
+        }
+      }
+    }
+    return $count;
   }
 
   /**

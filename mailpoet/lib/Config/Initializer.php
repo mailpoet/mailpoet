@@ -187,6 +187,8 @@ class Initializer {
 
   private AbilitiesRegistrar $abilitiesRegistrar;
 
+  private PremiumInstallState $premiumInstallState;
+
   const INITIALIZED = 'MAILPOET_INITIALIZED';
 
   const PLUGIN_ACTIVATED = 'mailpoet_plugin_activated';
@@ -236,7 +238,8 @@ class Initializer {
     PublicEmailRoute $publicEmailRoute,
     MailPoetPageResolver $mailPoetPageResolver,
     UpdateFailureNotifier $updateFailureNotifier,
-    AbilitiesRegistrar $abilitiesRegistrar
+    AbilitiesRegistrar $abilitiesRegistrar,
+    PremiumInstallState $premiumInstallState
   ) {
     $this->rendererFactory = $rendererFactory;
     $this->accessControl = $accessControl;
@@ -283,6 +286,7 @@ class Initializer {
     $this->mailPoetPageResolver = $mailPoetPageResolver;
     $this->updateFailureNotifier = $updateFailureNotifier;
     $this->abilitiesRegistrar = $abilitiesRegistrar;
+    $this->premiumInstallState = $premiumInstallState;
 
     $emailEditorContainer = Email_Editor_Container::container();
     $this->emailEditorBootstrap = $emailEditorContainer->get(EmailEditorBootstrap::class);
@@ -576,6 +580,9 @@ class Initializer {
   }
 
   public function setupUpdater() {
+    if ($this->premiumInstallState->isPremiumManagedByPlatform()) {
+      return false;
+    }
     $premiumSlug = Installer::PREMIUM_PLUGIN_SLUG;
     $premiumPluginFile = Installer::getPluginFile($premiumSlug);
     $premiumVersion = defined('MAILPOET_PREMIUM_VERSION') ? MAILPOET_PREMIUM_VERSION : null;
