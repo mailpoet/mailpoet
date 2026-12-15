@@ -41,6 +41,7 @@ class LoggerFactory {
   const TOPIC_MIGRATIONS = 'migrations';
   const TOPIC_PAGES = 'pages';
   const TOPIC_CAPTCHA = 'captcha';
+  const TOPIC_PHP_ERRORS = 'php-errors';
 
   /** @var LoggerFactory */
   private static $instance;

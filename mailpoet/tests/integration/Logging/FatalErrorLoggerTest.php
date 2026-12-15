@@ -1,0 +1,58 @@
+<?php declare(strict_types = 1);
+
+namespace MailPoet\Test\Logging;
+
+use MailPoet\Config\Env;
+use MailPoet\Entities\LogEntity;
+use MailPoet\Logging\FatalErrorLogger;
+use MailPoet\Logging\LogRepository;
+
+class FatalErrorLoggerTest extends \MailPoetTest {
+  /** @var FatalErrorLogger */
+  private $fatalErrorLogger;
+
+  /** @var LogRepository */
+  private $logRepository;
+
+  public function _before() {
+    parent::_before();
+    $this->fatalErrorLogger = $this->diContainer->get(FatalErrorLogger::class);
+    $this->logRepository = $this->diContainer->get(LogRepository::class);
+  }
+
+  public function testItLogsAFatalErrorInMailPoetOnce(): void {
+    $error = [
+      'type' => E_ERROR,
+      'message' => 'Allowed memory size exhausted',
+      'file' => Env::$path . '/lib/Cron/Daemon.php',
+      'line' => 42,
+    ];
+
+    $this->fatalErrorLogger->logFatalError($error);
+    $this->fatalErrorLogger->logFatalError($error);
+
+    $logs = $this->logRepository->findAll();
+    verify($logs)->arrayCount(1);
+    $log = reset($logs);
+    $this->assertInstanceOf(LogEntity::class, $log);
+    verify($log->getLevel())->equals(400);
+    verify($log->getRawMessage())->equals('PHP fatal error: Allowed memory size exhausted in ' . Env::$path . '/lib/Cron/Daemon.php:42');
+  }
+
+  public function testItIgnoresOtherPluginsAndNonFatalErrors(): void {
+    $this->fatalErrorLogger->logFatalError([
+      'type' => E_ERROR,
+      'message' => 'Call to undefined function',
+      'file' => WP_PLUGIN_DIR . '/other-plugin/other-plugin.php',
+      'line' => 1,
+    ]);
+    $this->fatalErrorLogger->logFatalError([
+      'type' => E_WARNING,
+      'message' => 'Undefined variable',
+      'file' => Env::$path . '/lib/Cron/Daemon.php',
+      'line' => 1,
+    ]);
+
+    verify($this->logRepository->findAll())->arrayCount(0);
+  }
+}
