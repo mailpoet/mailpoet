@@ -28,6 +28,10 @@ class LogHandler extends AbstractProcessingHandler {
     $entity->setCreatedAt($record['datetime']);
     $entity->setRawMessage($record['message']);
     $entity->setContext($record['context']);
-    $this->logRepository->saveLog($entity);
+    try {
+      $this->logRepository->saveLog($entity);
+    } catch (\Throwable $e) {
+      // Logging must not replace the error or result of the code that logs
+    }
   }
 }
