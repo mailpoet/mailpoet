@@ -1,2 +1,607 @@
 parameters:
-	ignoreErrors: []
+	ignoreErrors:
+		-
+			message: '#^Call wp_json_encode\(\) through MailPoet\\WP\\Functions, not directly\.$#'
+			identifier: mailpoet.directWordPressCall
+			count: 1
+			path: ../../lib/API/JSON/API.php
+
+		-
+			message: '#^Call get_option\(\) through MailPoet\\WP\\Functions, not directly\.$#'
+			identifier: mailpoet.directWordPressCall
+			count: 1
+			path: ../../lib/API/JSON/Response.php
+
+		-
+			message: '#^Call wp_json_encode\(\) through MailPoet\\WP\\Functions, not directly\.$#'
+			identifier: mailpoet.directWordPressCall
+			count: 1
+			path: ../../lib/API/JSON/Response.php
+
+		-
+			message: '#^Call add_action\(\) through MailPoet\\WP\\Functions, not directly\.$#'
+			identifier: mailpoet.directWordPressCall
+			count: 1
+			path: ../../lib/Abilities/Abilities.php
+
+		-
+			message: '#^Call add_filter\(\) through MailPoet\\WP\\Functions, not directly\.$#'
+			identifier: mailpoet.directWordPressCall
+			count: 1
+			path: ../../lib/Abilities/Abilities.php
+
+		-
+			message: '#^Call admin_url\(\) through MailPoet\\WP\\Functions, not directly\.$#'
+			identifier: mailpoet.directWordPressCall
+			count: 5
+			path: ../../lib/AdminPages/PageRenderer.php
+
+		-
+			message: '#^Call admin_url\(\) through MailPoet\\WP\\Functions, not directly\.$#'
+			identifier: mailpoet.directWordPressCall
+			count: 1
+			path: ../../lib/AdminPages/Pages/AutomationAnalytics.php
+
+		-
+			message: '#^Call admin_url\(\) through MailPoet\\WP\\Functions, not directly\.$#'
+			identifier: mailpoet.directWordPressCall
+			count: 1
+			path: ../../lib/AdminPages/Pages/AutomationEditor.php
+
+		-
+			message: '#^Call wp_doing_ajax\(\) through MailPoet\\WP\\Functions, not directly\.$#'
+			identifier: mailpoet.directWordPressCall
+			count: 1
+			path: ../../lib/AdminPages/Pages/WelcomeWizard.php
+
+		-
+			message: '#^Call wp_doing_ajax\(\) through MailPoet\\WP\\Functions, not directly\.$#'
+			identifier: mailpoet.directWordPressCall
+			count: 1
+			path: ../../lib/AdminPages/Pages/WooCommerceSetup.php
+
+		-
+			message: '#^Call current_action\(\) through MailPoet\\WP\\Functions, not directly\.$#'
+			identifier: mailpoet.directWordPressCall
+			count: 1
+			path: ../../lib/AutomaticEmails/WooCommerce/Events/AbandonedCart.php
+
+		-
+			message: '#^Call get_option\(\) through MailPoet\\WP\\Functions, not directly\.$#'
+			identifier: mailpoet.directWordPressCall
+			count: 2
+			path: ../../lib/AutomaticEmails/WooCommerce/Events/FirstPurchase.php
+
+		-
+			message: '#^Call get_categories\(\) through MailPoet\\WP\\Functions, not directly\.$#'
+			identifier: mailpoet.directWordPressCall
+			count: 1
+			path: ../../lib/AutomaticEmails/WooCommerce/Events/PurchasedInCategory.php
+
+		-
+			message: '#^Call current_user_can\(\) through MailPoet\\WP\\Functions, not directly\.$#'
+			identifier: mailpoet.directWordPressCall
+			count: 1
+			path: ../../lib/Automation/Engine/API/Endpoint.php
+
+		-
+			message: '#^Call apply_filters\(\) through MailPoet\\WP\\Functions, not directly\.$#'
+			identifier: mailpoet.directWordPressCall
+			count: 1
+			path: ../../lib/Automation/Engine/Storage/AutomationStatisticsStorage.php
+
+		-
+			message: '#^Call wp_get_current_user\(\) through MailPoet\\WP\\Functions, not directly\.$#'
+			identifier: mailpoet.directWordPressCall
+			count: 1
+			path: ../../lib/Automation/Engine/Templates/AutomationBuilder.php
+
+		-
+			message: '#^Call wp_roles\(\) through MailPoet\\WP\\Functions, not directly\.$#'
+			identifier: mailpoet.directWordPressCall
+			count: 1
+			path: ../../lib/Automation/Integrations/MailPoet/ContextFactory.php
+
+		-
+			message: '#^Call get_comment\(\) through MailPoet\\WP\\Functions, not directly\.$#'
+			identifier: mailpoet.directWordPressCall
+			count: 1
+			path: ../../lib/Automation/Integrations/WooCommerce/Triggers/Orders/OrderNoteAddedTrigger.php
+
+		-
+			message: '#^Call get_comment_meta\(\) through MailPoet\\WP\\Functions, not directly\.$#'
+			identifier: mailpoet.directWordPressCall
+			count: 1
+			path: ../../lib/Automation/Integrations/WooCommerce/Triggers/Orders/OrderNoteAddedTrigger.php
+
+		-
+			message: '#^Call admin_url\(\) through MailPoet\\WP\\Functions, not directly\.$#'
+			identifier: mailpoet.directWordPressCall
+			count: 1
+			path: ../../lib/Captcha/CaptchaFormRenderer.php
+
+		-
+			message: '#^Call is_rtl\(\) through MailPoet\\WP\\Functions, not directly\.$#'
+			identifier: mailpoet.directWordPressCall
+			count: 1
+			path: ../../lib/Captcha/ReCaptchaHooks.php
+
+		-
+			message: '#^Call wp_doing_ajax\(\) through MailPoet\\WP\\Functions, not directly\.$#'
+			identifier: mailpoet.directWordPressCall
+			count: 1
+			path: ../../lib/Config/Changelog.php
+
+		-
+			message: '#^Call admin_url\(\) through MailPoet\\WP\\Functions, not directly\.$#'
+			identifier: mailpoet.directWordPressCall
+			count: 1
+			path: ../../lib/Config/Hooks.php
+
+		-
+			message: '#^Call is_multisite\(\) through MailPoet\\WP\\Functions, not directly\.$#'
+			identifier: mailpoet.directWordPressCall
+			count: 1
+			path: ../../lib/Config/Hooks.php
+
+		-
+			message: '#^Call is_wp_error\(\) through MailPoet\\WP\\Functions, not directly\.$#'
+			identifier: mailpoet.directWordPressCall
+			count: 1
+			path: ../../lib/Config/Hooks.php
+
+		-
+			message: '#^Call get_user_locale\(\) through MailPoet\\WP\\Functions, not directly\.$#'
+			identifier: mailpoet.directWordPressCall
+			count: 1
+			path: ../../lib/Config/Initializer.php
+
+		-
+			message: '#^Call get_plugin_page_hook\(\) through MailPoet\\WP\\Functions, not directly\.$#'
+			identifier: mailpoet.directWordPressCall
+			count: 1
+			path: ../../lib/Config/Menu.php
+
+		-
+			message: '#^Call wp_add_privacy_policy_content\(\) through MailPoet\\WP\\Functions, not directly\.$#'
+			identifier: mailpoet.directWordPressCall
+			count: 1
+			path: ../../lib/Config/PrivacyPolicy.php
+
+		-
+			message: '#^Call wp_mkdir_p\(\) through MailPoet\\WP\\Functions, not directly\.$#'
+			identifier: mailpoet.directWordPressCall
+			count: 1
+			path: ../../lib/Config/RequirementsChecker.php
+
+		-
+			message: '#^Call apply_filters\(\) through MailPoet\\WP\\Functions, not directly\.$#'
+			identifier: mailpoet.directWordPressCall
+			count: 1
+			path: ../../lib/Config/TranslationUpdater.php
+
+		-
+			message: '#^Call wp_json_encode\(\) through MailPoet\\WP\\Functions, not directly\.$#'
+			identifier: mailpoet.directWordPressCall
+			count: 1
+			path: ../../lib/Config/TranslationUpdater.php
+
+		-
+			message: '#^Call wp_die\(\) through MailPoet\\WP\\Functions, not directly\.$#'
+			identifier: mailpoet.directWordPressCall
+			count: 1
+			path: ../../lib/Cron/ActionScheduler/RemoteExecutorHandler.php
+
+		-
+			message: '#^Call home_url\(\) through MailPoet\\WP\\Functions, not directly\.$#'
+			identifier: mailpoet.directWordPressCall
+			count: 1
+			path: ../../lib/Cron/CronHelper.php
+
+		-
+			message: '#^Call is_wp_error\(\) through MailPoet\\WP\\Functions, not directly\.$#'
+			identifier: mailpoet.directWordPressCall
+			count: 1
+			path: ../../lib/Cron/CronHelper.php
+
+		-
+			message: '#^Call wp_is_maintenance_mode\(\) through MailPoet\\WP\\Functions, not directly\.$#'
+			identifier: mailpoet.directWordPressCall
+			count: 1
+			path: ../../lib/Cron/Daemon.php
+
+		-
+			message: '#^Call get_userdata\(\) through MailPoet\\WP\\Functions, not directly\.$#'
+			identifier: mailpoet.directWordPressCall
+			count: 1
+			path: ../../lib/Cron/Workers/Scheduler.php
+
+		-
+			message: '#^Call add_filter\(\) through MailPoet\\WP\\Functions, not directly\.$#'
+			identifier: mailpoet.directWordPressCall
+			count: 1
+			path: ../../lib/Cron/Workers/WooCommercePastOrders.php
+
+		-
+			message: '#^Call is_serialized\(\) through MailPoet\\WP\\Functions, not directly\.$#'
+			identifier: mailpoet.directWordPressCall
+			count: 1
+			path: ../../lib/Doctrine/Types/JsonOrSerializedType.php
+
+		-
+			message: '#^Call add_action\(\) through MailPoet\\WP\\Functions, not directly\.$#'
+			identifier: mailpoet.directWordPressCall
+			count: 1
+			path: ../../lib/EmailEditor/Integrations/MailPoet/Blocks/BlockTypes/AbstractBlock.php
+
+		-
+			message: '#^Call get_current_screen\(\) through MailPoet\\WP\\Functions, not directly\.$#'
+			identifier: mailpoet.directWordPressCall
+			count: 1
+			path: ../../lib/EmailEditor/Integrations/MailPoet/Blocks/BlockTypes/AbstractBlock.php
+
+		-
+			message: '#^Call register_block_type_from_metadata\(\) through MailPoet\\WP\\Functions, not directly\.$#'
+			identifier: mailpoet.directWordPressCall
+			count: 1
+			path: ../../lib/EmailEditor/Integrations/MailPoet/Blocks/BlockTypes/AbstractBlock.php
+
+		-
+			message: '#^Call wp_add_inline_script\(\) through MailPoet\\WP\\Functions, not directly\.$#'
+			identifier: mailpoet.directWordPressCall
+			count: 1
+			path: ../../lib/EmailEditor/Integrations/MailPoet/Blocks/BlockTypes/AbstractBlock.php
+
+		-
+			message: '#^Call wp_register_script\(\) through MailPoet\\WP\\Functions, not directly\.$#'
+			identifier: mailpoet.directWordPressCall
+			count: 1
+			path: ../../lib/EmailEditor/Integrations/MailPoet/Blocks/BlockTypes/AbstractBlock.php
+
+		-
+			message: '#^Call wp_register_style\(\) through MailPoet\\WP\\Functions, not directly\.$#'
+			identifier: mailpoet.directWordPressCall
+			count: 1
+			path: ../../lib/EmailEditor/Integrations/MailPoet/Blocks/BlockTypes/AbstractBlock.php
+
+		-
+			message: '#^Call register_block_type_from_metadata\(\) through MailPoet\\WP\\Functions, not directly\.$#'
+			identifier: mailpoet.directWordPressCall
+			count: 2
+			path: ../../lib/EmailEditor/Integrations/MailPoet/Blocks/BlockTypes/LatestPosts.php
+
+		-
+			message: '#^Call render_block\(\) through MailPoet\\WP\\Functions, not directly\.$#'
+			identifier: mailpoet.directWordPressCall
+			count: 2
+			path: ../../lib/EmailEditor/Integrations/MailPoet/Blocks/BlockTypes/LatestPosts.php
+
+		-
+			message: '#^Call add_filter\(\) through MailPoet\\WP\\Functions, not directly\.$#'
+			identifier: mailpoet.directWordPressCall
+			count: 1
+			path: ../../lib/EmailEditor/Integrations/MailPoet/EditorPageRenderer.php
+
+		-
+			message: '#^Call admin_url\(\) through MailPoet\\WP\\Functions, not directly\.$#'
+			identifier: mailpoet.directWordPressCall
+			count: 3
+			path: ../../lib/EmailEditor/Integrations/MailPoet/EditorPageRenderer.php
+
+		-
+			message: '#^Call get_block_categories\(\) through MailPoet\\WP\\Functions, not directly\.$#'
+			identifier: mailpoet.directWordPressCall
+			count: 1
+			path: ../../lib/EmailEditor/Integrations/MailPoet/EditorPageRenderer.php
+
+		-
+			message: '#^Call get_block_editor_server_block_settings\(\) through MailPoet\\WP\\Functions, not directly\.$#'
+			identifier: mailpoet.directWordPressCall
+			count: 1
+			path: ../../lib/EmailEditor/Integrations/MailPoet/EditorPageRenderer.php
+
+		-
+			message: '#^Call get_post_meta\(\) through MailPoet\\WP\\Functions, not directly\.$#'
+			identifier: mailpoet.directWordPressCall
+			count: 1
+			path: ../../lib/EmailEditor/Integrations/MailPoet/EditorPageRenderer.php
+
+		-
+			message: '#^Call wp_add_inline_script\(\) through MailPoet\\WP\\Functions, not directly\.$#'
+			identifier: mailpoet.directWordPressCall
+			count: 3
+			path: ../../lib/EmailEditor/Integrations/MailPoet/EditorPageRenderer.php
+
+		-
+			message: '#^Call wp_ai_client_prompt\(\) through MailPoet\\WP\\Functions, not directly\.$#'
+			identifier: mailpoet.directWordPressCall
+			count: 1
+			path: ../../lib/EmailEditor/Integrations/MailPoet/EditorPageRenderer.php
+
+		-
+			message: '#^Call wp_json_encode\(\) through MailPoet\\WP\\Functions, not directly\.$#'
+			identifier: mailpoet.directWordPressCall
+			count: 6
+			path: ../../lib/EmailEditor/Integrations/MailPoet/EditorPageRenderer.php
+
+		-
+			message: '#^Call is_email\(\) through MailPoet\\WP\\Functions, not directly\.$#'
+			identifier: mailpoet.directWordPressCall
+			count: 1
+			path: ../../lib/EmailEditor/Integrations/MailPoet/EmailEditorPreviewEmail.php
+
+		-
+			message: '#^Call current_user_can\(\) through MailPoet\\WP\\Functions, not directly\.$#'
+			identifier: mailpoet.directWordPressCall
+			count: 1
+			path: ../../lib/EmailEditor/Integrations/MailPoet/Endpoints/GenerateSubjectSuggestionsEndpoint.php
+
+		-
+			message: '#^Call do_blocks\(\) through MailPoet\\WP\\Functions, not directly\.$#'
+			identifier: mailpoet.directWordPressCall
+			count: 1
+			path: ../../lib/EmailEditor/Integrations/MailPoet/Endpoints/GenerateSubjectSuggestionsEndpoint.php
+
+		-
+			message: '#^Call is_wp_error\(\) through MailPoet\\WP\\Functions, not directly\.$#'
+			identifier: mailpoet.directWordPressCall
+			count: 1
+			path: ../../lib/EmailEditor/Integrations/MailPoet/Endpoints/GenerateSubjectSuggestionsEndpoint.php
+
+		-
+			message: '#^Call wp_ai_client_prompt\(\) through MailPoet\\WP\\Functions, not directly\.$#'
+			identifier: mailpoet.directWordPressCall
+			count: 1
+			path: ../../lib/EmailEditor/Integrations/MailPoet/Endpoints/GenerateSubjectSuggestionsEndpoint.php
+
+		-
+			message: '#^Call wp_json_encode\(\) through MailPoet\\WP\\Functions, not directly\.$#'
+			identifier: mailpoet.directWordPressCall
+			count: 1
+			path: ../../lib/EmailEditor/Integrations/MailPoet/Patterns/Pattern.php
+
+		-
+			message: '#^Call register_block_pattern\(\) through MailPoet\\WP\\Functions, not directly\.$#'
+			identifier: mailpoet.directWordPressCall
+			count: 1
+			path: ../../lib/EmailEditor/Integrations/MailPoet/Patterns/PatternsController.php
+
+		-
+			message: '#^Call register_block_pattern_category\(\) through MailPoet\\WP\\Functions, not directly\.$#'
+			identifier: mailpoet.directWordPressCall
+			count: 1
+			path: ../../lib/EmailEditor/Integrations/MailPoet/Patterns/PatternsController.php
+
+		-
+			message: '#^Call is_serialized\(\) through MailPoet\\WP\\Functions, not directly\.$#'
+			identifier: mailpoet.directWordPressCall
+			count: 1
+			path: ../../lib/Entities/SettingEntity.php
+
+		-
+			message: '#^Call is_rtl\(\) through MailPoet\\WP\\Functions, not directly\.$#'
+			identifier: mailpoet.directWordPressCall
+			count: 1
+			path: ../../lib/Form/AssetsController.php
+
+		-
+			message: '#^Call admin_url\(\) through MailPoet\\WP\\Functions, not directly\.$#'
+			identifier: mailpoet.directWordPressCall
+			count: 1
+			path: ../../lib/Form/Util/Export.php
+
+		-
+			message: '#^Call is_rtl\(\) through MailPoet\\WP\\Functions, not directly\.$#'
+			identifier: mailpoet.directWordPressCall
+			count: 1
+			path: ../../lib/Form/Util/Export.php
+
+		-
+			message: '#^Call is_wp_error\(\) through MailPoet\\WP\\Functions, not directly\.$#'
+			identifier: mailpoet.directWordPressCall
+			count: 1
+			path: ../../lib/Mailer/Methods/AmazonSES.php
+
+		-
+			message: '#^Call is_wp_error\(\) through MailPoet\\WP\\Functions, not directly\.$#'
+			identifier: mailpoet.directWordPressCall
+			count: 1
+			path: ../../lib/Mailer/Methods/SendGrid.php
+
+		-
+			message: '#^Call dbdelta\(\) through MailPoet\\WP\\Functions, not directly\.$#'
+			identifier: mailpoet.directWordPressCall
+			count: 1
+			path: ../../lib/Migrations/Db/Migration_20221028_105818.php
+
+		-
+			message: '#^Call wp_set_current_user\(\) through MailPoet\\WP\\Functions, not directly\.$#'
+			identifier: mailpoet.directWordPressCall
+			count: 2
+			path: ../../lib/Newsletter/AutomatedLatestContent.php
+
+		-
+			message: '#^Call wp_set_current_user\(\) through MailPoet\\WP\\Functions, not directly\.$#'
+			identifier: mailpoet.directWordPressCall
+			count: 2
+			path: ../../lib/Newsletter/DynamicProducts.php
+
+		-
+			message: '#^Call get_post_meta\(\) through MailPoet\\WP\\Functions, not directly\.$#'
+			identifier: mailpoet.directWordPressCall
+			count: 1
+			path: ../../lib/Newsletter/Editor/PostTransformerContentsExtractor.php
+
+		-
+			message: '#^Call has_post_thumbnail\(\) through MailPoet\\WP\\Functions, not directly\.$#'
+			identifier: mailpoet.directWordPressCall
+			count: 1
+			path: ../../lib/Newsletter/Editor/PostTransformerContentsExtractor.php
+
+		-
+			message: '#^Call is_serialized\(\) through MailPoet\\WP\\Functions, not directly\.$#'
+			identifier: mailpoet.directWordPressCall
+			count: 1
+			path: ../../lib/Newsletter/NewsletterSaveController.php
+
+		-
+			message: '#^Call update_post_meta\(\) through MailPoet\\WP\\Functions, not directly\.$#'
+			identifier: mailpoet.directWordPressCall
+			count: 1
+			path: ../../lib/Newsletter/NewsletterSaveController.php
+
+		-
+			message: '#^Call wp_trash_post\(\) through MailPoet\\WP\\Functions, not directly\.$#'
+			identifier: mailpoet.directWordPressCall
+			count: 1
+			path: ../../lib/Newsletter/NewslettersRepository.php
+
+		-
+			message: '#^Call wp_untrash_post\(\) through MailPoet\\WP\\Functions, not directly\.$#'
+			identifier: mailpoet.directWordPressCall
+			count: 1
+			path: ../../lib/Newsletter/NewslettersRepository.php
+
+		-
+			message: '#^Call wp_allowed_protocols\(\) through MailPoet\\WP\\Functions, not directly\.$#'
+			identifier: mailpoet.directWordPressCall
+			count: 1
+			path: ../../lib/Newsletter/Sending/Placeholders/PlaceholderCollector.php
+
+		-
+			message: '#^Call wp_kses_bad_protocol\(\) through MailPoet\\WP\\Functions, not directly\.$#'
+			identifier: mailpoet.directWordPressCall
+			count: 1
+			path: ../../lib/Newsletter/Sending/Placeholders/PlaceholderCollector.php
+
+		-
+			message: '#^Call download_url\(\) through MailPoet\\WP\\Functions, not directly\.$#'
+			identifier: mailpoet.directWordPressCall
+			count: 1
+			path: ../../lib/NewsletterTemplates/TemplateImageLoader.php
+
+		-
+			message: '#^Call wp_generate_password\(\) through MailPoet\\WP\\Functions, not directly\.$#'
+			identifier: mailpoet.directWordPressCall
+			count: 1
+			path: ../../lib/Segments/DynamicSegments/SegmentSaveController.php
+
+		-
+			message: '#^Call add_action\(\) through MailPoet\\WP\\Functions, not directly\.$#'
+			identifier: mailpoet.directWordPressCall
+			count: 2
+			path: ../../lib/Services/Bridge/API.php
+
+		-
+			message: '#^Call is_wp_error\(\) through MailPoet\\WP\\Functions, not directly\.$#'
+			identifier: mailpoet.directWordPressCall
+			count: 1
+			path: ../../lib/Services/Bridge/API.php
+
+		-
+			message: '#^Call remove_action\(\) through MailPoet\\WP\\Functions, not directly\.$#'
+			identifier: mailpoet.directWordPressCall
+			count: 2
+			path: ../../lib/Services/Bridge/API.php
+
+		-
+			message: '#^Call is_singular\(\) through MailPoet\\WP\\Functions, not directly\.$#'
+			identifier: mailpoet.directWordPressCall
+			count: 1
+			path: ../../lib/Settings/Pages.php
+
+		-
+			message: '#^Call did_action\(\) through MailPoet\\WP\\Functions, not directly\.$#'
+			identifier: mailpoet.directWordPressCall
+			count: 1
+			path: ../../lib/Settings/SettingsController.php
+
+		-
+			message: '#^Call is_textdomain_loaded\(\) through MailPoet\\WP\\Functions, not directly\.$#'
+			identifier: mailpoet.directWordPressCall
+			count: 1
+			path: ../../lib/Settings/SettingsController.php
+
+		-
+			message: '#^Call do_action\(\) through MailPoet\\WP\\Functions, not directly\.$#'
+			identifier: mailpoet.directWordPressCall
+			count: 1
+			path: ../../lib/Statistics/Track/Clicks.php
+
+		-
+			message: '#^Call admin_url\(\) through MailPoet\\WP\\Functions, not directly\.$#'
+			identifier: mailpoet.directWordPressCall
+			count: 1
+			path: ../../lib/Subscription/ManageSubscriptionFormRenderer.php
+
+		-
+			message: '#^Call is_multisite\(\) through MailPoet\\WP\\Functions, not directly\.$#'
+			identifier: mailpoet.directWordPressCall
+			count: 1
+			path: ../../lib/SystemReport/SystemReportCollector.php
+
+		-
+			message: '#^Call is_textdomain_loaded\(\) through MailPoet\\WP\\Functions, not directly\.$#'
+			identifier: mailpoet.directWordPressCall
+			count: 1
+			path: ../../lib/Twig/Assets.php
+
+		-
+			message: '#^Call number_format_i18n\(\) through MailPoet\\WP\\Functions, not directly\.$#'
+			identifier: mailpoet.directWordPressCall
+			count: 1
+			path: ../../lib/Twig/Functions.php
+
+		-
+			message: '#^Call get_post_type_object\(\) through MailPoet\\WP\\Functions, not directly\.$#'
+			identifier: mailpoet.directWordPressCall
+			count: 1
+			path: ../../lib/Util/APIPermissionHelper.php
+
+		-
+			message: '#^Call is_plugin_active\(\) through MailPoet\\WP\\Functions, not directly\.$#'
+			identifier: mailpoet.directWordPressCall
+			count: 1
+			path: ../../lib/Util/Notices/WooCommerceVersionWarning.php
+
+		-
+			message: '#^Call rest_get_allowed_schema_keywords\(\) through MailPoet\\WP\\Functions, not directly\.$#'
+			identifier: mailpoet.directWordPressCall
+			count: 1
+			path: ../../lib/Validator/Schema.php
+
+		-
+			message: '#^Call is_wp_error\(\) through MailPoet\\WP\\Functions, not directly\.$#'
+			identifier: mailpoet.directWordPressCall
+			count: 1
+			path: ../../lib/WPCOM/DotcomLicenseProvisioner.php
+
+		-
+			message: '#^Call get_plugin_data\(\) through MailPoet\\WP\\Functions, not directly\.$#'
+			identifier: mailpoet.directWordPressCall
+			count: 1
+			path: ../../lib/WooCommerce/Helper.php
+
+		-
+			message: '#^Call admin_url\(\) through MailPoet\\WP\\Functions, not directly\.$#'
+			identifier: mailpoet.directWordPressCall
+			count: 2
+			path: ../../lib/WooCommerce/MailPoetTask.php
+
+		-
+			message: '#^Call admin_url\(\) through MailPoet\\WP\\Functions, not directly\.$#'
+			identifier: mailpoet.directWordPressCall
+			count: 5
+			path: ../../lib/WooCommerce/MultichannelMarketing/MPMarketingChannel.php
+
+		-
+			message: '#^Call admin_url\(\) through MailPoet\\WP\\Functions, not directly\.$#'
+			identifier: mailpoet.directWordPressCall
+			count: 2
+			path: ../../lib/WooCommerce/MultichannelMarketing/MPMarketingChannelDataController.php
+
+		-
+			message: '#^Call checked\(\) through MailPoet\\WP\\Functions, not directly\.$#'
+			identifier: mailpoet.directWordPressCall
+			count: 1
+			path: ../../lib/WooCommerce/Subscription.php

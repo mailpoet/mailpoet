@@ -45,7 +45,7 @@ Paths are relative to `mailpoet/`.
 Paths are relative to `mailpoet/`.
 
 - PHP must stay compatible with PHP 7.4. Two-space indentation.
-- Call WordPress functions through `MailPoet\WP\Functions` (`$this->wp->…`), never directly, so code stays mockable.
+- Call WordPress functions through `MailPoet\WP\Functions` (`$this->wp->…`), never directly, so code stays mockable. PHPStan enforces this in `lib/`; translation, escaping and sanitizing functions stay direct.
 - Get services from the DI container (`lib/DI/`); don’t instantiate them directly.
 - New frontend files are TypeScript; prefer named exports.
 - Avoid regular expressions when string/array functions will do; if a regex is necessary, document it.
