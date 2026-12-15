@@ -24,6 +24,14 @@ describe('screen errors', () => {
     dom.window.close();
   });
 
+  it('masks email addresses in the kept error', () => {
+    saveScreenError('Error: could not save jane.doe@example.com', win);
+
+    const lastError = getLastScreenError(win);
+    expect(lastError).to.contain('could not save j***@e***.com');
+    expect(lastError).not.to.contain('jane.doe');
+  });
+
   it('keeps the last error with the page it happened on', () => {
     saveScreenError('TypeError: first', win);
     saveScreenError('TypeError: second', win);
