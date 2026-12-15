@@ -122,6 +122,7 @@ class EmailEditor {
       self::MAILPOET_EMAIL_POST_TYPE,
       [
         [
+          // Must match saveAsPresetAction.id in save-as-preset-action.tsx.
           'id' => 'mailpoet-save-as-preset',
           'label' => __('Save as preset', 'mailpoet'),
           'supportsBulk' => false,

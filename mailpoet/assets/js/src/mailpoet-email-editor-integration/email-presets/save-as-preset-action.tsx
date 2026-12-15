@@ -47,6 +47,7 @@ const saveAsPreset = async (post: EmailPost, title: string) => {
 
 // Added to the Actions dropdown in the editor's Email sidebar.
 export const saveAsPresetAction: Action<EmailPost> = {
+  // WordPress 7.2+ matches this id with EmailEditor::registerEntityActions on the server.
   id: 'mailpoet-save-as-preset',
   label: __('Save as preset', 'mailpoet'),
   supportsBulk: false,
