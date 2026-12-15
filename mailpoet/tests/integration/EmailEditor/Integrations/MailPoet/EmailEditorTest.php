@@ -11,6 +11,7 @@ use MailPoet\Entities\NewsletterEntity;
 use MailPoet\Features\FeatureFlagsRepository;
 use MailPoet\Features\FeaturesController;
 use MailPoet\Test\DataFactories\Newsletter as NewsletterFactory;
+use MailPoet\WP\Functions as WPFunctions;
 
 class EmailEditorTest extends \MailPoetTest {
   /** @var EmailEditor */
@@ -48,6 +49,24 @@ class EmailEditorTest extends \MailPoetTest {
     $this->setEmailPresetsFlag(true);
     $this->emailEditor->initialize();
     verify(has_action('wp_entity_actions_api_init', $callback))->equals(10);
+  }
+
+  public function testItRegistersSaveAsPresetForEmailsWithTheEditorsActionsModule() {
+    $wp = $this->createMock(WPFunctions::class);
+    $registered = [];
+    $wp->expects($this->once())->method('wpRegisterEntityActions')->willReturnCallback(
+      function (...$args) use (&$registered): array {
+        $registered = $args;
+        return [];
+      }
+    );
+    $this->getServiceWithOverrides(EmailEditor::class, ['wp' => $wp])->registerEntityActions();
+
+    [$origin, $kind, $name, $actions, $scriptModule] = $registered;
+    verify([$origin, $kind, $name])->equals(['mailpoet', 'postType', EmailEditor::MAILPOET_EMAIL_POST_TYPE]);
+    // The id must match saveAsPresetAction.id in save-as-preset-action.tsx.
+    verify(array_column($actions, 'id'))->equals(['mailpoet-save-as-preset']);
+    verify($scriptModule)->equals(Email_Editor::ENTITY_ACTIONS_SCRIPT_MODULE_ID);
   }
 
   public function testItOpensTheEditorForPresetsOnlyWhenTheFeatureIsEnabled() {
