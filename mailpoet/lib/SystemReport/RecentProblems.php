@@ -5,6 +5,7 @@ namespace MailPoet\SystemReport;
 use MailPoet\Automation\Engine\Control\ActionScheduler as AutomationActionScheduler;
 use MailPoet\Cron\ActionScheduler\ActionScheduler as CronActionScheduler;
 use MailPoet\Logging\LogRepository;
+use MailPoet\Util\Helpers;
 use MailPoet\WP\Functions as WPFunctions;
 use MailPoetVendor\Carbon\Carbon;
 
@@ -91,7 +92,7 @@ class RecentProblems {
   }
 
   private function shorten(string $message): string {
-    $message = trim(str_replace(["\r\n", "\n", "\r", "\t"], ' ', $message));
+    $message = trim(str_replace(["\r\n", "\n", "\r", "\t"], ' ', Helpers::maskEmailsInText($message)));
     return mb_strlen($message) > self::MAX_MESSAGE_LENGTH ? mb_substr($message, 0, self::MAX_MESSAGE_LENGTH) . '…' : $message;
   }
 }

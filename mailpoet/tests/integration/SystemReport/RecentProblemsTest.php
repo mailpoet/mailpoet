@@ -22,11 +22,11 @@ class RecentProblemsTest extends \MailPoetTest {
   }
 
   public function testItListsRecentErrorsOnOneLineEach(): void {
-    (new Log())->withName('sending')->withLevel(400)->withRawMessage("Sending failed:\nHTTP 503")->create();
+    (new Log())->withName('sending')->withLevel(400)->withRawMessage("Sending failed for jane@example.com:\nHTTP 503")->create();
 
     $errors = $this->recentProblems->getData()['Recent errors (last 7 days)'];
 
-    verify($errors)->stringContainsString('[sending] Sending failed: HTTP 503');
+    verify($errors)->stringContainsString('[sending] Sending failed for j***@e***.com: HTTP 503');
     verify(substr_count($errors, "\n"))->equals(1);
   }
 
@@ -41,10 +41,12 @@ class RecentProblemsTest extends \MailPoetTest {
     verify($failed)->stringContainsString('action marked as failed after 300 seconds');
   }
 
-  private function createFailedAction(string $hook, string $group, string $message): void {
+  private function createFailedAction(string $hook, string $group, string $message): string {
     // Scheduled ahead so the test runner doesn't pick the action up.
     $id = (string)as_schedule_single_action(time() + HOUR_IN_SECONDS, $hook, [], $group);
+    \ActionScheduler_Store::instance()->log_execution($id);
     \ActionScheduler_Store::instance()->mark_failure($id);
     \ActionScheduler_Logger::instance()->log($id, $message);
+    return $id;
   }
 }
