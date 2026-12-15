@@ -59,10 +59,11 @@ class FatalErrorLogger {
       if ($this->wp->getTransient($key)) {
         return;
       }
-      $this->wp->setTransient($key, 1, self::REPEAT_INTERVAL);
       $this->loggerFactory->getLogger(LoggerFactory::TOPIC_PHP_ERRORS)->error(
         sprintf('PHP fatal error: %s in %s:%d', $error['message'], $error['file'], $error['line'])
       );
+      // Only after the row is written, so a failed write doesn't hide the error for an hour
+      $this->wp->setTransient($key, 1, self::REPEAT_INTERVAL);
     } catch (\Throwable $e) {
       // The request is ending anyway; nothing more can be done here.
     }
