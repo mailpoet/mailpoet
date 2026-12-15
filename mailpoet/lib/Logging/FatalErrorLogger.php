@@ -4,6 +4,7 @@ namespace MailPoet\Logging;
 
 use MailPoet\Config\Env;
 use MailPoet\WP\Functions as WPFunctions;
+use MailPoetVendor\Monolog\Logger;
 
 /**
  * A PHP fatal error ends the request without an exception, so nothing reaches the log.
@@ -59,7 +60,12 @@ class FatalErrorLogger {
       if ($this->wp->getTransient($key)) {
         return;
       }
-      $this->loggerFactory->getLogger(LoggerFactory::TOPIC_PHP_ERRORS)->error(
+      $logger = $this->loggerFactory->getLogger(LoggerFactory::TOPIC_PHP_ERRORS);
+      // With logging off nothing is stored, so there is nothing to skip later either
+      if (!$logger->isHandling(Logger::ERROR)) {
+        return;
+      }
+      $logger->error(
         sprintf('PHP fatal error: %s in %s:%d', $error['message'], $error['file'], $error['line'])
       );
       // Only after the row is written, so a failed write doesn't hide the error for an hour

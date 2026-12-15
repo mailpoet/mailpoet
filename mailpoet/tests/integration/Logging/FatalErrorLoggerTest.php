@@ -5,7 +5,9 @@ namespace MailPoet\Test\Logging;
 use MailPoet\Config\Env;
 use MailPoet\Entities\LogEntity;
 use MailPoet\Logging\FatalErrorLogger;
+use MailPoet\Logging\LoggerFactory;
 use MailPoet\Logging\LogRepository;
+use MailPoet\Settings\SettingsController;
 
 class FatalErrorLoggerTest extends \MailPoetTest {
   /** @var FatalErrorLogger */
@@ -43,6 +45,26 @@ class FatalErrorLoggerTest extends \MailPoetTest {
     $this->assertInstanceOf(LogEntity::class, $log);
     verify($log->getLevel())->equals(400);
     verify($log->getRawMessage())->equals('PHP fatal error: Allowed memory size exhausted in ' . Env::$path . '/lib/Cron/Daemon.php:42');
+  }
+
+  public function testItLogsAFatalErrorThatRepeatsAfterLoggingIsTurnedOn(): void {
+    $error = [
+      'type' => E_ERROR,
+      'message' => 'Allowed memory size exhausted',
+      'file' => Env::$path . '/lib/Cron/Daemon.php',
+      'line' => 42,
+    ];
+    $settings = $this->diContainer->get(SettingsController::class);
+    $loggerFactory = $this->diContainer->get(LoggerFactory::class);
+    $settings->set('logging', 'nothing');
+    $loggerFactory->clearLoggerInstances();
+    $this->fatalErrorLogger->logFatalError($error);
+
+    $settings->set('logging', 'errors');
+    $loggerFactory->clearLoggerInstances();
+    $this->fatalErrorLogger->logFatalError($error);
+
+    verify($this->logRepository->findAll())->arrayCount(1);
   }
 
   public function testItMatchesWindowsPaths(): void {
