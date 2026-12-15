@@ -39,6 +39,17 @@ class FatalErrorLoggerTest extends \MailPoetTest {
     verify($log->getRawMessage())->equals('PHP fatal error: Allowed memory size exhausted in ' . Env::$path . '/lib/Cron/Daemon.php:42');
   }
 
+  public function testItMatchesWindowsPaths(): void {
+    $this->fatalErrorLogger->logFatalError([
+      'type' => E_ERROR,
+      'message' => 'Maximum execution time exceeded',
+      'file' => str_replace('/', '\\', Env::$path) . '\\lib\\Cron\\Daemon.php',
+      'line' => 7,
+    ]);
+
+    verify($this->logRepository->findAll())->arrayCount(1);
+  }
+
   public function testItIgnoresOtherPluginsAndNonFatalErrors(): void {
     $this->fatalErrorLogger->logFatalError([
       'type' => E_ERROR,
