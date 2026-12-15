@@ -6,7 +6,7 @@ use ActionScheduler_Action;
 use ActionScheduler_Store;
 
 class ActionScheduler {
-  private const GROUP_ID = 'mailpoet-automation';
+  public const GROUP_ID = 'mailpoet-automation';
 
   public function enqueue(string $hook, array $args = []): int {
     $result = as_enqueue_async_action($hook, $args, self::GROUP_ID);

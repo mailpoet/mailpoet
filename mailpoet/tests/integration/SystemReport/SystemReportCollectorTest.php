@@ -8,6 +8,7 @@ use MailPoet\Mailer\Mailer;
 use MailPoet\Mailer\MailerLog;
 use MailPoet\Services\Bridge;
 use MailPoet\Settings\SettingsController;
+use MailPoet\SystemReport\RecentProblems;
 use MailPoet\SystemReport\SystemReportCollector;
 use MailPoet\Test\DataFactories\Subscriber as SubscriberFactory;
 use MailPoet\Util\DataInconsistency\DataInconsistencyController;
@@ -361,7 +362,8 @@ class SystemReportCollectorTest extends \MailPoetTest {
       $wooCommerceHelper,
       $dataInconsistencyController,
       $bridge,
-      $cronHelper
+      $cronHelper,
+      $this->diContainer->get(RecentProblems::class)
     );
   }
 }

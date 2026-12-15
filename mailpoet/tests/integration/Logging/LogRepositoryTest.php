@@ -258,4 +258,17 @@ class LogRepositoryTest extends \MailPoetTest {
   public function testGetRawMessagesForNewslettersReturnsEmptyArrayForNoNewsletters(): void {
     verify($this->repository->getRawMessagesForNewsletters([], LoggerFactory::TOPIC_COUPONS))->equals([]);
   }
+
+  public function testGetRecentErrorsReturnsNewestErrorsFromTheGivenPeriod(): void {
+    $logFactory = new Log();
+    $logFactory->withName('sending')->withLevel(400)->withRawMessage('Old error')->withCreatedAt(Carbon::now()->subDays(8))->create();
+    $logFactory->withName('sending')->withLevel(400)->withRawMessage('First error')->withCreatedAt(Carbon::now()->subDays(2))->create();
+    $logFactory->withName('api')->withLevel(300)->withRawMessage('A warning')->withCreatedAt(Carbon::now()->subDay())->create();
+    $logFactory->withName('api')->withLevel(500)->withRawMessage('Second error')->withCreatedAt(Carbon::now()->subDay())->create();
+
+    $errors = $this->repository->getRecentErrors(Carbon::now()->subDays(7), 5);
+
+    verify(array_column($errors, 'message'))->equals(['Second error', 'First error']);
+    verify(array_column($errors, 'name'))->equals(['api', 'sending']);
+  }
 }
