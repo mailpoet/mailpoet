@@ -572,6 +572,25 @@ class APITest extends \MailPoetTest {
     $this->diContainer->get(SettingsController::class)->set('logging', 'errors');
   }
 
+  public function testItLogsOnlyUnexpectedErrorsAtTheDefaultLevel() {
+    $this->api->addEndpointNamespace('MailPoet\API\JSON\v1', 'v1');
+    foreach (['testError', 'testBadRequest'] as $method) {
+      $this->api->setRequestData([
+        'endpoint' => 'a_p_i_test_namespaced_endpoint_stub_v1',
+        'method' => $method,
+        'api_version' => 'v1',
+      ], Endpoint::TYPE_POST);
+      $this->api->processRoute();
+    }
+
+    $logs = $this->diContainer->get(LogRepository::class)->findAll();
+    verify($logs)->arrayCount(1);
+    $log = reset($logs);
+    $this->assertInstanceOf(LogEntity::class, $log);
+    verify($log->getMessage())->stringContainsString('Some Error');
+    verify($log->getLevel())->equals(400);
+  }
+
   public function testItReturnsAGenericMessageForAnUnexpectedError() {
     $namespace = [
       'name' => 'MailPoet\API\JSON\v1',
