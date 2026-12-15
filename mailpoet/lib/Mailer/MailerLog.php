@@ -96,10 +96,10 @@ class MailerLog {
       $mailerLog = self::pauseSending($mailerLog);
     }
     if (self::isSendingPaused($mailerLog)) {
-      throw new \Exception(__('Sending has been paused.', 'mailpoet'));
+      throw new SendingOnHoldException(__('Sending has been paused.', 'mailpoet'));
     }
     if (self::isSendingWaitingForRetry($mailerLog)) {
-      throw new \Exception(__('Sending is waiting to be retried.', 'mailpoet'));
+      throw new SendingOnHoldException(__('Sending is waiting to be retried.', 'mailpoet'));
     } else {
       $mailerLog['retry_at'] = null;
       self::updateMailerLog($mailerLog);

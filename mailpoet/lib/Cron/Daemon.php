@@ -11,9 +11,11 @@ use MailPoet\Cron\Workers\WorkersFactory;
 use MailPoet\Logging\LoggerFactory;
 use MailPoet\Mailer\SendingEnvironment;
 use MailPoet\Mailer\SendingLimitReachedException;
+use MailPoet\Mailer\SendingOnHoldException;
 use MailPoet\Util\Helpers;
 use MailPoetVendor\Carbon\Carbon;
 use MailPoetVendor\Doctrine\ORM\EntityManager;
+use MailPoetVendor\Monolog\Logger;
 
 class Daemon {
   /**
@@ -118,7 +120,9 @@ class Daemon {
           break;
         }
 
-        $this->loggerFactory->getLogger(LoggerFactory::TOPIC_CRON)->error('A background task failed: ' . $e->getMessage(), ['error' => $e, 'worker' => $workerName]);
+        // A paused or retrying send was already logged with its reason when it failed.
+        $level = $e instanceof SendingOnHoldException ? Logger::INFO : Logger::ERROR;
+        $this->loggerFactory->getLogger(LoggerFactory::TOPIC_CRON)->log($level, 'A background task failed: ' . $e->getMessage(), ['error' => $e, 'worker' => $workerName]);
       }
     }
 
