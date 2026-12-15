@@ -16,7 +16,7 @@ class RecentProblemsTest extends \MailPoetTest {
 
   public function testItReportsNoneWhenNothingFailed(): void {
     verify($this->recentProblems->getData())->equals([
-      'Recent errors (last 7 days)' => 'None',
+      'Recent errors (last 7 days)' => 'None in the newest 10000 log rows',
       'Failed background tasks (last 7 days)' => 'None',
     ]);
   }
@@ -34,6 +34,9 @@ class RecentProblemsTest extends \MailPoetTest {
     $this->createFailedAction('mailpoet/test-cron-hook', 'mailpoet-cron', 'First failure');
     $this->createFailedAction('mailpoet/test-automation-hook', 'mailpoet-automation', 'action marked as failed after 300 seconds');
     $this->createFailedAction('other-plugin/hook', 'other-plugin', 'Not ours');
+    $oldFailure = $this->createFailedAction('mailpoet/test-old-hook', 'mailpoet-cron', 'Too old');
+    global $wpdb;
+    $wpdb->update($wpdb->prefix . 'actionscheduler_actions', ['last_attempt_gmt' => gmdate('Y-m-d H:i:s', time() - 8 * DAY_IN_SECONDS)], ['action_id' => $oldFailure]);
 
     $failed = $this->recentProblems->getData()['Failed background tasks (last 7 days)'];
 

@@ -43,7 +43,7 @@ class RecentProblems {
   private function getRecentErrors(): string {
     $errors = $this->logRepository->getRecentErrors(Carbon::now()->subDays(self::DAYS), self::MAX_ERRORS);
     if (!$errors) {
-      return 'None';
+      return sprintf('None in the newest %d log rows', LogRepository::RECENT_ERRORS_SEARCHED_ROWS);
     }
     $lines = array_map(function (array $error): string {
       $date = new \DateTimeImmutable($error['created_at'], new \DateTimeZone('UTC'));
@@ -63,8 +63,9 @@ class RecentProblems {
       $query = [
         'group' => $group,
         'status' => \ActionScheduler_Store::STATUS_FAILED,
-        'date' => Carbon::now()->subDays(self::DAYS),
-        'date_compare' => '>=',
+        // "modified" is the time of the last attempt, so the time it failed
+        'modified' => Carbon::now()->subDays(self::DAYS),
+        'modified_compare' => '>=',
       ];
       $count += (int)$store->query_actions($query, 'count');
       $ids = $store->query_actions($query + ['per_page' => 1, 'orderby' => 'action_id', 'order' => 'DESC']);
