@@ -1,7 +1,9 @@
-import { Badge } from '../common/listings/newsletter-stats/badge';
+import { Badge } from '@wordpress/ui';
+import { Tooltip } from '../common/tooltip/tooltip';
 import { MailPoet } from '../mailpoet';
 import {
   getEngagementScoreBadgeType,
+  getEngagementScoreIntent,
   type EngagementScoreBadgeType,
   type EngagementScoreType,
 } from './engagement-score-badge-type';
@@ -23,38 +25,44 @@ export function ListingsEngagementScore({
   const badges = {
     unknown: {
       name: MailPoet.I18n.t('unknownBadgeName'),
-      type: 'unknown' as const,
       tooltipTitle: MailPoet.I18n.t('unknownBadgeTooltip'),
       tooltipText: MailPoet.I18n.t('tooltipUnknown'),
     },
     dormant: {
       name: MailPoet.I18n.t('dormantBadgeName'),
-      type: 'dormant' as const,
       tooltipTitle: MailPoet.I18n.t('dormantBadgeTooltip'),
       tooltipText: MailPoet.I18n.t('tooltipDormant'),
     },
     excellent: {
       name: MailPoet.I18n.t('excellentBadgeName'),
-      type: 'excellent' as const,
       tooltipTitle: MailPoet.I18n.t('excellentBadgeTooltip'),
       tooltipText: MailPoet.I18n.t('tooltipExcellent'),
     },
     good: {
       name: MailPoet.I18n.t('goodBadgeName'),
-      type: 'good' as const,
       tooltipTitle: MailPoet.I18n.t('goodBadgeTooltip'),
       tooltipText: MailPoet.I18n.t('tooltipGood'),
     },
     average: {
       name: MailPoet.I18n.t('averageBadgeName'),
-      type: 'average' as const,
       tooltipTitle: MailPoet.I18n.t('averageBadgeTooltip'),
       tooltipText: MailPoet.I18n.t('tooltipAverage'),
     },
   };
   const tooltipId = `badge-${id}`;
-  const badge =
-    badges[getEngagementScoreBadgeType(engagementScore, engagementScoreType)];
+  const badgeType = getEngagementScoreBadgeType(
+    engagementScore,
+    engagementScoreType,
+  );
+  const badge = badges[badgeType];
+  const legend = (type: keyof typeof badges) => (
+    <Badge
+      className="mailpoet-listing-stats-badge"
+      intent={getEngagementScoreIntent(type)}
+    >
+      {badges[type].name}
+    </Badge>
+  );
   const tooltipText = (
     <div key={`tooltip-${tooltipId}`}>
       <div className="mailpoet-listing-stats-tooltip-title">
@@ -64,23 +72,23 @@ export function ListingsEngagementScore({
         {MailPoet.I18n.t('engagementScoreDescription')}
       </div>
       <div className="mailpoet-listing-stats-tooltip-content">
-        <Badge type="unknown" name={MailPoet.I18n.t('unknownBadgeName')} />
+        {legend('unknown')}
         {' : '}
         {badges.unknown.tooltipText}
         <br />
-        <Badge type="dormant" name={MailPoet.I18n.t('dormantBadgeName')} />
+        {legend('dormant')}
         {' : '}
         {badges.dormant.tooltipText}
         <br />
-        <Badge type="excellent" name={MailPoet.I18n.t('excellentBadgeName')} />
+        {legend('excellent')}
         {' : '}
         {badges.excellent.tooltipText}
         <br />
-        <Badge type="good" name={MailPoet.I18n.t('goodBadgeName')} />
+        {legend('good')}
         {' : '}
         {badges.good.tooltipText}
         <br />
-        <Badge type="average" name={MailPoet.I18n.t('averageBadgeName')} />
+        {legend('average')}
         {' : '}
         {badges.average.tooltipText}
       </div>
@@ -98,14 +106,17 @@ export function ListingsEngagementScore({
         </div>
       )}
       <div>
-        <Badge
-          isInverted
-          type={badge.type}
-          name={badge.name}
-          tooltip={tooltipText}
-          tooltipId={tooltipId}
-          tooltipPlace="top"
-        />
+        <span data-tip data-tooltip-id={tooltipId}>
+          <Badge
+            className="mailpoet-listing-stats-badge"
+            intent={getEngagementScoreIntent(badgeType)}
+          >
+            {badge.name}
+          </Badge>
+        </span>
+        <Tooltip place="top" id={tooltipId}>
+          {tooltipText}
+        </Tooltip>
       </div>
     </div>
   );

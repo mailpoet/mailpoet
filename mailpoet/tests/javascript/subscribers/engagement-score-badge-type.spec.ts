@@ -1,4 +1,7 @@
-import { getEngagementScoreBadgeType } from '../../../assets/js/src/subscribers/engagement-score-badge-type';
+import {
+  getEngagementScoreBadgeType,
+  getEngagementScoreIntent,
+} from '../../../assets/js/src/subscribers/engagement-score-badge-type';
 
 describe('getEngagementScoreBadgeType', () => {
   it('maps the backend low engagement type to the existing badge variant', () => {
@@ -14,5 +17,15 @@ describe('getEngagementScoreBadgeType', () => {
     expect(getEngagementScoreBadgeType(35)).to.equal('good');
     expect(getEngagementScoreBadgeType(70)).to.equal('excellent');
     expect(getEngagementScoreBadgeType(null)).to.equal('unknown');
+  });
+});
+
+describe('getEngagementScoreIntent', () => {
+  it('gives each score its own badge colour', () => {
+    expect(
+      ['excellent', 'good', 'average', 'dormant', 'unknown'].map((type) =>
+        getEngagementScoreIntent(type as 'excellent'),
+      ),
+    ).to.deep.equal(['stable', 'informational', 'low', 'medium', 'draft']);
   });
 });

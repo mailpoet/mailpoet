@@ -1,3 +1,6 @@
+import type { ComponentProps } from 'react';
+import type { Badge } from '@wordpress/ui';
+
 export type EngagementScoreType =
   | 'unknown'
   | 'dormant'
@@ -38,4 +41,21 @@ export function getEngagementScoreBadgeType(
     return 'good';
   }
   return 'excellent';
+}
+
+const INTENTS: Record<
+  EngagementScoreBadgeType,
+  ComponentProps<typeof Badge>['intent']
+> = {
+  excellent: 'stable',
+  good: 'informational',
+  average: 'low',
+  dormant: 'medium',
+  unknown: 'draft',
+};
+
+export function getEngagementScoreIntent(
+  type: EngagementScoreBadgeType,
+): ComponentProps<typeof Badge>['intent'] {
+  return INTENTS[type];
 }
