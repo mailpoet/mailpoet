@@ -647,6 +647,22 @@ class WooCommerce {
     $subscribersTable = $this->entityManager->getClassMetadata(SubscriberEntity::class)->getTableName();
     $subscriberSegmentsTable = $this->entityManager->getClassMetadata(SubscriberSegmentEntity::class)->getTableName();
 
+    // Insert WC customer emails to a temporary table and ensure matching collations
+    // between MailPoet and WooCommerce emails for left join to use an index
+    $tmpEmailsTableName = Env::$dbPrefix . 'tmp_wc_emails';
+    if ($this->needsCollationChange()) {
+      $collation = "COLLATE $this->mailpoetEmailCollation";
+    } else {
+      $collation = "COLLATE $this->wpPostmetaValueCollation";
+    }
+
+    $guestCustomersSubQuery = $this->woocommerceHelper->getCustomerEmailsQuery();
+    $this->connection->executeQuery("
+      CREATE TEMPORARY TABLE {$tmpEmailsTableName}
+        (`email` varchar(150) NOT NULL, UNIQUE(`email`), PRIMARY KEY (`email`)) {$collation}
+      {$guestCustomersSubQuery}
+    ");
+
     // Unmark registered customers
 
     // Insert WC customer IDs to a temporary table for left join to use an index
@@ -682,8 +698,11 @@ class WooCommerce {
       ->from($subscribersTable, 'mps')
       ->join('mps', $subscriberSegmentsTable, 'mpss', 'mps.id = mpss.subscriber_id AND mpss.segment_id = :segmentId')
       ->leftJoin('mps', $tmpTableName, 'wctmp', 'mps.wp_user_id = wctmp.id')
+      // Every order's billing email counts, also a guest order with the account's address
+      ->leftJoin('mps', $tmpEmailsTableName, 'wcemails', 'mps.email = wcemails.email')
       ->where('mps.is_woocommerce_user = 1')
       ->andWhere('wctmp.id IS NULL')
+      ->andWhere('wcemails.email IS NULL')
       ->andWhere('mps.wp_user_id IS NOT NULL');
     $qb = $this->connection->createQueryBuilder();
     $qb->update($subscribersTable)
@@ -696,28 +715,12 @@ class WooCommerce {
 
     // Unmark guest customers
 
-    // Insert WC customer emails to a temporary table and ensure matching collations
-    // between MailPoet and WooCommerce emails for left join to use an index
-    $tmpTableName = Env::$dbPrefix . 'tmp_wc_emails';
-    if ($this->needsCollationChange()) {
-      $collation = "COLLATE $this->mailpoetEmailCollation";
-    } else {
-      $collation = "COLLATE $this->wpPostmetaValueCollation";
-    }
-
-    $guestCustomersSubQuery = $this->woocommerceHelper->getCustomerEmailsQuery();
-    $this->connection->executeQuery("
-      CREATE TEMPORARY TABLE {$tmpTableName}
-        (`email` varchar(150) NOT NULL, UNIQUE(`email`), PRIMARY KEY (`email`)) {$collation}
-      {$guestCustomersSubQuery}
-    ");
-
     // Trash WC list guest users on no other list and unmark all which aren't WC customers anymore
     $subQb = $this->connection->createQueryBuilder();
     $subQb->select('mps.id')
       ->from($subscribersTable, 'mps')
       ->join('mps', $subscriberSegmentsTable, 'mpss', 'mps.id = mpss.subscriber_id AND mpss.segment_id = :segmentId')
-      ->leftJoin('mps', $tmpTableName, 'wctmp', 'mps.email = wctmp.email')
+      ->leftJoin('mps', $tmpEmailsTableName, 'wctmp', 'mps.email = wctmp.email')
       ->where('mps.is_woocommerce_user = 1')
       ->andWhere('wctmp.email IS NULL')
       ->andWhere('mps.wp_user_id IS NULL');
@@ -742,7 +745,7 @@ class WooCommerce {
       ['segmentId' => ParameterType::INTEGER]
     );
 
-    $this->connection->executeQuery("DROP TABLE {$tmpTableName}");
+    $this->connection->executeQuery("DROP TABLE {$tmpEmailsTableName}");
   }
 
   private function updateStatus(): void {

@@ -950,21 +950,20 @@ class WooCommerceTest extends \MailPoetTest {
     $this->assertTrue($subscriber->getIsWoocommerceUser());
   }
 
-  public function testTheSyncKeepsTrashedWpUserWithAGuestOrderInTheTrash(): void {
-    // The order makes the sync flag the subscriber as a customer and, with another role, unflag it again
+  public function testItKeepsAccountWithGuestOrdersOnTheList(): void {
+    // An account without the customer role that bought as a guest with its own address
     $user = $this->insertRegisteredCustomer();
     $user->set_role('editor');
-    $subscriber = $this->subscribersRepository->findOneBy(['wpUserId' => $user->ID]);
-    $this->assertInstanceOf(SubscriberEntity::class, $subscriber);
-    $subscriber->setDeletedAt(Carbon::now());
-    $this->entityManager->flush();
     $this->createOrder(['email' => $user->user_email]); // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
 
     $this->synchronizeAllCustomers();
+    $this->synchronizeAllCustomers();
 
+    $subscriber = $this->subscribersRepository->findOneBy(['wpUserId' => $user->ID]);
+    $this->assertInstanceOf(SubscriberEntity::class, $subscriber);
     $subscriber = $this->reloadSubscriber($subscriber);
-    $this->assertFalse($subscriber->getIsWoocommerceUser());
-    $this->assertNotNull($subscriber->getDeletedAt());
+    $this->assertTrue($subscriber->getIsWoocommerceUser());
+    $this->assertCount(1, $this->getWCSubscribersByEmails([$user->user_email])); // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
   }
 
   public function testItDoesntDeleteNonWCData(): void {
