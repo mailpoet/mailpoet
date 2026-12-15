@@ -8,12 +8,13 @@ import {
   FlexBlock,
   SelectControl,
 } from '@wordpress/components';
-import { Tag } from 'common/tag';
+import { Badge } from '@wordpress/ui';
 import { StatsBadge } from 'common/listings/newsletter-stats/stats';
 import {
   getEngagementScoreBadgeType,
   EngagementScoreBadgeType,
 } from '../listings-engagement-score';
+import { getEngagementScoreIntent } from '../engagement-score-badge-type';
 import { PeriodicStats, StatsPeriodKey, StatsType } from '../types';
 
 type Props = {
@@ -141,12 +142,12 @@ export function EngagementCard({ stats }: Props): JSX.Element | null {
               <h2 className="mailpoet-subscriber-stats-card-title">
                 {__('Engagement', 'mailpoet')}
               </h2>
-              <Tag
+              <Badge
                 className="mailpoet-subscriber-stats-engagement-badge"
-                variant={engagementBadgeType}
+                intent={getEngagementScoreIntent(engagementBadgeType)}
               >
                 {getEngagementBadgeLabel(engagementBadgeType)}
-              </Tag>
+              </Badge>
             </div>
           </FlexBlock>
           <SelectControl

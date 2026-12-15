@@ -241,6 +241,11 @@ h1.title.mailpoet-newsletter-listing-heading {
   }
 }
 
+// Inline-block keeps the link underline of the score off the badge.
+.mailpoet-listing-stats-badge {
+  display: inline-block;
+}
+
 .mailpoet-listing-stats a {
   color: $color-tertiary !important;
 }
@@ -296,6 +301,10 @@ h1.title.mailpoet-newsletter-listing-heading {
   font-size: $font-size-extra-small;
   font-weight: normal;
   text-align: left;
+
+  .mailpoet-listing-stats-badge {
+    margin-top: 3px;
+  }
 
   .mailpoet-tag {
     margin-top: 3px;
