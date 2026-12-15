@@ -17,7 +17,7 @@ use MailPoetVendor\Monolog\Logger;
  * @extends Repository<LogEntity>
  */
 class LogRepository extends Repository {
-  private const RECENT_ERRORS_SEARCHED_ROWS = 10000;
+  public const RECENT_ERRORS_SEARCHED_ROWS = 10000;
 
   use ListingDateRangeFilterTrait;
 
