@@ -248,15 +248,16 @@ class WP {
       // Skip when the subscriber was already trashed (e.g. manually by an admin) so we keep
       // the original deleted_at and status as audit information.
       $hasOtherActiveSegments = $this->hasOtherActiveSegments($subscriber);
-      $keepsSource = false;
+      // A customer keeps the WooCommerce source, so an order brings them back if MailPoet trashes them now or later.
+      // Anyone already in the trash may have been trashed by an admin, so they get the deleted WP user source.
+      $keepsSource = $subscriber->getDeletedAt() === null && in_array($subscriber->getSource(), WooCommerce::RESTORABLE_SOURCES, true);
       $isWooCustomer = !$isFormerCustomer && $this->wooHelper->isWooCommerceActive() && in_array('customer', $wpUser->roles, true); // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
       if (!$hasOtherActiveSegments && !$isWooCustomer && $subscriber->getDeletedAt() === null) {
-        // A former customer keeps the status and source, as in the WooCommerce Customers sync, so an order brings them back
+        // A former customer keeps the status, as in the WooCommerce Customers sync
         if (!$isFormerCustomer) {
           $subscriber->setStatus(SubscriberEntity::STATUS_UNCONFIRMED);
         }
         $subscriber->setDeletedAt(Carbon::now()->millisecond(0));
-        $keepsSource = $isFormerCustomer && in_array($subscriber->getSource(), WooCommerce::RESTORABLE_SOURCES, true);
       }
       if (!$keepsSource) {
         $subscriber->setSource(Source::WORDPRESS_USER_DELETED);
@@ -295,9 +296,10 @@ class WP {
   /**
    * Unlinks the subscriber and takes it off the WP Users list. It also leaves
    * the WooCommerce Customers list unless its email has orders. Its status,
-   * other lists and custom fields stay. A subscriber with the WP user source
-   * or, without orders, the WooCommerce customer source gets the deleted WP
-   * user source and, without lists left, goes to the trash, as on a regular unlink.
+   * other lists and custom fields stay. A subscriber with the WP user source,
+   * or one with the WooCommerce customer source and no orders, goes to the
+   * trash without lists left, as on a regular unlink. The first gets the deleted
+   * WP user source, and so does the second if it was already in the trash.
    */
   private function releaseSubscriber(SubscriberEntity $subscriber): void {
     $hasOrders = $this->hasWooCommerceOrders((string)$subscriber->getEmail());
@@ -320,12 +322,12 @@ class WP {
       $source = $subscriber->getSource();
       $isFormerCustomer = $source === Source::WOOCOMMERCE_USER && !$hasOrders && $this->wooHelper->isWooCommerceActive();
       if ($source === Source::WORDPRESS_USER || $isFormerCustomer) {
-        $trashes = !$this->hasOtherActiveSegments($subscriber) && $subscriber->getDeletedAt() === null;
-        // A former customer MailPoet trashes keeps the source, so an order brings them back
-        if (!$isFormerCustomer || !$trashes) {
+        $wasTrashed = $subscriber->getDeletedAt() !== null;
+        // A former customer keeps the source, so an order brings them back, unless they were already in the trash
+        if (!$isFormerCustomer || $wasTrashed) {
           $subscriber->setSource(Source::WORDPRESS_USER_DELETED);
         }
-        if ($trashes) {
+        if (!$wasTrashed && !$this->hasOtherActiveSegments($subscriber)) {
           $subscriber->setDeletedAt(Carbon::now()->millisecond(0));
         }
       }
