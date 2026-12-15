@@ -23,6 +23,7 @@ use MailPoet\EmailEditor\Integrations\MailPoet\EmailEditor as MailpoetEmailEdito
 use MailPoet\EmailEditor\Integrations\MailPoet\Logger;
 use MailPoet\Form\RestApi\Api as FormsRestApi;
 use MailPoet\InvalidStateException;
+use MailPoet\Logging\FatalErrorLogger;
 use MailPoet\Logging\LogsDownload;
 use MailPoet\Logging\RestApi\Api as LogsRestApi;
 use MailPoet\Migrator\Cli as MigratorCli;
@@ -189,6 +190,8 @@ class Initializer {
 
   private PremiumInstallState $premiumInstallState;
 
+  private FatalErrorLogger $fatalErrorLogger;
+
   const INITIALIZED = 'MAILPOET_INITIALIZED';
 
   const PLUGIN_ACTIVATED = 'mailpoet_plugin_activated';
@@ -239,7 +242,8 @@ class Initializer {
     MailPoetPageResolver $mailPoetPageResolver,
     UpdateFailureNotifier $updateFailureNotifier,
     AbilitiesRegistrar $abilitiesRegistrar,
-    PremiumInstallState $premiumInstallState
+    PremiumInstallState $premiumInstallState,
+    FatalErrorLogger $fatalErrorLogger
   ) {
     $this->rendererFactory = $rendererFactory;
     $this->accessControl = $accessControl;
@@ -287,6 +291,7 @@ class Initializer {
     $this->updateFailureNotifier = $updateFailureNotifier;
     $this->abilitiesRegistrar = $abilitiesRegistrar;
     $this->premiumInstallState = $premiumInstallState;
+    $this->fatalErrorLogger = $fatalErrorLogger;
 
     $emailEditorContainer = Email_Editor_Container::container();
     $this->emailEditorBootstrap = $emailEditorContainer->get(EmailEditorBootstrap::class);
@@ -294,6 +299,8 @@ class Initializer {
   }
 
   public function init() {
+    $this->fatalErrorLogger->register();
+
     // Initialize Action Scheduler. It needs to be called early because it hooks into `plugins_loaded`.
     require_once __DIR__ . '/../../vendor/woocommerce/action-scheduler/action-scheduler.php';
 

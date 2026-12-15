@@ -1,0 +1,81 @@
+<?php declare(strict_types = 1);
+
+namespace MailPoet\Logging;
+
+use MailPoet\Config\Env;
+use MailPoet\WP\Functions as WPFunctions;
+
+/**
+ * A PHP fatal error ends the request without an exception, so nothing reaches the log.
+ * PHP still runs shutdown functions, so the error is logged from here. Only errors in
+ * MailPoet's own files are logged; other plugins' errors are theirs to report.
+ */
+class FatalErrorLogger {
+  private const FATAL_ERROR_TYPES = [E_ERROR, E_PARSE, E_CORE_ERROR, E_COMPILE_ERROR, E_USER_ERROR, E_RECOVERABLE_ERROR];
+  private const MEMORY_RESERVE_BYTES = 64 * 1024;
+  // A fatal error that repeats on every request or cron run is logged once per hour.
+  private const REPEAT_INTERVAL = HOUR_IN_SECONDS;
+
+  /** @var string|null */
+  private static $memoryReserve = null;
+
+  /** @var LoggerFactory */
+  private $loggerFactory;
+
+  /** @var WPFunctions */
+  private $wp;
+
+  public function __construct(
+    LoggerFactory $loggerFactory,
+    WPFunctions $wp
+  ) {
+    $this->loggerFactory = $loggerFactory;
+    $this->wp = $wp;
+  }
+
+  public function register(): void {
+    if (self::$memoryReserve !== null) {
+      return;
+    }
+    // After an out-of-memory error the process has no room left to write the log.
+    self::$memoryReserve = str_repeat(' ', self::MEMORY_RESERVE_BYTES);
+    register_shutdown_function([$this, 'logFatalError']);
+  }
+
+  /**
+   * @param array{type: int, message: string, file: string, line: int}|null $error Defaults to the last PHP error.
+   */
+  public function logFatalError(?array $error = null): void {
+    $error = $error ?? error_get_last();
+    if (!$error || !in_array($error['type'], self::FATAL_ERROR_TYPES, true) || !$this->isMailPoetFile($error['file'])) {
+      return;
+    }
+    self::$memoryReserve = null;
+    try {
+      $key = 'mailpoet_fatal_error_' . md5($error['message'] . $error['file'] . $error['line']);
+      if ($this->wp->getTransient($key)) {
+        return;
+      }
+      $this->wp->setTransient($key, 1, self::REPEAT_INTERVAL);
+      $this->loggerFactory->getLogger(LoggerFactory::TOPIC_PHP_ERRORS)->error(
+        sprintf('PHP fatal error: %s in %s:%d', $error['message'], $error['file'], $error['line'])
+      );
+    } catch (\Throwable $e) {
+      // The request is ending anyway; nothing more can be done here.
+    }
+  }
+
+  private function isMailPoetFile(string $file): bool {
+    $paths = [Env::$path];
+    $premiumEnvClass = 'MailPoet\Premium\Config\Env';
+    if (class_exists($premiumEnvClass)) {
+      $paths[] = get_class_vars($premiumEnvClass)['path'] ?? null;
+    }
+    foreach ($paths as $path) {
+      if (is_string($path) && strpos($file, rtrim($path, '/') . '/') === 0) {
+        return true;
+      }
+    }
+    return false;
+  }
+}
