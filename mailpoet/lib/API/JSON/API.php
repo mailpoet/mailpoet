@@ -11,6 +11,7 @@ use MailPoet\Tracy\ApiPanel\ApiPanel;
 use MailPoet\Tracy\DIPanel\DIPanel;
 use MailPoet\Util\Helpers;
 use MailPoet\WP\Functions as WPFunctions;
+use MailPoetVendor\Monolog\Logger;
 use MailPoetVendor\Psr\Container\ContainerInterface;
 use Throwable;
 use Tracy\Debugger;
@@ -362,8 +363,9 @@ class API {
       error_log((string)$e); // phpcs:ignore Squiz.PHP.DiscouragedFunctions
       // phpcs:enable QITStandard.PHP.DebugCode.DebugFunctionFound
     }
-    // logging to the MailPoet table
-    $this->loggerFactory->getLogger(LoggerFactory::TOPIC_API)->warning('An API request failed: ' . $e->getMessage(), [
+    // logging to the MailPoet table; MailPoet exceptions are expected (e.g. validation), anything else is a bug
+    $level = $e instanceof Exception ? Logger::WARNING : Logger::ERROR;
+    $this->loggerFactory->getLogger(LoggerFactory::TOPIC_API)->log($level, 'An API request failed: ' . $e->getMessage(), [
       'requestMethod' => $this->requestMethod,
       'requestEndpoint' => $this->requestEndpoint,
       'exceptionMessage' => $e->getMessage(),
