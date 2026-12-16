@@ -37,6 +37,12 @@ class EditorPageRendererTest extends \MailPoetTest {
     );
   }
 
+  public function testItLocksTheEmailForTheCurrentUser(): void {
+    $this->renderUntilTheInlineScriptData();
+
+    verify(get_post_meta((int)$this->wpPostId, '_edit_lock', true))->stringEndsWith(':1');
+  }
+
   /**
    * @return array<string, string>
    */
