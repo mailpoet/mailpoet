@@ -114,11 +114,11 @@ class NewsletterDraftOptionsAbilityTest extends \MailPoetTest {
         'styles' => [
           'color' => ['background' => '#000000', 'text' => '#1c1b19'],
           'background' => ['gradient' => 'linear-gradient(135deg,rgba(255,0,0,0.5) 0%,rgb(184,74,39) 100%)'],
-          'elements' => ['button' => ['color' => [
-            'background' => '#fefefe',
-            'gradient' => 'var:preset|gradient|accents',
-            'text' => ['ref' => 'styles.color.background'],
-          ]]],
+          'elements' => ['button' => [
+            'background' => ['gradient' => 'linear-gradient(90deg,#0a5c9e 0%,#fefefe 100%)'],
+            'color' => ['background' => '#fefefe', 'text' => ['ref' => 'styles.color.background']],
+          ]],
+          'blocks' => ['core/button' => ['color' => ['gradient' => 'var:preset|gradient|accents']]],
         ],
       ]);
     });

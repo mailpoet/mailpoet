@@ -175,7 +175,10 @@ class NewsletterDraftOptionsAbility implements Ability {
    * @param string[] $nodes
    */
   private function getBackground(array $themeJson, array $nodes, string $backdrop): string {
-    $gradient = $this->findStyle($themeJson, $nodes, 'background.gradient') ?: $this->findStyle($themeJson, $nodes, 'color.gradient');
+    $gradient = '';
+    foreach ($nodes as $node) {
+      $gradient = $gradient ?: $this->findStyle($themeJson, [$node], 'background.gradient') ?: $this->findStyle($themeJson, [$node], 'color.gradient');
+    }
     $solid = $this->hexColorConverter->fromColor($this->findStyle($themeJson, $nodes, 'color.background'), $backdrop);
     return $this->hexColorConverter->fromGradient($gradient, $solid ?: $backdrop) ?: $solid;
   }
