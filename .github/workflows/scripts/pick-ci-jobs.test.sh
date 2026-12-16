@@ -65,7 +65,7 @@ for file in \
   mailpoet/tests/_data/x.json \
   mailpoet/tests/DataFactories/Newsletter.php \
   mailpoet/webpack.config.js \
-  tools/webpack/webpack-emit-all-plugin.js \
+  scripts/setup.sh \
   package.json \
   mailpoet/package.json \
   pnpm-lock.yaml \

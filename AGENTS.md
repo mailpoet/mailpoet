@@ -1,6 +1,6 @@
 # MailPoet – Agent Guidelines
 
-MailPoet is a WordPress email marketing plugin (PHP 7.4+, Doctrine ORM, React 18 + TypeScript, pnpm monorepo). The free plugin lives in `mailpoet/`, shared JS packages in `packages/js/`, build tooling in `tools/`.
+MailPoet is a WordPress email marketing plugin (PHP 7.4+, Doctrine ORM, React 18 + TypeScript, pnpm monorepo). The free plugin lives in `mailpoet/`, shared JS packages in `packages/js/`.
 
 The premium plugin is a **separate git repository** cloned into `mailpoet-premium/` (gitignored here). It has its own `AGENTS.md`, branches, commits and PRs. A change spanning both plugins needs a branch and PR in each repo, released together. Run `git` from the directory you mean to commit in.
 
