@@ -1,0 +1,31 @@
+name: Dependabot auto-merge
+
+# Human-only mode: the workflow labels Dependabot security PRs and never merges
+# them. A person merges every PR it labels. The PHP stubs PRs merge through
+# dependabot-php-stubs-auto-merge.yml.
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened, labeled, auto_merge_enabled]
+  schedule:
+    - cron: '0 */4 * * *'
+
+permissions:
+  pull-requests: write
+  contents: write
+  statuses: write
+  id-token: write
+  vulnerability-alerts: read
+
+jobs:
+  dependabot-auto-merge:
+    uses: Automattic/dependabot-auto-merge-action/.github/workflows/dependabot-auto-merge.yml@a11f01e180cfd8b88db1264460ec8c6e26a721c8 # v1.12
+    permissions:
+      pull-requests: write
+      contents: write
+      statuses: write
+      id-token: write
+      vulnerability-alerts: read
+    with:
+      event-name: ${{ github.event_name }}
+      merge-method: 'rebase'
+      merge-mode: 'human-only'
