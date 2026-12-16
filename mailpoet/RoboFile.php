@@ -217,7 +217,7 @@ class RoboFile extends \Robo\Tasks {
       $this->_exec('rm -rf ' . __DIR__ . '/assets/dist/js/*');
     }
     $env = ($opts['env']) ?
-      sprintf('./node_modules/.bin/cross-env NODE_ENV="%s"', $opts['env']) :
+      sprintf('env NODE_ENV="%s"', $opts['env']) :
       null;
     return $this->_exec($env . ' ./node_modules/webpack/bin/webpack.js --env BUILD_TESTS=' . ($opts['skip-tests'] ? 'skip' : 'build') . ' --env BUILD_ONLY_TESTS=' . ($opts['only-tests'] ? 'true' : 'false'));
   }
