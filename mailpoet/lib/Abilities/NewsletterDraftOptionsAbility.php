@@ -170,14 +170,14 @@ class NewsletterDraftOptionsAbility implements Ability {
   }
 
   /**
-   * A gradient covers the solid color, which stays saved under it.
+   * A gradient covers the solid color, which shows only through its transparent parts.
    *
    * @param string[] $nodes
    */
   private function getBackground(array $themeJson, array $nodes, string $backdrop): string {
     $gradient = $this->findStyle($themeJson, $nodes, 'background.gradient') ?: $this->findStyle($themeJson, $nodes, 'color.gradient');
-    return $this->hexColorConverter->fromGradient($gradient, $backdrop)
-      ?: $this->hexColorConverter->fromColor($this->findStyle($themeJson, $nodes, 'color.background'), $backdrop);
+    $solid = $this->hexColorConverter->fromColor($this->findStyle($themeJson, $nodes, 'color.background'), $backdrop);
+    return $this->hexColorConverter->fromGradient($gradient, $solid ?: $backdrop) ?: $solid;
   }
 
   /**

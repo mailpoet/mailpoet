@@ -15,7 +15,7 @@ class HexColorConverter {
     if (!$rgba) {
       return '';
     }
-    if ($rgba[3] >= 1 && $color[0] === '#' && strlen($color) <= 7) {
+    if ($rgba[3] >= 1 && $color[0] === '#' && in_array(strlen($color), [4, 7], true)) {
       return $color;
     }
     $base = $this->parse($backdrop) ?: [255, 255, 255, 1];
@@ -26,7 +26,7 @@ class HexColorConverter {
     return $hex;
   }
 
-  /** An email can't show the gradient, so its first color stands for it. */
+  /** An email can't show the gradient, so the first color that can be converted stands for it. */
   public function fromGradient(string $gradient, string $backdrop): string {
     // The first hex color or rgb()/rgba() function anywhere in the gradient.
     if (!preg_match('/#[0-9a-f]{3,8}\b|rgba?\([^()]*\)/i', $gradient, $match)) {
