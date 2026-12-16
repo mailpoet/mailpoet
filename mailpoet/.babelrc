@@ -11,8 +11,6 @@
         "sourceType": "unambiguous",
         "corejs": false
       }
-    ],
-    "@babel/plugin-proposal-function-sent",
-    "@babel/plugin-proposal-throw-expressions"
+    ]
   ]
 }
