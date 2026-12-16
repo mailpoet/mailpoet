@@ -24,9 +24,7 @@
       "Bash(pnpm env:start:*)",
       "Bash(pnpm run env:start:*)",
       "Bash(pnpm env:stop:*)",
-      "Bash(pnpm run env:stop:*)",
-      "Bash(pnpm build:*)",
-      "Bash(pnpm run build:*)"
+      "Bash(pnpm run env:stop:*)"
     ]
   }
 }
