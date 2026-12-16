@@ -162,7 +162,6 @@
     "eslint-plugin-check-file": "^2.8.0",
     "exports-loader": "^5.0.0",
     "expose-loader": "^5.0.1",
-    "fork-ts-checker-webpack-plugin": "^9.1.0",
     "husky": "^9.1.7",
     "imports-loader": "^5.0.0",
     "jsdom": "^24.1.0",

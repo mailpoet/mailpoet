@@ -6,7 +6,6 @@ const path = require('path');
 const fs = require('fs');
 const wpScriptConfig = require('@wordpress/scripts/config/webpack.config');
 const DependencyExtractionWebpackPlugin = require('@wordpress/dependency-extraction-webpack-plugin');
-const ForkTsCheckerWebpackPlugin = require('fork-ts-checker-webpack-plugin');
 
 const globalPrefix = 'MailPoetLib';
 const PRODUCTION_ENV = process.env.NODE_ENV === 'production';
@@ -153,7 +152,6 @@ const baseConfig = {
     // Merge async chunks back into their parent to prevent 404s from
     // dynamically loaded modules (e.g. @wordpress/latex-to-mathml)
     new webpack.optimize.LimitChunkCountPlugin({ maxChunks: 1 }),
-    ...(PRODUCTION_ENV ? [] : [new ForkTsCheckerWebpackPlugin()]),
   ],
   module: {
     noParse: /node_modules\/lodash\/lodash\.js/,
@@ -751,7 +749,6 @@ const emailEditorIntegration = Object.assign({}, wpScriptConfig, {
     new webpack.DefinePlugin({
       __i18n_text_domain__: JSON.stringify('mailpoet'),
     }),
-    ...(PRODUCTION_ENV ? [] : [new ForkTsCheckerWebpackPlugin()]),
   ],
 });
 

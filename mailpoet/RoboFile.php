@@ -102,7 +102,6 @@ class RoboFile extends \Robo\Tasks {
       'backbone', // Will remove with new email editor
       'backbone.marionette', // Will remove with new email editor
       'history',
-      'fork-ts-checker-webpack-plugin',
     ];
 
     $majorVersionChanges = [];
