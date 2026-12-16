@@ -15,6 +15,7 @@ use MailPoet\Subscribers\SubscriberSegmentRepository;
 use MailPoet\Subscribers\SubscribersRepository;
 use MailPoet\Subscribers\WPUserSubscriberLink;
 use MailPoet\WooCommerce\Helper as WooCommerceHelper;
+use MailPoet\WP\Functions as WPFunctions;
 use MailPoetVendor\Carbon\Carbon;
 
 require_once('WPTestUser.php');
@@ -1675,7 +1676,7 @@ class WooCommerceTest extends \MailPoetTest {
     if ($helper->isWooCommerceCustomOrdersTableEnabled()) {
       $wpdb->update($helper->getOrdersTableName(), ['billing_email' => 'invalid'], ['id' => $orderId]);
     } else {
-      update_post_meta($orderId, '_billing_email', 'invalid');
+      $this->diContainer->get(WPFunctions::class)->updatePostMeta($orderId, '_billing_email', 'invalid');
     }
   }
 
