@@ -79,6 +79,20 @@ describe('settings text fields', () => {
     expect(validate('me@example.com')).to.equal(null);
   });
 
+  // Saving trims text, so spaces alone would save an empty required value
+  it('rejects only spaces in a required field', () => {
+    const siteKey = loadFields().textField('captcha.site', 'Site key', {
+      required: true,
+    });
+    const check = (site: string) =>
+      siteKey.isValid.custom(
+        { captcha: { site } } as unknown as Settings,
+        undefined,
+      );
+    expect(check('   ')).to.be.a('string');
+    expect(check('key')).to.equal(null);
+  });
+
   it('checks the format of an email field without its own check', () => {
     const replyTo = loadFields().textField('reply.address', 'Reply-to email', {
       type: 'email',

@@ -103,11 +103,6 @@ export function woocommerceSection(): SettingsSection {
             {
               required: true,
               isVisible: optinEnabled,
-              // Saving trims spaces, so spaces alone would save an empty message.
-              validate: (settings) =>
-                settings.woocommerce.optin_on_checkout.message.trim()
-                  ? null
-                  : __('Enter the checkbox message.', 'mailpoet'),
             },
           ),
           choiceField(
