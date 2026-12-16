@@ -112,8 +112,8 @@ class NewsletterDraftOptionsAbilityTest extends \MailPoetTest {
           ['name' => 'Accents', 'slug' => 'accents', 'gradient' => 'linear-gradient(90deg,var(--wp--preset--color--accent-3) 0%,#fefefe 100%)'],
         ]]]],
         'styles' => [
-          'color' => ['background' => '#ffffff', 'text' => '#1c1b19'],
-          'background' => ['gradient' => 'linear-gradient(135deg,rgb(250,248,244) 0%,rgb(184,74,39) 100%)'],
+          'color' => ['background' => '#000000', 'text' => '#1c1b19'],
+          'background' => ['gradient' => 'linear-gradient(135deg,rgba(255,0,0,0.5) 0%,rgb(184,74,39) 100%)'],
           'elements' => ['button' => ['color' => [
             'background' => '#fefefe',
             'gradient' => 'var:preset|gradient|accents',
@@ -127,10 +127,10 @@ class NewsletterDraftOptionsAbilityTest extends \MailPoetTest {
     $result = $this->execute();
 
     verify(array_slice($result['site_colors'], 0, 4))->same([
-      ['name' => 'Background', 'color' => '#faf8f4'],
+      ['name' => 'Background', 'color' => '#800000'],
       ['name' => 'Text', 'color' => '#1c1b19'],
       ['name' => 'Button background', 'color' => '#503AA8'],
-      ['name' => 'Button text', 'color' => '#ffffff'],
+      ['name' => 'Button text', 'color' => '#000000'],
     ]);
   }
 

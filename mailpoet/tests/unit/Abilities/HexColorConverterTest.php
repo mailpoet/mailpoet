@@ -13,6 +13,7 @@ class HexColorConverterTest extends \MailPoetUnitTest {
   public static function colorProvider(): array {
     return [
       'plain hex stays as it is' => ['#FAF8F4', '#ffffff', '#FAF8F4'],
+      'opaque hex with an alpha digit' => ['#123f', '#ffffff', '#112233'],
       'transparency blends with the backdrop' => ['#00000080', '#ff0000', '#7f0000'],
       'rgb' => ['rgb(184, 74, 39)', '#ffffff', '#b84a27'],
       'rgba with percentages' => ['rgb(0% 0% 0% / 50%)', '#ffffff', '#808080'],
