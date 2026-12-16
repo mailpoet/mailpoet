@@ -751,6 +751,10 @@ class Functions {
     return wp_get_global_settings($path, $context);
   }
 
+  public function wpGetGlobalStyles(array $path = [], array $context = []) {
+    return wp_get_global_styles($path, $context);
+  }
+
   public function wpInsertPost(array $postarr, $wpError = false) {
     return wp_insert_post($postarr, $wpError);
   }
