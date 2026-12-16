@@ -644,8 +644,9 @@ class NewsletterDraftBlocks {
     if ($errors) {
       return $errors;
     }
-    // The editor keeps line breaks in this block as <br>. The regular expression skips a line break
-    // followed by ">" with no "<" before it, because that one is inside a tag, such as in a link address.
+    // The editor keeps line breaks in this block as <br>. wp_kses() has already encoded every "<" and ">"
+    // that isn't part of a tag, so a line break followed by ">" with no "<" before it is inside a tag,
+    // such as in a link address, and the regular expression skips it.
     $text = (string)preg_replace('/\r?\n(?![^<>]*>)/', '<br>', $text);
     $classes = array_merge(['wp-block-preformatted'], $colors['classes']);
     return $this->openingDelimiter('preformatted', $this->colorAttributes($colors)) . "\n"
