@@ -1,10 +1,11 @@
-import { useContext, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { merge, cloneDeep, get, set } from 'lodash';
 import { __ } from '@wordpress/i18n';
 import { DataForm, useFormValidity } from '@wordpress/dataviews';
 import type { Form } from '@wordpress/dataviews';
 import { Button, Dialog, Notice } from '@wordpress/ui';
-import { GlobalContext } from 'context';
+import { dispatch } from '@wordpress/data';
+import { store as noticesStore } from '@wordpress/notices';
 import { t } from 'common/functions/t';
 import { useAction, useSelector } from 'settings/store/hooks';
 import type { SaveResult, Settings } from 'settings/store/types';
@@ -34,7 +35,6 @@ export function MethodDialog({
   const saveSettings = useAction('saveSettings');
   // Another setting on the page with an error would be saved too.
   const hasPageError = useSelector('hasErrorFlag');
-  const { notices } = useContext(GlobalContext);
   const draft = useMemo(
     () => merge(cloneDeep(data), changes) as Settings,
     [data, changes],
@@ -73,7 +73,9 @@ export function MethodDialog({
       setErrors(result?.type === 'SAVE_FAILED' ? result.error ?? [] : []);
       return;
     }
-    notices.success(<p>{t('settingsSaved')}</p>, { scroll: true });
+    void dispatch(noticesStore).createSuccessNotice(t('settingsSaved'), {
+      type: 'snackbar',
+    });
     onClose();
   };
 

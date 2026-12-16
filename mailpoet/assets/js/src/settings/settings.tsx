@@ -93,8 +93,9 @@ export function Settings() {
       {/* The one-page layout has its own header with the logo. */}
       {!isOnePage && <TopBar />}
       {isSaving && <Loading />}
-      <GlobalNotices />
-      <Notices />
+      {/* The one-page layout shows them below its header. */}
+      {!isOnePage && <GlobalNotices />}
+      {!isOnePage && <Notices />}
       {isOnePage ? <OnePageSettings /> : <TabbedSettings />}
       {/* The one-page layout says so in the License key card, which opens
           by itself, and it checks keys without reloading. */}

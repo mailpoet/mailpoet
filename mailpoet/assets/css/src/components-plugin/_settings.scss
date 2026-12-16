@@ -370,3 +370,10 @@ ul.sending-method-benefits {
     padding: var(--wpds-dimension-padding-xs) var(--wpds-dimension-padding-sm);
   }
 }
+
+// Fixed to the bottom, and left where the page content starts.
+.mailpoet-settings-snackbars {
+  bottom: var(--wpds-dimension-padding-2xl);
+  position: fixed;
+  z-index: 100000;
+}
