@@ -1411,6 +1411,7 @@ class WooCommerceTest extends \MailPoetTest {
     $this->assertInstanceOf(SubscriberEntity::class, $subscriber);
     $this->assertFalse($subscriber->getIsWoocommerceUser());
     $this->assertSame(SubscriberEntity::STATUS_SUBSCRIBED, $subscriber->getStatus());
+    $this->assertNull($subscriber->getDeletedAt());
   }
 
   public function testItUnsubscribesBuyersWhoLeftWooCommerceListThemselves(): void {
