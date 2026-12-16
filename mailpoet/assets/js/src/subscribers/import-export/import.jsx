@@ -19,6 +19,10 @@ import { StepCleanList } from './import/step-clean-list';
 
 const container = document.getElementById('import_container');
 
+// Not a cap on how many subscribers can be imported. CSV and paste imports
+// with at least this many subscribers go through the input validation step
+// (where the list came from, when it was last emailed) before data
+// manipulation; smaller imports and MailChimp imports skip it.
 const subscribersLimitForValidation = 100;
 
 function ImportSubscribers() {
