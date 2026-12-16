@@ -29,7 +29,3 @@ vendor-prefixed
 /tools/mcp-server
 /mailpoet-premium
 /wordpress
-
-# Build outputs from packages/js workspaces
-/packages/js/components/build-module
-/packages/js/components/build-style

@@ -45,7 +45,7 @@ expect_failure() { # <description> <error fragment> <config>
 expect 'docs' '' "$(pr AGENTS.md mailpoet/changelog/2026-01-01-x.md .ai/skills/code-quality/SKILL.md .github/ISSUE_TEMPLATE/bug.md .claude/settings.json)"
 expect_err 'docs: areas' 'Changed areas: docs'
 expect 'js' 'qa_js js_tests release_zip acceptance' \
-  "$(pr mailpoet/assets/js/src/newsletters/listings.tsx mailpoet/assets/css/src/admin.scss packages/js/components/src/index.ts mailpoet/eslint.config.js mailpoet/changelog/x.md)"
+  "$(pr mailpoet/assets/js/src/newsletters/listings.tsx mailpoet/assets/css/src/admin.scss packages/js/eslint-config/globals.js mailpoet/eslint.config.js mailpoet/changelog/x.md)"
 expect_err 'js: areas' 'Changed areas: docs js'
 expect_err 'js: skipped' 'Skipped jobs: static_analysis qa_php unit_tests integration security_analysis ci_script_tests'
 expect 'JS tests' 'qa_js js_tests' "$(pr mailpoet/tests/javascript/ajax.spec.ts mailpoet/tests/javascript-newsletter-editor/x.js)"

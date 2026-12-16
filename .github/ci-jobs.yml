@@ -29,7 +29,6 @@ areas:
     - 'packages/js/**'
     - 'mailpoet/tsconfig.json'
     - 'tsconfig.base.json'
-    - 'babel.config.js'
     - 'mailpoet/.babelrc'
     - 'mailpoet/postcss.config.mjs'
     - 'mailpoet/eslint.config.js'
