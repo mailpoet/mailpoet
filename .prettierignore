@@ -27,5 +27,7 @@ vendor-prefixed
 /mailpoet/views
 # Build left over from the removed dev MCP server in existing checkouts
 /tools/mcp-server
+# Build left over from the removed @mailpoet/components package in existing checkouts
+/packages/js/components
 /mailpoet-premium
 /wordpress

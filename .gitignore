@@ -21,3 +21,6 @@ tests_env/vendor
 /tools/mcp-server/
 .wp-env/.mailpoet-dev-companion-secret
 .wp-env/mcp-usage.jsonl
+# Build output left over from the removed @mailpoet/components package in
+# existing checkouts.
+/packages/js/components/
