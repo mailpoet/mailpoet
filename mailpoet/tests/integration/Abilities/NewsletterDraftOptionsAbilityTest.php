@@ -70,6 +70,43 @@ class NewsletterDraftOptionsAbilityTest extends \MailPoetTest {
     verify($result['site_colors'])->equals([['name' => 'Brand', 'color' => '#0a7d33']]);
   }
 
+  public function testItReturnsTheColorsSavedInGlobalStylesBeforeTheThemePalette(): void {
+    $blockTheme = function (): string {
+      return 'twentytwentyfive';
+    };
+    add_filter('stylesheet', $blockTheme);
+    add_filter('template', $blockTheme);
+    add_filter('wp_theme_json_data_user', function ($data) {
+      return $data->update_with([
+        'version' => 3,
+        'settings' => ['color' => ['palette' => ['custom' => [
+          ['name' => 'Terracotta', 'slug' => 'custom-terracotta', 'color' => '#b84a27'],
+        ]]]],
+        'styles' => [
+          'color' => ['background' => '#faf8f4', 'text' => 'var:preset|color|accent-4'],
+          'elements' => [
+            'button' => ['color' => ['background' => '#222222', 'text' => '#fefefe']],
+            'link' => ['color' => ['text' => '#0a5c9e']],
+          ],
+          'blocks' => ['core/button' => ['color' => ['background' => 'var:preset|color|custom-terracotta']]],
+        ],
+      ]);
+    });
+    wp_clean_theme_json_cache();
+
+    $result = $this->execute();
+
+    verify(array_slice($result['site_colors'], 0, 7))->same([
+      ['name' => 'Background', 'color' => '#faf8f4'],
+      ['name' => 'Text', 'color' => '#686868'],
+      ['name' => 'Button background', 'color' => '#b84a27'],
+      ['name' => 'Button text', 'color' => '#fefefe'],
+      ['name' => 'Link', 'color' => '#0a5c9e'],
+      ['name' => 'Terracotta', 'color' => '#b84a27'],
+      ['name' => 'Base', 'color' => '#FFFFFF'],
+    ]);
+  }
+
   public function testItListsOnlyStandardBlockEditorDraftsNewestFirst(): void {
     $newer = $this->createDraft('Newer draft');
     $older = $this->createDraft('Older draft');
