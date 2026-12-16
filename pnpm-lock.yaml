@@ -439,9 +439,6 @@ importers:
       expose-loader:
         specifier: ^5.0.1
         version: 5.0.1(svgo@3.3.5)(webpack-cli@7.2.3)(webpack@5.111.1)
-      fork-ts-checker-webpack-plugin:
-        specifier: ^9.1.0
-        version: 9.1.0(svgo@3.3.5)(typescript@5.9.3)(webpack-cli@7.2.3)(webpack@5.111.1)
       husky:
         specifier: ^9.1.7
         version: 9.1.7
