@@ -105,9 +105,18 @@ export function textField(
       required: options.required,
       // Email fields use MailPoet's email rule, like the rest of MailPoet.
       custom:
-        options.type === 'email' || options.validate
+        options.type === 'email' || options.validate || options.required
           ? (item: Settings) => {
               const value = get(item, id) as string;
+              // Saving trims text, so spaces alone would save an empty value.
+              if (
+                options.required &&
+                typeof value === 'string' &&
+                value !== '' &&
+                !value.trim()
+              ) {
+                return __('This field can’t contain only spaces.', 'mailpoet');
+              }
               if (options.type === 'email' && value && !isEmail(value)) {
                 return __('Enter a valid email address.', 'mailpoet');
               }
