@@ -4,6 +4,8 @@ import { Button } from 'common/button/button';
 import { useAction, useSelector } from 'settings/store/hooks';
 import { GlobalContext } from 'context';
 import ReactStringReplace from 'react-string-replace';
+import { dispatch } from '@wordpress/data';
+import { store as noticesStore } from '@wordpress/notices';
 
 const showReEngagementNotice = (action, showError, showSuccess) => {
   if (action === 'deactivate') {
@@ -34,9 +36,15 @@ type Props = {
   // The one-page settings header offers Save only once something changed.
   onlyWithChanges?: boolean;
   label?: string;
+  // Confirms a save with a snackbar instead of a notice at the top.
+  snackbar?: boolean;
 };
 
-export function SaveButton({ onlyWithChanges = false, label }: Props) {
+export function SaveButton({
+  onlyWithChanges = false,
+  label,
+  snackbar = false,
+}: Props) {
   const [clicked, setClicked] = useState(false);
   const isSaving = useSelector('isSaving');
   const hasUnsavedChanges = useSelector('hasUnsavedChanges');
@@ -57,9 +65,16 @@ export function SaveButton({ onlyWithChanges = false, label }: Props) {
           { scroll: true },
         );
       else {
-        showSuccess(<p>{MailPoet.I18n.t('settingsSaved')}</p>, {
-          scroll: true,
-        });
+        if (snackbar) {
+          void dispatch(noticesStore).createSuccessNotice(
+            MailPoet.I18n.t('settingsSaved'),
+            { type: 'snackbar' },
+          );
+        } else {
+          showSuccess(<p>{MailPoet.I18n.t('settingsSaved')}</p>, {
+            scroll: true,
+          });
+        }
         if (hasReEngagementNotice) {
           showReEngagementNotice(reEngagementAction, showError, showSuccess);
         }
@@ -76,6 +91,7 @@ export function SaveButton({ onlyWithChanges = false, label }: Props) {
     showSuccess,
     hasReEngagementNotice,
     reEngagementAction,
+    snackbar,
   ]);
   const onClick = () => {
     setClicked(true);

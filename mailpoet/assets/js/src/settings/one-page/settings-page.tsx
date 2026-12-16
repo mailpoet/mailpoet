@@ -207,7 +207,7 @@ export function SettingsPage() {
     <SenderProvider showModal={target?.showModal}>
       <div className="mailpoet-settings-onepage">
         <SettingsForm target={target} />
-        <SaveButton label={__('Save changes', 'mailpoet')} />
+        <SaveButton label={__('Save changes', 'mailpoet')} snackbar />
       </div>
     </SenderProvider>
   );
