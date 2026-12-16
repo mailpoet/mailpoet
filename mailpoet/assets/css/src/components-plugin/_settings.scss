@@ -371,9 +371,16 @@ ul.sending-method-benefits {
   }
 }
 
-// Fixed to the bottom, and left where the page content starts.
+// Fixed to the bottom, left where the page content starts.
 .mailpoet-settings-snackbars {
   bottom: var(--wpds-dimension-padding-2xl);
   position: fixed;
   z-index: 100000;
+
+  // Snackbars are full width on phones, so keep them inside both gutters.
+  @media (max-width: 599px) {
+    left: var(--wpds-dimension-padding-lg);
+    right: var(--wpds-dimension-padding-lg);
+    width: auto;
+  }
 }
