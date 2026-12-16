@@ -71,11 +71,7 @@ class NewsletterDraftOptionsAbilityTest extends \MailPoetTest {
   }
 
   public function testItReturnsTheColorsSavedInGlobalStylesBeforeTheThemePalette(): void {
-    $blockTheme = function (): string {
-      return 'twentytwentyfive';
-    };
-    add_filter('stylesheet', $blockTheme);
-    add_filter('template', $blockTheme);
+    $this->useBlockTheme();
     add_filter('wp_theme_json_data_user', function ($data) {
       return $data->update_with([
         'version' => 3,
@@ -104,6 +100,37 @@ class NewsletterDraftOptionsAbilityTest extends \MailPoetTest {
       ['name' => 'Link', 'color' => '#0a5c9e'],
       ['name' => 'Terracotta', 'color' => '#b84a27'],
       ['name' => 'Base', 'color' => '#FFFFFF'],
+    ]);
+  }
+
+  public function testItReturnsTheVisibleColorsOfGradientsAndReferences(): void {
+    $this->useBlockTheme();
+    add_filter('wp_theme_json_data_user', function ($data) {
+      return $data->update_with([
+        'version' => 3,
+        'settings' => ['color' => ['gradients' => ['custom' => [
+          ['name' => 'Accents', 'slug' => 'accents', 'gradient' => 'linear-gradient(90deg,var(--wp--preset--color--accent-3) 0%,#fefefe 100%)'],
+        ]]]],
+        'styles' => [
+          'color' => ['background' => '#ffffff', 'text' => '#1c1b19'],
+          'background' => ['gradient' => 'linear-gradient(135deg,rgb(250,248,244) 0%,rgb(184,74,39) 100%)'],
+          'elements' => ['button' => ['color' => [
+            'background' => '#fefefe',
+            'gradient' => 'var:preset|gradient|accents',
+            'text' => ['ref' => 'styles.color.background'],
+          ]]],
+        ],
+      ]);
+    });
+    wp_clean_theme_json_cache();
+
+    $result = $this->execute();
+
+    verify(array_slice($result['site_colors'], 0, 4))->same([
+      ['name' => 'Background', 'color' => '#faf8f4'],
+      ['name' => 'Text', 'color' => '#1c1b19'],
+      ['name' => 'Button background', 'color' => '#503AA8'],
+      ['name' => 'Button text', 'color' => '#ffffff'],
     ]);
   }
 
@@ -151,6 +178,14 @@ class NewsletterDraftOptionsAbilityTest extends \MailPoetTest {
     $result = $ability->execute();
     $this->assertInstanceOf(\WP_Error::class, $result);
     verify($result->get_error_code())->equals('ability_invalid_permissions');
+  }
+
+  private function useBlockTheme(): void {
+    $theme = function (): string {
+      return 'twentytwentyfive';
+    };
+    add_filter('stylesheet', $theme);
+    add_filter('template', $theme);
   }
 
   private function createDraft(string $subject): NewsletterEntity {

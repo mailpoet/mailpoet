@@ -36,6 +36,7 @@ class ContainerConfigurator implements IContainerConfigurator {
     $container->autowire(\MailPoet\Abilities\AbilityUsageTracker::class)->setPublic(true);
     $container->autowire(\MailPoet\Abilities\CreateNewsletterDraftAbility::class)->setPublic(true);
     $container->autowire(\MailPoet\Abilities\GetNewsletterDraftAbility::class)->setPublic(true);
+    $container->autowire(\MailPoet\Abilities\HexColorConverter::class);
     $container->autowire(\MailPoet\Abilities\ListAutomationsAbility::class)->setPublic(true);
     $container->autowire(\MailPoet\Abilities\NewsletterDraftBlocks::class)->setPublic(true);
     $container->autowire(\MailPoet\Abilities\NewsletterDraftOptionsAbility::class)->setPublic(true);
