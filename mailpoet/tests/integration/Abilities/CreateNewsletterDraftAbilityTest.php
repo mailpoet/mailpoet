@@ -277,6 +277,15 @@ class CreateNewsletterDraftAbilityTest extends \MailPoetTest {
     verify($content)->stringNotContainsString('figcaption');
   }
 
+  public function testPreformattedLineBreaksInsideALinkAddressStayOutOfTheMarkup(): void {
+    $result = $this->createDraft([
+      'subject' => 'Line breaks',
+      'blocks' => [['type' => 'preformatted', 'text' => "One\n<a href=\"https://example.com/a\nb\">two\nthree</a>\r\nfour"]],
+    ]);
+
+    verify($this->getPostContent($result))->stringContainsString("One<br><a href=\"https://example.com/a\nb\">two<br>three</a><br>four</pre>");
+  }
+
   public function testItRejectsFormattingAndSpacesWithoutText(): void {
     $result = $this->execute([
       'subject' => 'No text',
