@@ -32,6 +32,7 @@
 @use 'components/datepicker' as *;
 @use 'components/modal' as *;
 @use 'components/parsley' as *;
+@use 'components-plugin/parsley-input-states' as *;
 @use 'components/premium_required' as *;
 @use 'components/steps' as *;
 @use 'components/tabs' as *;
