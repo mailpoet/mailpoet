@@ -72,7 +72,7 @@ function MssKeyLine() {
         <ExternalLink href={sendingWindow.mailpoet_free_plan_url}>
           {__('Get a free plan', 'mailpoet')}
         </ExternalLink>{' '}
-        <UiLink render={<Link to="/premium" />}>
+        <UiLink render={<Link to="/license-key" />}>
           {__('Enter your key', 'mailpoet')}
         </UiLink>
       </p>
@@ -163,7 +163,7 @@ export function SendWithControl({
       return;
     }
     if (!isMssKeyValid) {
-      navigate('/premium');
+      navigate('/license-key');
       return;
     }
     // The Sending Service only sends to subscribers who confirmed.
