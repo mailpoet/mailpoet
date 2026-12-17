@@ -800,9 +800,28 @@ class LatestPostsTest extends \MailPoetTest {
     }
     verify($this->diContainer->get(Shortcodes::class)->extract($html))->false();
     verify(PersonalizationTagLinkResolver::decodeUrl($html))->stringNotContainsString('[subscriber:');
-    foreach (['get_the_author_display_name', 'get_the_author_description', 'get_the_terms', 'term_link', 'wp_get_attachment_image_attributes', 'render_block'] as $hook) {
+    $hooks = [
+      'the_title',
+      'get_the_excerpt',
+      'get_the_author_display_name',
+      'get_the_author_description',
+      'get_the_author_user_description',
+      'get_the_terms',
+      'term_link',
+      'wp_get_attachment_image_attributes',
+      'render_block_core/post-featured-image',
+    ];
+    foreach ($hooks as $hook) {
       verify($this->hasBlockFilter($hook))->false();
     }
+  }
+
+  public function testItKeepsTheHostOfATermLink(): void {
+    $url = $this->block->disableShortcodesInUrl('http://[2001:db8::1]/tag/%5Bsubscriber%3Aemail%5D/');
+    verify($url)->same('http://[2001:db8::1]/tag/%5B%E2%81%A0subscriber%3Aemail%5D/');
+    verify($this->block->disableShortcodesInUrl('//[2001:db8::1]:8080/tag/news/'))->same('//[2001:db8::1]:8080/tag/news/');
+    verify($this->block->disableShortcodesInUrl('/tag/%5Bsubscriber%3Aemail%5D/'))->same('/tag/%5B%E2%81%A0subscriber%3Aemail%5D/');
+    verify($this->block->disableShortcodesInUrl('http://example.com[subscriber:email]/tag/'))->same("http://example.com[\u{2060}subscriber:email]/tag/");
   }
 
   public function testItDisablesTagsInAnImageTakenFromPostContent(): void {
