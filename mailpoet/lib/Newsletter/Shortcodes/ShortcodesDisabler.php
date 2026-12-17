@@ -20,12 +20,17 @@ class ShortcodesDisabler {
   // (control characters except tab and line breaks, and any non-ASCII byte). Not ASCII punctuation.
   private const NAME_BYTE = '[\w\-\x00-\x08\x0B\x0C\x0E-\x1F\x7F-\xFF]';
 
-  // "[" with no word joiner after it, then a name and ":" (shortcode) or "/" (personalization tag)
-  private const TAG_START_PATTERN = '/\[(?!\xE2\x81\xA0)' . self::NAME_BYTE . '+[:\/]/';
+  // The same byte, or its percent-encoded form, as a link value can hold it
+  private const LINK_NAME_BYTE = '(?:' . self::NAME_BYTE
+    . '|%(?:0[0-8BCEF]|1[0-9A-F]|2D|3[0-9]|4[1-9A-F]|5[0-9AF]|6[1-9A-F]|7[0-9AF]|[89A-F][0-9A-F]))';
+
+  // "[" with no word joiner after it, then a name and ":" (shortcode) or "/" (personalization tag).
+  // "++" and "*+" keep a long name from reaching the backtrack limit.
+  private const TAG_START_PATTERN = '/\[(?!\xE2\x81\xA0)' . self::NAME_BYTE . '++[:\/]/';
 
   // The same "[", or "[" followed by an optional name up to the end of the text.
   // Bytes, not /u, so invalid UTF-8 cannot make it fail.
-  private const TEXT_TAG_START_PATTERN = '/\[(?!\xE2\x81\xA0)(?=' . self::NAME_BYTE . '+[:\/]|' . self::NAME_BYTE . '*\z)/';
+  private const TEXT_TAG_START_PATTERN = '/\[(?!\xE2\x81\xA0)(?=' . self::NAME_BYTE . '++[:\/]|' . self::NAME_BYTE . '*+\z)/';
 
   public function disable(string $html): string {
     if ($html === '' || strpbrk($html, '[&%') === false) {
@@ -64,7 +69,9 @@ class ShortcodesDisabler {
     if ($this->hasTag($text)) {
       $text = $this->breakTags($text);
     }
-    return preg_replace(self::TEXT_TAG_START_PATTERN, '[' . self::WORD_JOINER, $text) ?? $text;
+    // Only when the regex fails, every bracket is changed
+    return preg_replace(self::TEXT_TAG_START_PATTERN, '[' . self::WORD_JOINER, $text)
+      ?? str_replace('[', '[' . self::WORD_JOINER, $text);
   }
 
   private function disableInAttributes(HTML_Tag_Processor $processor): void {
@@ -79,7 +86,8 @@ class ShortcodesDisabler {
   }
 
   private function hasTag(string $text): bool {
-    return preg_match(self::TAG_START_PATTERN, $this->decode($text)) === 1;
+    // A failed match counts as a tag
+    return preg_match(self::TAG_START_PATTERN, $this->decode($text)) !== 0;
   }
 
   /**
@@ -93,10 +101,11 @@ class ShortcodesDisabler {
   }
 
   private function breakBrackets(string $value): string {
-    // "[" or "%5B" followed by a tag name and ":" or "/", as in TAG_START_PATTERN. One that already has
-    // the word joiner is skipped, so running this twice changes nothing.
+    // "[" or "%5B" followed by a tag name and ":" or "/", as in TAG_START_PATTERN, where the name and
+    // the ":" or "/" can be percent-encoded. One that already has the word joiner is skipped.
+    $name = self::LINK_NAME_BYTE . '++(?:[:\/]|%3A|%2F)';
     $broken = preg_replace(
-      ['/\[(?!\xE2\x81\xA0)(?=' . self::NAME_BYTE . '+[:\/])/', '/%5B(?!%E2%81%A0)(?=' . self::NAME_BYTE . '+[:\/])/i'],
+      ['/\[(?!\xE2\x81\xA0)(?=' . $name . ')/i', '/%5B(?!%E2%81%A0|\xE2\x81\xA0)(?=' . $name . ')/i'],
       ['[' . self::WORD_JOINER, '$0' . self::ENCODED_WORD_JOINER],
       $value
     );
