@@ -176,6 +176,9 @@ class NewsletterDraftBlocksTest extends \MailPoetUnitTest {
       'sanitizeHexColor' => $passThrough,
       'wpKses' => $passThrough,
       'forceBalanceTags' => $passThrough,
+      'wpStripAllTags' => function (string $text): string {
+        return strip_tags($text);
+      },
       'escUrlRaw' => $passThrough,
       'wpParseUrl' => function (string $url, int $component = -1) {
         return parse_url($url, $component);

@@ -785,7 +785,7 @@ class NewsletterDraftBlocks {
       return $this->wp->forceBalanceTags($this->wp->wpKses($text, $allowedHtml, self::PARAGRAPH_LINK_PROTOCOLS));
     }, $removed, $trim);
     // So would tags with no text, such as the <strong></strong> left around a removed tag.
-    return trim(strip_tags($html)) === '' ? '' : $html;
+    return trim($this->wp->wpStripAllTags($html)) === '' ? '' : $html;
   }
 
   /** @return string[] */
