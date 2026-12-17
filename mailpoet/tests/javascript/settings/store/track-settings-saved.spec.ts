@@ -31,11 +31,6 @@ const clearModuleCache = () => {
 
 const tracked: [string, Record<string, unknown>][] = [];
 let isOnePage = false;
-let settings: Record<string, unknown> = {};
-const sharing = {
-  analytics: { enabled: '1' },
-  '3rd_party_libs': { enabled: '1' },
-};
 
 describe('Tracking a Settings save', () => {
   let controls: ControlsModule;
@@ -50,7 +45,7 @@ describe('Tracking a Settings save', () => {
       isMain: boolean,
     ) {
       if (request === '@wordpress/data') {
-        return { select: () => ({ getSettings: () => settings }) };
+        return { select: () => ({ getSettings: () => ({}) }) };
       }
       if (request === 'mailpoet') {
         return {
@@ -80,7 +75,6 @@ describe('Tracking a Settings save', () => {
 
   beforeEach(() => {
     tracked.length = 0;
-    settings = sharing;
   });
 
   it('sends the layout and the names of the changed settings', () => {
@@ -99,12 +93,5 @@ describe('Tracking a Settings save', () => {
       ['User has saved Settings', 'one page', ['sender.name']],
       ['User has saved Settings', 'tabs', []],
     ]);
-  });
-
-  it('sends nothing once the merchant saved with usage data turned off', () => {
-    settings = { ...sharing, analytics: { enabled: '' } };
-    controls.TRACK_SETTINGS_SAVED({ changedSettings: ['analytics.enabled'] });
-
-    expect(tracked).to.deep.equal([]);
   });
 });

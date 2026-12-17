@@ -107,6 +107,12 @@ const runToEnd = (generator: StepGenerator, response: unknown) => {
   return step.value;
 };
 
+// What the server returns after a save on a site that shares usage data.
+const sharing = {
+  analytics: { enabled: '1' },
+  '3rd_party_libs': { enabled: '1' },
+};
+
 const trackedChanges = (generator: StepGenerator, response: unknown) => {
   let step = generator.next();
   while (!step.done && step.value.type !== 'TRACK_SETTINGS_SAVED') {
@@ -135,7 +141,7 @@ describe('Saving only some settings', () => {
     it('reports the given settings that changed', () => {
       const response = {
         success: true,
-        res: { data: {}, meta: { changed_settings: [] } },
+        res: { data: sharing, meta: { changed_settings: [] } },
       };
 
       expect(
@@ -239,7 +245,7 @@ describe('Saving only some settings', () => {
     });
 
     it('reports the settings that changed since the last save', () => {
-      const response = { success: true, res: { data: {}, meta: {} } };
+      const response = { success: true, res: { data: sharing, meta: {} } };
 
       expect(
         trackedChanges(settingsActions.saveSettings(), response),
@@ -247,6 +253,17 @@ describe('Saving only some settings', () => {
         'mss_super_sending.enabled',
         'subscriber_email_notification.address',
       ]);
+    });
+
+    it('reports nothing when the saved settings turn sharing off', () => {
+      const response = {
+        success: true,
+        res: { data: { ...sharing, analytics: { enabled: '' } }, meta: {} },
+      };
+
+      expect(trackedChanges(settingsActions.saveSettings(), response)).to.equal(
+        null,
+      );
     });
   });
 
