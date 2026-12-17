@@ -73,6 +73,19 @@ class LatestPosts extends AbstractBlock {
   ];
 
   /**
+   * Template blocks that print text stored with the post, its author or its terms
+   * (names, biography, image alt text). The title and the excerpt have their own filters.
+   */
+  private const POST_DATA_CORE_BLOCKS = [
+    'core/post-featured-image',
+    'core/post-author',
+    'core/post-author-name',
+    'core/post-author-biography',
+    'core/post-terms',
+    'core/avatar',
+  ];
+
+  /**
    * Image blocks core renders as a bare <figure>/<img> that email clients
    * handle poorly. We route them through the core/image renderer for
    * table-wrapped, properly sized output.
@@ -1079,6 +1092,7 @@ class LatestPosts extends AbstractBlock {
       $this->wp->addFilter('get_the_excerpt', [$this, 'removeUnregisteredShortcodes'], self::REMOVE_SHORTCODES_PRIORITY);
       $this->wp->addFilter('get_the_excerpt', [$this, 'disableShortcodes'], self::DISABLE_SHORTCODES_PRIORITY);
       $this->wp->addFilter('the_title', [$this, 'disableShortcodes'], self::DISABLE_SHORTCODES_PRIORITY);
+      $this->wp->addFilter('render_block', [$this, 'disableShortcodesInPostDataBlock'], self::DISABLE_SHORTCODES_PRIORITY, 2);
     }
     try {
       foreach ($innerBlocks as $innerBlock) {
@@ -1094,6 +1108,7 @@ class LatestPosts extends AbstractBlock {
         $this->wp->removeFilter('get_the_excerpt', [$this, 'removeUnregisteredShortcodes'], self::REMOVE_SHORTCODES_PRIORITY);
         $this->wp->removeFilter('get_the_excerpt', [$this, 'disableShortcodes'], self::DISABLE_SHORTCODES_PRIORITY);
         $this->wp->removeFilter('the_title', [$this, 'disableShortcodes'], self::DISABLE_SHORTCODES_PRIORITY);
+        $this->wp->removeFilter('render_block', [$this, 'disableShortcodesInPostDataBlock'], self::DISABLE_SHORTCODES_PRIORITY);
       }
       $this->wp->removeFilter('render_block_context', $injectContext, 1);
       $post = $previousPost; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
@@ -1133,6 +1148,16 @@ class LatestPosts extends AbstractBlock {
    */
   public function disableShortcodes($content) {
     return is_string($content) ? $this->shortcodesDisabler->disable($content) : $content;
+  }
+
+  /**
+   * @param mixed $blockContent
+   * @param mixed $parsedBlock
+   * @return mixed
+   */
+  public function disableShortcodesInPostDataBlock($blockContent, $parsedBlock) {
+    $blockName = is_array($parsedBlock) ? ($parsedBlock['blockName'] ?? null) : null;
+    return in_array($blockName, self::POST_DATA_CORE_BLOCKS, true) ? $this->disableShortcodes($blockContent) : $blockContent;
   }
 
   /**

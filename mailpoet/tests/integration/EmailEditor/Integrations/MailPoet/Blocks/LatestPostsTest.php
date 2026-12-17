@@ -770,6 +770,56 @@ class LatestPostsTest extends \MailPoetTest {
     verify(has_filter('get_the_excerpt', [$this->block, 'disableShortcodes']))->false();
   }
 
+  public function testItDisablesTagsInAuthorTermAndImageBlocks(): void {
+    $authorId = $this->tester->createWordPressUser('latest-posts-author@example.com', 'author');
+    wp_update_user([
+      'ID' => $authorId,
+      'display_name' => 'Name [subscriber:email]',
+      'description' => 'Bio [subscriber:email] <a href="https://example.com/bio?e=[subscriber:email]">Link</a>',
+    ]);
+    $postId = $this->createPostWithContent('Latest posts author fields', 'Post content', ['post_author' => $authorId]);
+    $this->postIds[] = $postId;
+    wp_set_object_terms($postId, [$this->tester->createWordPressTerm('Tag [subscriber:email]', 'post_tag')], 'post_tag');
+    [$attachmentId] = $this->createAttachment();
+    update_post_meta($attachmentId, '_wp_attachment_image_alt', 'Alt [subscriber:email]');
+    set_post_thumbnail($postId, $attachmentId);
+    $this->setCurrentEmailPostForNewsletter($this->createBlockEmailNewsletter(NewsletterEntity::TYPE_STANDARD));
+
+    $html = $this->render(['perPage' => 1], [], [
+      $this->block('core/post-featured-image'),
+      $this->block('core/post-author', ['showBio' => true]),
+      $this->block('core/post-author-name'),
+      $this->block('core/post-author-biography'),
+      $this->block('core/post-terms', ['term' => 'post_tag']),
+    ]);
+
+    foreach (['Name [', 'Bio [', 'Tag [', 'Alt [', 'https://example.com/bio?e='] as $renderedField) {
+      verify($html)->stringContainsString($renderedField);
+    }
+    verify($this->diContainer->get(Shortcodes::class)->extract($html))->false();
+    verify(PersonalizationTagLinkResolver::decodeUrl($html))->stringNotContainsString('[subscriber:');
+    verify(has_filter('render_block', [$this->block, 'disableShortcodesInPostDataBlock']))->false();
+  }
+
+  public function testItKeepsTagsWithOtherCharactersAsTextInTheRenderedEmail(): void {
+    $this->ensurePostContentBlockRegistered();
+    $this->postIds[] = $this->createPostWithContent(
+      'Tags [&#5;subscriber:email] in title',
+      '<!-- wp:paragraph --><p>Hello [&#5;subscriber:email] and [sub&#5;scriber:email]</p><!-- /wp:paragraph -->'
+    );
+    $content = '<!-- wp:mailpoet/latest-posts {"query":{"perPage":1},"displayLayout":{"columns":1}} -->'
+      . '<!-- wp:mailpoet/latest-posts-template --><!-- wp:post-title /--><!-- wp:mailpoet/post-content /--><!-- /wp:mailpoet/latest-posts-template -->'
+      . '<!-- /wp:mailpoet/latest-posts -->';
+    $newsletter = $this->createBlockEmailNewsletter(NewsletterEntity::TYPE_STANDARD, null, $content);
+
+    $rendered = $this->diContainer->get(Renderer::class)->renderAsPreview($newsletter);
+    $this->assertIsArray($rendered);
+
+    verify($rendered['html'])->stringContainsString('Hello [');
+    verify($this->diContainer->get(Shortcodes::class)->extract($rendered['html']))->false();
+    verify($this->diContainer->get(Shortcodes::class)->extract($rendered['text']))->false();
+  }
+
   public function testItRemovesUnregisteredShortcodesWithDigitNames(): void {
     $this->postIds[] = $this->createPostWithContent(
       'Latest posts digit shortcode post',
