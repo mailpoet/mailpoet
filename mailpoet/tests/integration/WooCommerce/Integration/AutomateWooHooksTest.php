@@ -4,6 +4,9 @@ namespace MailPoet\WooCommerce\Integrations;
 
 use Codeception\Stub\Expected;
 use MailPoet\Entities\SubscriberEntity;
+use MailPoet\Entities\SubscriberSegmentEntity;
+use MailPoet\Segments\SegmentsRepository;
+use MailPoet\Subscribers\SubscriberActions;
 use MailPoet\Subscribers\SubscribersRepository;
 use MailPoet\Test\DataFactories\Subscriber as SubscriberFactory;
 use MailPoet\WP\Functions as WPFunctions;
@@ -41,7 +44,7 @@ class AutomateWooHooksTest extends \MailPoetTest {
         }
         return false;
       },
-      'addAction' => Expected::exactly(3),
+      'addAction' => Expected::exactly(4),
     ]);
 
     $automateWooHooksPartialMock = $this->getMockBuilder(AutomateWooHooks::class)
@@ -51,6 +54,72 @@ class AutomateWooHooksTest extends \MailPoetTest {
     $automateWooHooksPartialMock->expects($this->once())->method('areMethodsAvailable')->willReturn(true);
 
     $automateWooHooksPartialMock->setup();
+  }
+
+  public function testSetupRegistersOptInAndTrackingConsentBeforeAutomateWooIsLoaded() {
+    // AutomateWoo loads its classes on plugins_loaded after MailPoet sets up its hooks.
+    $hooks = [];
+    $wp = $this->make(new WPFunctions, [
+      'isPluginActive' => function($name) {
+        return $name === 'automatewoo/automatewoo.php';
+      },
+      'addAction' => function($hookName) use (&$hooks) {
+        $hooks[] = $hookName;
+      },
+    ]);
+
+    $automateWooHooksPartialMock = $this->getMockBuilder(AutomateWooHooks::class)
+      ->setConstructorArgs([$this->subscribersRepository, $wp])
+      ->onlyMethods(['areMethodsAvailable'])
+      ->getMock();
+    $automateWooHooksPartialMock->method('areMethodsAvailable')->willReturn(false);
+
+    $automateWooHooksPartialMock->setup();
+
+    verify($hooks)->equals([
+      'mailpoet_subscription_confirmed',
+      'mailpoet_segment_subscribed',
+      SubscriberEntity::HOOK_SUBSCRIBER_TRACKING_CONSENT_CHANGED,
+    ]);
+  }
+
+  public function testConfirmedSubscriptionOptsInAndCreatesTheAutomateWooCustomer() {
+    $subscriber = $this->subscriberFactory->withEmail('confirmed@mailpoet.com')->create();
+    $this->subscribersRepository->method('getWooCommerceSegmentSubscriber')->willReturn($subscriber);
+
+    $this->makeHooksExpectingOptIn('confirmed@mailpoet.com')->optInConfirmedSubscriber($subscriber);
+  }
+
+  public function testConfirmedWooCommerceListOptsInAndCreatesTheAutomateWooCustomer() {
+    $segment = $this->diContainer->get(SegmentsRepository::class)->getWooCommerceSegment();
+    $subscriber = $this->subscriberFactory->withEmail('confirmed@mailpoet.com')->create();
+    $subscriber->setUnconfirmedData((string)json_encode([SubscriberActions::SEGMENTS_TO_CONFIRM => [$segment->getId()]]));
+
+    $this->makeHooksExpectingOptIn('confirmed@mailpoet.com')
+      ->maybeOptInSubscriber(new SubscriberSegmentEntity($segment, $subscriber, SubscriberEntity::STATUS_SUBSCRIBED));
+  }
+
+  public function testWooCommerceListAddedWithoutConfirmationLeavesTheOptInToAutomateWoo() {
+    // For example a checkout by somebody already subscribed: AutomateWoo asks them to confirm
+    $segment = $this->diContainer->get(SegmentsRepository::class)->getWooCommerceSegment();
+    $subscriber = $this->subscriberFactory->withEmail('not-asked@mailpoet.com')->create();
+    $hooks = $this->getMockBuilder(AutomateWooHooks::class)
+      ->setConstructorArgs([$this->subscribersRepository, $this->wp])
+      ->onlyMethods(['optInSubscriber'])
+      ->getMock();
+    $hooks->expects($this->never())->method('optInSubscriber');
+
+    $hooks->maybeOptInSubscriber(new SubscriberSegmentEntity($segment, $subscriber, SubscriberEntity::STATUS_SUBSCRIBED));
+  }
+
+  private function makeHooksExpectingOptIn(string $email): AutomateWooHooks {
+    $hooks = $this->getMockBuilder(AutomateWooHooks::class)
+      ->setConstructorArgs([$this->subscribersRepository, $this->wp])
+      ->onlyMethods(['isAutomateWooReady', 'getAutomateWooCustomer'])
+      ->getMock();
+    $hooks->method('isAutomateWooReady')->willReturn(true);
+    $hooks->expects($this->once())->method('getAutomateWooCustomer')->with($email, true)->willReturn(false);
+    return $hooks;
   }
 
   /**

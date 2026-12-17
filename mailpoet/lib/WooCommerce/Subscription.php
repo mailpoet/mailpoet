@@ -66,6 +66,9 @@ class Subscription {
   /** @var ConfirmationEmailMailer */
   private $confirmationEmailMailer;
 
+  /** @var array<string, true> Emails whose WooCommerce Customers list waits for a confirmation MailPoet sent in this request */
+  private $customersListAwaitsConfirmation = [];
+
   /** @var SubscribersRepository */
   private $subscribersRepository;
 
@@ -261,9 +264,9 @@ class Subscription {
   }
 
   public function subscribeOnCheckout($orderId, $data) {
-    $this->triggerAutomateWooOptin();
     if (empty($data['billing_email'])) {
       // no email in posted order data
+      $this->triggerAutomateWooOptin();
       return null;
     }
 
@@ -273,6 +276,7 @@ class Subscription {
 
     if (!$subscriber) {
       // no subscriber: WooCommerce sync didn't work
+      $this->triggerAutomateWooOptin();
       return null;
     }
 
@@ -290,6 +294,9 @@ class Subscription {
     $consentFieldRendered = !empty($_POST[self::CHECKOUT_OPTIN_PRESENCE_CHECK_INPUT_NAME]);
 
     $subscribed = $this->handleSubscriberOptin($subscriber, $checkoutOptin, $trackingConsent, $isNewSubscriber, $consentFieldRendered);
+    if ($this->shouldPassOptinToAutomateWoo($subscriber)) {
+      $this->triggerAutomateWooOptin();
+    }
 
     $this->subscriberTimeZoneRecorder->record(
       $subscriber,
@@ -312,6 +319,9 @@ class Subscription {
     // tracking and subscribing are two separate decisions, so a customer who
     // declines the newsletter can still allow tracking and vice versa.
     $this->applyTrackingConsent($subscriber, $trackingConsent, $isNewSubscriber, $consentFieldRendered);
+
+    // Forget an earlier opt-in handled in the same process
+    unset($this->customersListAwaitsConfirmation[$subscriber->getEmail()]);
 
     $wcSegment = $this->segmentsRepository->getWooCommerceSegment();
 
@@ -364,7 +374,10 @@ class Subscription {
       if ($segmentsToConfirm) {
         // Use the confirmation email and page of the lists waiting for confirmation
         [$confirmationEmailId, $confirmationPageId] = $this->confirmationEmailResolver->resolveFromSegments($segmentsToConfirm);
-        $this->sendConfirmationEmail($subscriber, $confirmationEmailId, $confirmationPageId);
+        $sent = $this->sendConfirmationEmail($subscriber, $confirmationEmailId, $confirmationPageId);
+        if ($sent && in_array((int)$wcSegment->getId(), $segmentIdsToConfirm, true)) {
+          $this->customersListAwaitsConfirmation[$subscriber->getEmail()] = true;
+        }
       }
 
       return true;
@@ -411,6 +424,15 @@ class Subscription {
     );
   }
 
+  /**
+   * AutomateWoo emails its own confirmation for a checkout opt-in. When MailPoet has just
+   * sent a confirmation email that covers the WooCommerce Customers list, that email stands
+   * for both, and AutomateWooHooks opts the AutomateWoo customer in once it is confirmed.
+   */
+  public function shouldPassOptinToAutomateWoo(SubscriberEntity $subscriber): bool {
+    return !isset($this->customersListAwaitsConfirmation[$subscriber->getEmail()]);
+  }
+
   private function triggerAutomateWooOptin(): void {
     if (
       !$this->isCheckoutOptinEnabled()
@@ -450,14 +472,18 @@ class Subscription {
     $subscriber->setStatus(SubscriberEntity::STATUS_UNCONFIRMED);
     $this->subscribersRepository->persist($subscriber);
     $this->subscribersRepository->flush();
-    $this->sendConfirmationEmail($subscriber);
+    if ($this->sendConfirmationEmail($subscriber)) {
+      // Confirming the subscription confirms all its lists, the WooCommerce Customers list too
+      $this->customersListAwaitsConfirmation[$subscriber->getEmail()] = true;
+    }
   }
 
-  private function sendConfirmationEmail(SubscriberEntity $subscriber, ?int $confirmationEmailId = null, ?int $confirmationPageId = null): void {
+  private function sendConfirmationEmail(SubscriberEntity $subscriber, ?int $confirmationEmailId = null, ?int $confirmationPageId = null): bool {
     try {
-      $this->confirmationEmailMailer->sendConfirmationEmailOnce($subscriber, $confirmationEmailId, $confirmationPageId, true);
+      return $this->confirmationEmailMailer->sendConfirmationEmailOnce($subscriber, $confirmationEmailId, $confirmationPageId, true);
     } catch (\Exception $e) {
       // ignore errors
+      return false;
     }
   }
 }
