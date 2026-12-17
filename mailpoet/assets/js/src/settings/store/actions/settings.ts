@@ -44,15 +44,15 @@ function* afterSave(meta: unknown, changedSettings: string[]) {
 export function* saveSettings() {
   yield { type: 'SAVE_STARTED' };
   const data = select(STORE_NAME).getSettings();
-  const changedSettings = changedSettingPaths(
-    select(STORE_NAME).getOriginalSettings(),
-    data,
-  );
 
   // trim all strings before saving
   const stringified = JSON.stringify(data);
   const parsed = JSON.parse(stringified, (_, value) =>
     typeof value === 'string' ? value.trim() : value,
+  );
+  const changedSettings = changedSettingPaths(
+    select(STORE_NAME).getOriginalSettings(),
+    parsed,
   );
 
   const { success, error, res } = yield {
@@ -76,19 +76,19 @@ export function* saveSettings() {
 export function* saveSettingPaths(paths: string[][]) {
   yield { type: 'SAVE_STARTED' };
   const settings = select(STORE_NAME).getSettings();
-  const original = select(STORE_NAME).getOriginalSettings();
-  const changedSettings = paths.flatMap((path) =>
-    changedSettingPaths(
-      get(original, path),
-      get(settings, path),
-      path.join('.'),
-    ),
-  );
   const data = {};
   paths.forEach((path) => {
     const value: unknown = get(settings, path);
     data[path.join('.')] = typeof value === 'string' ? value.trim() : value;
   });
+  const original = select(STORE_NAME).getOriginalSettings();
+  const changedSettings = paths.flatMap((path) =>
+    changedSettingPaths(
+      get(original, path),
+      data[path.join('.')],
+      path.join('.'),
+    ),
+  );
 
   const { success, error, res } = yield {
     type: 'CALL_API',
