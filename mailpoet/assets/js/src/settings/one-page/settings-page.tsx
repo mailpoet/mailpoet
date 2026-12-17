@@ -1,12 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { MailPoet } from 'mailpoet';
+import { select } from '@wordpress/data';
 import { __ } from '@wordpress/i18n';
 import { merge, cloneDeep } from 'lodash';
 import { DataForm, useFormValidity } from '@wordpress/dataviews';
 import { VisuallyHidden } from '@wordpress/ui';
 import { useAction, useSelector } from 'settings/store/hooks';
 import type { Settings } from 'settings/store/types';
+import { STORE_NAME } from 'settings/store/store-name';
+import { sharesUsageData } from 'settings/store/usage-consent';
 import { SaveButton } from 'settings/components';
 import { CardId, clickedLinkTarget, resolveHashTarget } from './navigation';
 import { editsToSettingChanges } from './form/edits';
@@ -211,6 +214,9 @@ function openedCardId(target: EventTarget): string | null {
 }
 
 function trackClick(event: MouseEvent) {
+  if (!sharesUsageData(select(STORE_NAME).getOriginalSettings())) {
+    return;
+  }
   const card = openedCardId(event.target);
   if (card) {
     MailPoet.trackEvent('Settings > card opened', { Card: card });

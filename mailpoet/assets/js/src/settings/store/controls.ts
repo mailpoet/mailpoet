@@ -3,6 +3,7 @@ import { select } from '@wordpress/data';
 import { Hooks } from 'wp-js-hooks';
 import { STORE_NAME } from './store-name';
 import { layoutName } from '../layout';
+import { sharesUsageData } from './usage-consent';
 
 export { callApi as CALL_API } from 'common/controls/call-api';
 
@@ -13,6 +14,9 @@ export function TRACK_SETTINGS_SAVED({
   changedSettings: string[];
 }) {
   const settings = select(STORE_NAME).getSettings();
+  if (!sharesUsageData(settings)) {
+    return;
+  }
   const data = {
     Layout: layoutName(),
     'Changed settings': changedSettings,
