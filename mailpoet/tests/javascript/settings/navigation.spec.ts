@@ -1,4 +1,5 @@
 import {
+  clickedLinkTarget,
   linkTarget,
   resolveHashTarget,
 } from '../../../assets/js/src/settings/one-page/navigation';
@@ -62,5 +63,29 @@ describe('settings link target', () => {
     expect(linkTarget('/')).to.equal(null);
     expect(linkTarget('/jane@example.com')).to.equal(null);
     expect(linkTarget('/constructor')).to.equal(null);
+  });
+});
+
+describe('clicked settings link target', () => {
+  const page =
+    'http://example.com/wp-admin/admin.php?page=mailpoet-settings#/sender';
+
+  it('names the card a link on the Settings page points to', () => {
+    expect(clickedLinkTarget('#/license-key', page)).to.equal('license-key');
+    expect(
+      clickedLinkTarget('admin.php?page=mailpoet-settings#/mta', page),
+    ).to.equal('mta');
+  });
+
+  it('ignores links that leave the Settings page', () => {
+    expect(
+      clickedLinkTarget('admin.php?page=mailpoet-newsletters#/sender', page),
+    ).to.equal(null);
+    expect(
+      clickedLinkTarget('https://kb.mailpoet.com/#/sender', page),
+    ).to.equal(null);
+    expect(
+      clickedLinkTarget('admin.php?page=mailpoet-settings', page),
+    ).to.equal(null);
   });
 });

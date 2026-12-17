@@ -8,12 +8,7 @@ import { VisuallyHidden } from '@wordpress/ui';
 import { useAction, useSelector } from 'settings/store/hooks';
 import type { Settings } from 'settings/store/types';
 import { SaveButton } from 'settings/components';
-import {
-  CardId,
-  HashTarget,
-  linkTarget,
-  resolveHashTarget,
-} from './navigation';
+import { CardId, clickedLinkTarget, resolveHashTarget } from './navigation';
 import { editsToSettingChanges } from './form/edits';
 import { getFields, sectionForm } from './form/build-form';
 import { initialOpenCards } from './form/open-cards';
@@ -76,7 +71,7 @@ function useSettingsContext(): SettingsContext {
 function SettingsForm({
   target,
 }: {
-  target: (HashTarget & { path: string }) | null;
+  target: ReturnType<typeof resolveHashTarget>;
 }) {
   const settings = useSelector('getSettings');
   const context = useSettingsContext();
@@ -114,9 +109,6 @@ function SettingsForm({
       return undefined;
     }
     if (target !== initialTarget.current) {
-      MailPoet.trackEvent('Settings > link followed', {
-        'Link target': linkTarget(target.path),
-      });
       // A card opens only when its isOpened setting changes, and the user may
       // have closed a linked card since. Mark the linked cards closed first;
       // the effect below opens them once that render is done.
@@ -218,10 +210,19 @@ function openedCardId(target: EventTarget): string | null {
   );
 }
 
-function trackCardOpened(event: MouseEvent) {
+function trackClick(event: MouseEvent) {
   const card = openedCardId(event.target);
   if (card) {
     MailPoet.trackEvent('Settings > card opened', { Card: card });
+  }
+  // Links in notices too, so the whole document. Redirects and the Back
+  // button change the location as well, but they aren't followed links.
+  const link =
+    event.target instanceof Element ? event.target.closest('a[href]') : null;
+  const linked =
+    link && clickedLinkTarget(link.getAttribute('href'), window.location.href);
+  if (linked) {
+    MailPoet.trackEvent('Settings > link followed', { 'Link target': linked });
   }
 }
 
@@ -230,18 +231,16 @@ export function SettingsPage() {
   const { pathname, key } = useLocation();
   const target = useMemo(() => {
     const resolved = resolveHashTarget(pathname);
-    return resolved && { ...resolved, path: pathname, linkId: key };
+    return resolved && { ...resolved, linkId: key };
   }, [pathname, key]);
-  const pageRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const page = pageRef.current;
     // Before the card handles the click, while it is still closed.
-    page?.addEventListener('click', trackCardOpened, true);
-    return () => page?.removeEventListener('click', trackCardOpened, true);
+    document.addEventListener('click', trackClick, true);
+    return () => document.removeEventListener('click', trackClick, true);
   }, []);
   return (
     <SenderProvider showModal={target?.showModal}>
-      <div className="mailpoet-settings-onepage" ref={pageRef}>
+      <div className="mailpoet-settings-onepage">
         <SettingsForm target={target} />
         <SaveButton label={__('Save changes', 'mailpoet')} snackbar />
       </div>
