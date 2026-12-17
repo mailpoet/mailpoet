@@ -44,8 +44,9 @@ class Newsletter implements CategoryInterface {
         $latestPost = (!empty($postIds)) ? $this->getLatestWPPost($postIds) : null;
         if ($latestPost) {
           // Titles are stored entity-encoded for users without unfiltered_html, so decode first and strip after so decoding never creates markup.
+          // A "<" or ">" that is left (as in "Price < $10") is encoded, so it stays text next to other content.
           $title = htmlspecialchars_decode($latestPost['post_title'], ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML401);
-          return $this->wp->wpStripAllTags($title);
+          return strtr($this->wp->wpStripAllTags($title), ['<' => '&lt;', '>' => '&gt;']);
         }
         return null;
 

@@ -243,7 +243,15 @@ class ShortcodesTest extends \MailPoetTest {
     // A '<' followed by whitespace is not mistaken for a tag start, so it survives.
     $postId = $this->createPostWithTitle('Price &lt; $10');
     $out = $this->processPostTitle($postId);
-    verify($out)->equals('Price < $10');
+    verify($out)->equals('Price &lt; $10');
+    verify($this->processPostTitle($this->createPostWithTitle('5 &gt; 3')))->same('5 &gt; 3');
+  }
+
+  public function testItShowsALessThanSignInPostTitleAsItIsInPlainText() {
+    $postId = $this->createPostWithTitle('Price &lt; $10');
+    $postMarker = '<h3 data-post-id="' . $postId . '">x</h3>';
+    $out = $this->shortcodesObject->replace('New: [newsletter:post_title]', $postMarker, null, $isPlainText = true);
+    verify($out)->same('New: Price < $10');
   }
 
   public function testItEncodesQuotesInPostTitleReplacedInsideAnAttribute() {
