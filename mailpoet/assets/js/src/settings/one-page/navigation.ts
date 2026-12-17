@@ -76,6 +76,23 @@ export function linkTarget(path: string): string | null {
   return isCardId(key) || isLegacyTab(key) ? key : null;
 }
 
+// The card or old tab a clicked link points to, when it stays on the
+// Settings page.
+export function clickedLinkTarget(
+  href: string,
+  pageUrl: string,
+): string | null {
+  const link = new URL(href, pageUrl);
+  const page = new URL(pageUrl);
+  const isSettingsPage =
+    link.origin === page.origin &&
+    link.pathname === page.pathname &&
+    link.searchParams.get('page') === page.searchParams.get('page');
+  return isSettingsPage && link.hash.startsWith('#/')
+    ? linkTarget(link.hash.slice(1))
+    : null;
+}
+
 export function resolveHashTarget(path: string): HashTarget | null {
   const [key, showModal] = splitPath(path);
   const legacyTab = isLegacyTab(key) ? LEGACY_TABS[key] : null;
