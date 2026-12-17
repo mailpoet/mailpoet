@@ -76,6 +76,14 @@ export function* saveSettings() {
 export function* saveSettingPaths(paths: string[][]) {
   yield { type: 'SAVE_STARTED' };
   const settings = select(STORE_NAME).getSettings();
+  const original = select(STORE_NAME).getOriginalSettings();
+  const changedSettings = paths.flatMap((path) =>
+    changedSettingPaths(
+      get(original, path),
+      get(settings, path),
+      path.join('.'),
+    ),
+  );
   const data = {};
   paths.forEach((path) => {
     const value: unknown = get(settings, path);
@@ -91,10 +99,7 @@ export function* saveSettingPaths(paths: string[][]) {
   if (!success) {
     return { type: 'SAVE_FAILED', error };
   }
-  yield* afterSave(
-    res.meta,
-    paths.map((path) => path.join('.')),
-  );
+  yield* afterSave(res.meta, changedSettings);
   // The server can change other settings too, e.g. the sender when MSS is activated
   const changedPaths = (res.meta.changed_settings as string[]).map((name) =>
     name.split('.'),

@@ -51,10 +51,12 @@ const clearModuleCache = () => {
 const storeSettings = {
   mss_super_sending: { enabled: '1' },
   subscriber_email_notification: { address: 'not-an-email' },
+  tracking: { level: 'full' },
 };
 const savedSettings = {
   mss_super_sending: { enabled: '' },
   subscriber_email_notification: { address: '' },
+  tracking: { level: 'full' },
 };
 
 let originalModuleLoad: ModuleLoader;
@@ -127,7 +129,7 @@ describe('Saving only some settings', () => {
   after(clearModuleCache);
 
   describe('saveSettingPaths', () => {
-    it('reports only the given settings as changed', () => {
+    it('reports the given settings that changed', () => {
       const response = {
         success: true,
         res: { data: {}, meta: { changed_settings: [] } },
@@ -135,7 +137,10 @@ describe('Saving only some settings', () => {
 
       expect(
         trackedChanges(
-          settingsActions.saveSettingPaths([['mss_super_sending', 'enabled']]),
+          settingsActions.saveSettingPaths([
+            ['mss_super_sending', 'enabled'],
+            ['tracking', 'level'],
+          ]),
           response,
         ),
       ).to.deep.equal(['mss_super_sending.enabled']);
