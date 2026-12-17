@@ -77,6 +77,10 @@ describe('clicked settings link target', () => {
     ).to.equal('mta');
   });
 
+  it('ignores a link it cannot read', () => {
+    expect(clickedLinkTarget('//', page)).to.equal(null);
+  });
+
   it('ignores links that leave the Settings page', () => {
     expect(
       clickedLinkTarget('admin.php?page=mailpoet-newsletters#/sender', page),
