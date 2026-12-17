@@ -1,4 +1,7 @@
-import { resolveHashTarget } from '../../../assets/js/src/settings/one-page/navigation';
+import {
+  linkTarget,
+  resolveHashTarget,
+} from '../../../assets/js/src/settings/one-page/navigation';
 
 describe('settings hash navigation', () => {
   it('opens the license key card for the old key activation tab', () => {
@@ -48,5 +51,16 @@ describe('settings hash navigation', () => {
 
   it('ignores names inherited by every object, such as constructor', () => {
     expect(resolveHashTarget('/constructor')).to.equal(null);
+  });
+});
+
+describe('settings link target', () => {
+  it('names the card or old tab a link points to, and nothing else', () => {
+    expect(linkTarget('/sender')).to.equal('sender');
+    expect(linkTarget('/mta')).to.equal('mta');
+    expect(linkTarget('/basics/some-modal')).to.equal('basics');
+    expect(linkTarget('/')).to.equal(null);
+    expect(linkTarget('/jane@example.com')).to.equal(null);
+    expect(linkTarget('/constructor')).to.equal(null);
   });
 });

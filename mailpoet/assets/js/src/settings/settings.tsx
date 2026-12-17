@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { __ } from '@wordpress/i18n';
 import { MailPoet } from 'mailpoet';
 import { GlobalNotices } from 'notices/global-notices';
@@ -21,6 +22,8 @@ import {
 import { useSelector } from './store/hooks';
 import { SendingMethodConfirmationModal } from './components/sending-method-confirmation-modal';
 import { OnePageSettings } from './one-page/one-page-settings';
+import { linkTarget } from './one-page/navigation';
+import { isOnePageLayout, layoutName } from './layout';
 
 const isOnSendWithPage = window.location.href.includes('/mta');
 
@@ -85,9 +88,13 @@ function TabbedSettings() {
 
 export function Settings() {
   const isSaving = useSelector('isSaving');
-  const isOnePage = MailPoet.FeaturesController.isSupported(
-    MailPoet.FeaturesController.FEATURE_SETTINGS_ONE_PAGE,
-  );
+  const isOnePage = isOnePageLayout();
+  useEffect(() => {
+    MailPoet.trackEvent('Settings > page viewed', {
+      Layout: layoutName(),
+      'Link target': linkTarget(window.location.hash.slice(1)),
+    });
+  }, []);
   return (
     <>
       {/* The one-page layout has its own header with the logo. */}
