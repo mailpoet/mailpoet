@@ -82,7 +82,13 @@ export function clickedLinkTarget(
   href: string,
   pageUrl: string,
 ): string | null {
-  const link = new URL(href, pageUrl);
+  let link: URL;
+  try {
+    link = new URL(href, pageUrl);
+  } catch {
+    // A link with an address the browser can't read, e.g. from another plugin.
+    return null;
+  }
   const page = new URL(pageUrl);
   const isSettingsPage =
     link.origin === page.origin &&
