@@ -286,6 +286,20 @@ class CreateNewsletterDraftAbilityTest extends \MailPoetTest {
     verify($this->getPostContent($result))->stringContainsString("One<br><a href=\"https://example.com/a\nb\">two<br>three</a><br>four</pre>");
   }
 
+  public function testCodeInPreformattedAndTableBlocksKeepsTextThatLooksLikeTags(): void {
+    $result = $this->createDraft([
+      'subject' => 'Code',
+      'blocks' => [
+        ['type' => 'preformatted', 'text' => "List<int> a;\nif (a <b) {}\n<span>x</span>"],
+        ['type' => 'table', 'rows' => [['Map<K, V>', '<b>y</b>']]],
+      ],
+    ]);
+
+    $content = $this->getPostContent($result);
+    verify($content)->stringContainsString('List&lt;int&gt; a;<br>if (a &lt;b) {}<br>x</pre>');
+    verify($content)->stringContainsString('<td>Map&lt;K, V&gt;</td><td>y</td>');
+  }
+
   public function testItRejectsFormattingAndSpacesWithoutText(): void {
     $result = $this->execute([
       'subject' => 'No text',
