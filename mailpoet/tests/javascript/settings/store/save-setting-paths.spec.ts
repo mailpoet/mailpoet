@@ -52,11 +52,14 @@ const storeSettings = {
   mss_super_sending: { enabled: '1' },
   subscriber_email_notification: { address: 'not-an-email' },
   tracking: { level: 'full' },
+  // Saved trimmed, so it doesn't change.
+  sender: { name: ' Alice ' },
 };
 const savedSettings = {
   mss_super_sending: { enabled: '' },
   subscriber_email_notification: { address: '' },
   tracking: { level: 'full' },
+  sender: { name: 'Alice' },
 };
 
 let originalModuleLoad: ModuleLoader;
@@ -140,6 +143,7 @@ describe('Saving only some settings', () => {
           settingsActions.saveSettingPaths([
             ['mss_super_sending', 'enabled'],
             ['tracking', 'level'],
+            ['sender', 'name'],
           ]),
           response,
         ),
