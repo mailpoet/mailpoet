@@ -2,4 +2,4 @@
 
 # Description
 
-Handling of special characters in post content and titles in emails
+Handling of special characters in post content, titles, author details and tags in emails
