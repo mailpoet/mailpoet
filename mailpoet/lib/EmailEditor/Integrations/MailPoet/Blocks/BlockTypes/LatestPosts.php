@@ -72,18 +72,8 @@ class LatestPosts extends AbstractBlock {
     'core/read-more',
   ];
 
-  /**
-   * Template blocks that print text stored with the post, its author or its terms
-   * (names, biography, image alt text). The title and the excerpt have their own filters.
-   */
-  private const POST_DATA_CORE_BLOCKS = [
-    'core/post-featured-image',
-    'core/post-author',
-    'core/post-author-name',
-    'core/post-author-biography',
-    'core/post-terms',
-    'core/avatar',
-  ];
+  /** Author fields the core author and avatar blocks print, as get_the_author_{field} filters. */
+  private const AUTHOR_FIELDS = ['display_name', 'description', 'user_description'];
 
   /**
    * Image blocks core renders as a bare <figure>/<img> that email clients
@@ -1092,7 +1082,15 @@ class LatestPosts extends AbstractBlock {
       $this->wp->addFilter('get_the_excerpt', [$this, 'removeUnregisteredShortcodes'], self::REMOVE_SHORTCODES_PRIORITY);
       $this->wp->addFilter('get_the_excerpt', [$this, 'disableShortcodes'], self::DISABLE_SHORTCODES_PRIORITY);
       $this->wp->addFilter('the_title', [$this, 'disableShortcodes'], self::DISABLE_SHORTCODES_PRIORITY);
-      $this->wp->addFilter('render_block', [$this, 'disableShortcodesInPostDataBlock'], self::DISABLE_SHORTCODES_PRIORITY, 2);
+      // The data, not the block output: a block also prints text the email author typed, with their own tags.
+      foreach (self::AUTHOR_FIELDS as $field) {
+        $this->wp->addFilter('get_the_author_' . $field, [$this, 'disableShortcodes'], self::DISABLE_SHORTCODES_PRIORITY);
+      }
+      $this->wp->addFilter('get_the_terms', [$this, 'disableShortcodesInTermNames'], self::DISABLE_SHORTCODES_PRIORITY);
+      $this->wp->addFilter('term_link', [$this, 'disableShortcodesInUrl'], self::DISABLE_SHORTCODES_PRIORITY);
+      $this->wp->addFilter('wp_get_attachment_image_attributes', [$this, 'disableShortcodesInImageAlt'], self::DISABLE_SHORTCODES_PRIORITY);
+      // This block has no text from the email author, and it can print an image copied from the post content.
+      $this->wp->addFilter('render_block_core/post-featured-image', [$this, 'disableShortcodes'], self::DISABLE_SHORTCODES_PRIORITY);
     }
     try {
       foreach ($innerBlocks as $innerBlock) {
@@ -1108,7 +1106,13 @@ class LatestPosts extends AbstractBlock {
         $this->wp->removeFilter('get_the_excerpt', [$this, 'removeUnregisteredShortcodes'], self::REMOVE_SHORTCODES_PRIORITY);
         $this->wp->removeFilter('get_the_excerpt', [$this, 'disableShortcodes'], self::DISABLE_SHORTCODES_PRIORITY);
         $this->wp->removeFilter('the_title', [$this, 'disableShortcodes'], self::DISABLE_SHORTCODES_PRIORITY);
-        $this->wp->removeFilter('render_block', [$this, 'disableShortcodesInPostDataBlock'], self::DISABLE_SHORTCODES_PRIORITY);
+        foreach (self::AUTHOR_FIELDS as $field) {
+          $this->wp->removeFilter('get_the_author_' . $field, [$this, 'disableShortcodes'], self::DISABLE_SHORTCODES_PRIORITY);
+        }
+        $this->wp->removeFilter('get_the_terms', [$this, 'disableShortcodesInTermNames'], self::DISABLE_SHORTCODES_PRIORITY);
+        $this->wp->removeFilter('term_link', [$this, 'disableShortcodesInUrl'], self::DISABLE_SHORTCODES_PRIORITY);
+        $this->wp->removeFilter('wp_get_attachment_image_attributes', [$this, 'disableShortcodesInImageAlt'], self::DISABLE_SHORTCODES_PRIORITY);
+        $this->wp->removeFilter('render_block_core/post-featured-image', [$this, 'disableShortcodes'], self::DISABLE_SHORTCODES_PRIORITY);
       }
       $this->wp->removeFilter('render_block_context', $injectContext, 1);
       $post = $previousPost; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
@@ -1151,13 +1155,39 @@ class LatestPosts extends AbstractBlock {
   }
 
   /**
-   * @param mixed $blockContent
-   * @param mixed $parsedBlock
+   * @param mixed $terms
    * @return mixed
    */
-  public function disableShortcodesInPostDataBlock($blockContent, $parsedBlock) {
-    $blockName = is_array($parsedBlock) ? ($parsedBlock['blockName'] ?? null) : null;
-    return in_array($blockName, self::POST_DATA_CORE_BLOCKS, true) ? $this->disableShortcodes($blockContent) : $blockContent;
+  public function disableShortcodesInTermNames($terms) {
+    if (!is_array($terms)) {
+      return $terms;
+    }
+    foreach ($terms as $key => $term) {
+      if ($term instanceof \WP_Term) {
+        $terms[$key] = clone $term;
+        $terms[$key]->name = $this->shortcodesDisabler->disable($term->name);
+      }
+    }
+    return $terms;
+  }
+
+  /**
+   * @param mixed $url
+   * @return mixed
+   */
+  public function disableShortcodesInUrl($url) {
+    return is_string($url) ? $this->shortcodesDisabler->disableInText($url) : $url;
+  }
+
+  /**
+   * @param mixed $attributes
+   * @return mixed
+   */
+  public function disableShortcodesInImageAlt($attributes) {
+    if (is_array($attributes) && isset($attributes['alt']) && is_string($attributes['alt'])) {
+      $attributes['alt'] = $this->shortcodesDisabler->disableInText($attributes['alt']);
+    }
+    return $attributes;
   }
 
   /**

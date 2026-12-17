@@ -779,7 +779,8 @@ class LatestPostsTest extends \MailPoetTest {
     ]);
     $postId = $this->createPostWithContent('Latest posts author fields', 'Post content', ['post_author' => $authorId]);
     $this->postIds[] = $postId;
-    wp_set_object_terms($postId, [$this->tester->createWordPressTerm('Tag [subscriber:email]', 'post_tag')], 'post_tag');
+    $termId = $this->tester->createWordPressTerm('Tag [subscriber:email]', 'post_tag', ['slug' => '%5Bsubscriber%3Aemail%5D']);
+    wp_set_object_terms($postId, [$termId], 'post_tag');
     [$attachmentId] = $this->createAttachment();
     update_post_meta($attachmentId, '_wp_attachment_image_alt', 'Alt [subscriber:email]');
     set_post_thumbnail($postId, $attachmentId);
@@ -788,6 +789,7 @@ class LatestPostsTest extends \MailPoetTest {
     $html = $this->render(['perPage' => 1], [], [
       $this->block('core/post-featured-image'),
       $this->block('core/post-author', ['showBio' => true]),
+      $this->block('core/avatar'),
       $this->block('core/post-author-name'),
       $this->block('core/post-author-biography'),
       $this->block('core/post-terms', ['term' => 'post_tag']),
@@ -798,7 +800,41 @@ class LatestPostsTest extends \MailPoetTest {
     }
     verify($this->diContainer->get(Shortcodes::class)->extract($html))->false();
     verify(PersonalizationTagLinkResolver::decodeUrl($html))->stringNotContainsString('[subscriber:');
-    verify(has_filter('render_block', [$this->block, 'disableShortcodesInPostDataBlock']))->false();
+    foreach (['get_the_author_display_name', 'get_the_author_description', 'get_the_terms', 'term_link', 'wp_get_attachment_image_attributes', 'render_block'] as $hook) {
+      verify($this->hasBlockFilter($hook))->false();
+    }
+  }
+
+  public function testItDisablesTagsInAnImageTakenFromPostContent(): void {
+    $content = '<p>Text</p><img src="https://example.com/p.png?e=[mailpoet/subscriber-email]" alt="Alt [subscriber:email]">';
+    $this->postIds[] = $this->createPostWithContent('Latest posts first image', $content);
+    $this->setCurrentEmailPostForNewsletter($this->createBlockEmailNewsletter(NewsletterEntity::TYPE_STANDARD));
+
+    $html = $this->render(['perPage' => 1], [], [
+      $this->block('core/post-featured-image', ['useFirstImageFromPost' => true]),
+    ]);
+
+    verify($html)->stringContainsString('https://example.com/p.png');
+    verify($html)->stringContainsString('Alt [');
+    verify($this->diContainer->get(Shortcodes::class)->extract($html))->false();
+    verify(PersonalizationTagLinkResolver::decodeUrl($html))->stringNotContainsString('[mailpoet/');
+  }
+
+  public function testItKeepsTheEmailAuthorsTagsInAuthorAndTermBlocks(): void {
+    $tag = '<!--[mailpoet/subscriber-firstname]-->';
+    $authorId = $this->tester->createWordPressUser('latest-posts-own-tags@example.com', 'author');
+    $postId = $this->createPostWithContent('Latest posts own tags', 'Post content', ['post_author' => $authorId]);
+    $this->postIds[] = $postId;
+    wp_set_object_terms($postId, [$this->tester->createWordPressTerm('Own tags term', 'post_tag')], 'post_tag');
+    $this->setCurrentEmailPostForNewsletter($this->createBlockEmailNewsletter(NewsletterEntity::TYPE_STANDARD));
+
+    $html = $this->render(['perPage' => 1], [], [
+      $this->block('core/post-author', ['byline' => 'Byline ' . $tag]),
+      $this->block('core/post-terms', ['term' => 'post_tag', 'prefix' => 'Prefix ' . $tag]),
+    ]);
+
+    verify($html)->stringContainsString('Byline ' . $tag);
+    verify($html)->stringContainsString('Prefix ' . $tag);
   }
 
   public function testItKeepsTagsWithOtherCharactersAsTextInTheRenderedEmail(): void {
@@ -1282,6 +1318,18 @@ class LatestPostsTest extends \MailPoetTest {
     ];
 
     return $this->block->renderEmail('', $parsedBlock, null);
+  }
+
+  private function hasBlockFilter(string $hook): bool {
+    global $wp_filter;
+    foreach ($wp_filter[$hook]->callbacks ?? [] as $callbacks) {
+      foreach ($callbacks as $callback) {
+        if (is_array($callback['function']) && $callback['function'][0] === $this->block) {
+          return true;
+        }
+      }
+    }
+    return false;
   }
 
   /**
