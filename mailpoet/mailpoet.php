@@ -13,8 +13,8 @@
  * License: GPLv3
  * License URI: https://www.gnu.org/licenses/gpl-3.0.html
  *
- * WC requires at least: 11.2
- * WC tested up to: 11.3
+ * WC requires at least: 11.3
+ * WC tested up to: 11.4
  *
  * @package WordPress
  * @author MailPoet
@@ -30,7 +30,7 @@ $mailpoetPlugin = [
 ];
 
 const MAILPOET_MINIMUM_REQUIRED_WP_VERSION = '7.1'; // L-1 version, not the latest
-const MAILPOET_MINIMUM_REQUIRED_WOOCOMMERCE_VERSION = '11.2'; // L-1 version, not the latest
+const MAILPOET_MINIMUM_REQUIRED_WOOCOMMERCE_VERSION = '11.3'; // L-1 version, not the latest
 const MAILPOET_MINIMUM_REQUIRED_PHP_VERSION = '7.4';
 const MAILPOET_RECOMMENDED_PHP_VERSION = '8.5';
 
