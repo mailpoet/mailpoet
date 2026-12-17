@@ -447,6 +447,12 @@ class Hooks {
       [$this->wpSegment, 'synchronizeUser'],
       1
     );
+    // A user created in Network Admin loses the site's role after set_user_role synced them
+    $this->wp->addAction(
+      'wpmu_new_user',
+      [$this->wpSegment, 'synchronizeUser'],
+      6
+    );
 
     // Warn on the delete-user confirmation screen that the subscriber is kept.
     $this->wpUserDeleteNotice->setupHooks();
