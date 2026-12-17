@@ -2,9 +2,10 @@ import { select } from '@wordpress/data';
 import { get, has, isEqual, unionWith } from 'lodash';
 
 import { STORE_NAME } from 'settings/store/store-name';
-import { Action, ReEngagement } from 'settings/store/types';
+import { Action, ReEngagement, Settings } from 'settings/store/types';
 import { normalizeSettings } from 'settings/store/normalize-settings';
 import { changedSettingPaths } from 'settings/store/changed-setting-paths';
+import { sharesUsageData } from 'settings/store/usage-consent';
 import { updateKeyActivationState } from './key-activation';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -30,8 +31,11 @@ export function setReEngagement(value: ReEngagement): Action {
   return { type: 'SET_RE_ENGAGEMENT_NOTICE', value };
 }
 
-function* afterSave(meta: unknown, changedSettings: string[]) {
-  yield { type: 'TRACK_SETTINGS_SAVED', changedSettings };
+function* afterSave(meta: unknown, saved: unknown, changedSettings: string[]) {
+  // The saved settings, not the page, say whether usage data is shared.
+  if (sharesUsageData(saved as Settings)) {
+    yield { type: 'TRACK_SETTINGS_SAVED', changedSettings };
+  }
   yield { type: 'REFRESH_HELD_CAMPAIGNS' };
   yield updateKeyActivationState({
     congratulatoryMssEmailSentTo: null,
@@ -65,7 +69,7 @@ export function* saveSettings() {
     return { type: 'SAVE_FAILED', error };
   }
   yield setSettings(res.data);
-  yield* afterSave(res.meta, changedSettings);
+  yield* afterSave(res.meta, res.data, changedSettings);
   return { type: 'FULL_SAVE_DONE' };
 }
 
@@ -99,7 +103,7 @@ export function* saveSettingPaths(paths: string[][]) {
   if (!success) {
     return { type: 'SAVE_FAILED', error };
   }
-  yield* afterSave(res.meta, changedSettings);
+  yield* afterSave(res.meta, res.data, changedSettings);
   // The server can change other settings too, e.g. the sender when MSS is activated
   const changedPaths = (res.meta.changed_settings as string[]).map((name) =>
     name.split('.'),
