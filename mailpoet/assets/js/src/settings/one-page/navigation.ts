@@ -60,14 +60,25 @@ function isCardId(value: string): value is CardId {
   return (CARD_IDS as readonly string[]).includes(value);
 }
 
-export function resolveHashTarget(path: string): HashTarget | null {
-  const [key, showModal] = (path.startsWith('/') ? path.slice(1) : path).split(
-    '/',
-  );
+function isLegacyTab(key: string): boolean {
   // Only the tabs listed here, not names every object has, like "constructor".
-  const legacyTab = Object.prototype.hasOwnProperty.call(LEGACY_TABS, key)
-    ? LEGACY_TABS[key]
-    : null;
+  return Object.keys(LEGACY_TABS).includes(key);
+}
+
+function splitPath(path: string): string[] {
+  return (path.startsWith('/') ? path.slice(1) : path).split('/');
+}
+
+// The card or old tab a link points to, for usage data. Anything else in the
+// URL is left out.
+export function linkTarget(path: string): string | null {
+  const [key] = splitPath(path);
+  return isCardId(key) || isLegacyTab(key) ? key : null;
+}
+
+export function resolveHashTarget(path: string): HashTarget | null {
+  const [key, showModal] = splitPath(path);
+  const legacyTab = isLegacyTab(key) ? LEGACY_TABS[key] : null;
   const open = legacyTab ?? (isCardId(key) ? [key] : null);
   if (!open) {
     return null;

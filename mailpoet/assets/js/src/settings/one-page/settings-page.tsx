@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
+import { MailPoet } from 'mailpoet';
 import { __ } from '@wordpress/i18n';
 import { merge, cloneDeep } from 'lodash';
 import { DataForm, useFormValidity } from '@wordpress/dataviews';
@@ -7,7 +8,12 @@ import { VisuallyHidden } from '@wordpress/ui';
 import { useAction, useSelector } from 'settings/store/hooks';
 import type { Settings } from 'settings/store/types';
 import { SaveButton } from 'settings/components';
-import { CardId, resolveHashTarget } from './navigation';
+import {
+  CardId,
+  HashTarget,
+  linkTarget,
+  resolveHashTarget,
+} from './navigation';
 import { editsToSettingChanges } from './form/edits';
 import { getFields, sectionForm } from './form/build-form';
 import { initialOpenCards } from './form/open-cards';
@@ -70,7 +76,7 @@ function useSettingsContext(): SettingsContext {
 function SettingsForm({
   target,
 }: {
-  target: ReturnType<typeof resolveHashTarget>;
+  target: (HashTarget & { path: string }) | null;
 }) {
   const settings = useSelector('getSettings');
   const context = useSettingsContext();
@@ -108,6 +114,9 @@ function SettingsForm({
       return undefined;
     }
     if (target !== initialTarget.current) {
+      MailPoet.trackEvent('Settings > link followed', {
+        'Link target': linkTarget(target.path),
+      });
       // A card opens only when its isOpened setting changes, and the user may
       // have closed a linked card since. Mark the linked cards closed first;
       // the effect below opens them once that render is done.
@@ -196,16 +205,43 @@ function SettingsForm({
   );
 }
 
+// DataForm doesn't report when a card opens, so read it from the click on
+// the card header, which toggles the card.
+function openedCardId(target: EventTarget): string | null {
+  const header =
+    target instanceof Element ? target.closest('[aria-expanded]') : null;
+  if (header?.getAttribute('aria-expanded') !== 'false') {
+    return null;
+  }
+  return (
+    header.querySelector('[data-card-id]')?.getAttribute('data-card-id') ?? null
+  );
+}
+
+function trackCardOpened(event: MouseEvent) {
+  const card = openedCardId(event.target);
+  if (card) {
+    MailPoet.trackEvent('Settings > card opened', { Card: card });
+  }
+}
+
 export function SettingsPage() {
   // The key changes on every link click, also to the page already open.
   const { pathname, key } = useLocation();
   const target = useMemo(() => {
     const resolved = resolveHashTarget(pathname);
-    return resolved && { ...resolved, linkId: key };
+    return resolved && { ...resolved, path: pathname, linkId: key };
   }, [pathname, key]);
+  const pageRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const page = pageRef.current;
+    // Before the card handles the click, while it is still closed.
+    page?.addEventListener('click', trackCardOpened, true);
+    return () => page?.removeEventListener('click', trackCardOpened, true);
+  }, []);
   return (
     <SenderProvider showModal={target?.showModal}>
-      <div className="mailpoet-settings-onepage">
+      <div className="mailpoet-settings-onepage" ref={pageRef}>
         <SettingsForm target={target} />
         <SaveButton label={__('Save changes', 'mailpoet')} snackbar />
       </div>
