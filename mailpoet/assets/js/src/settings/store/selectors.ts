@@ -11,6 +11,10 @@ export function getSettings(state: State): Settings {
   return state.data;
 }
 
+export function getOriginalSettings(state: State): Settings {
+  return state.originalData;
+}
+
 export function isSaving(state: State): boolean {
   return state.save.inProgress;
 }

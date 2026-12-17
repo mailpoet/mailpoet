@@ -2,13 +2,20 @@ import { MailPoet } from 'mailpoet';
 import { select } from '@wordpress/data';
 import { Hooks } from 'wp-js-hooks';
 import { STORE_NAME } from './store-name';
+import { layoutName } from '../layout';
 
 export { callApi as CALL_API } from 'common/controls/call-api';
 
 // eslint-disable-next-line @typescript-eslint/naming-convention
-export function TRACK_SETTINGS_SAVED() {
+export function TRACK_SETTINGS_SAVED({
+  changedSettings,
+}: {
+  changedSettings: string[];
+}) {
   const settings = select(STORE_NAME).getSettings();
   const data = {
+    Layout: layoutName(),
+    'Changed settings': changedSettings,
     'Sending method type': settings.mta_group || null,
     'Sending frequency (emails)':
       settings.mta_group !== 'mailpoet' &&
