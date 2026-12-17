@@ -247,6 +247,14 @@ class ShortcodesTest extends \MailPoetTest {
     verify($this->processPostTitle($this->createPostWithTitle('5 &gt; 3')))->same('5 &gt; 3');
   }
 
+  public function testItKeepsATagInPostTitleAsText() {
+    $postId = $this->createPostWithTitle('Hello [subscriber:email]');
+    verify($this->processPostTitle($postId))->same("Hello [\u{2060}subscriber:email]");
+    $postMarker = '<h3 data-post-id="' . $postId . '">x</h3>';
+    $subject = $this->shortcodesObject->replace('New: [newsletter:post_title]', $postMarker, null, $isPlainText = true);
+    verify($this->shortcodesObject->replace($subject, $postMarker, null, $isPlainText = true))->same($subject);
+  }
+
   public function testItShowsALessThanSignInPostTitleAsItIsInPlainText() {
     $postId = $this->createPostWithTitle('Price &lt; $10');
     $postMarker = '<h3 data-post-id="' . $postId . '">x</h3>';
@@ -398,7 +406,7 @@ class ShortcodesTest extends \MailPoetTest {
   public function testItDoesNotReplaceShortcodesInsideAValueAlreadyReplacedInAnAttribute() {
     $postId = $this->createPostWithTitle('Sale [newsletter:post_title]"');
     $out = $this->replaceWithPostTitle($postId, '<img alt="[newsletter:post_title]" />');
-    verify($out)->equals('<img alt="Sale [newsletter:post_title]&quot;" />');
+    verify($out)->equals("<img alt=\"Sale [\u{2060}newsletter:post_title]&quot;\" />");
   }
 
   public function testItKeepsLinkShortcodeUrlUnchangedInsideAnAttribute() {
