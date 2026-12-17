@@ -127,6 +127,9 @@ class NewsletterDraftBlocks {
   /** @var Shortcodes */
   private $shortcodes;
 
+  /** @var array<string, mixed>|null */
+  private $htmlTagNames = null;
+
   public function __construct(
     WPFunctions $wp,
     Shortcodes $shortcodes
@@ -639,7 +642,7 @@ class NewsletterDraftBlocks {
    */
   private function buildPreformatted(array $block, array $colors, bool &$removed) {
     // Spaces at the start of a line are part of preformatted text, so they're kept.
-    $text = $this->sanitizeInlineHtml($this->stringField($block, 'text'), $removed, self::PREFORMATTED_HTML, false);
+    $text = $this->sanitizeInlineHtml($this->stringField($block, 'text'), $removed, self::PREFORMATTED_HTML, false, true);
     $errors = $this->validateText($text, null);
     if ($errors) {
       return $errors;
@@ -664,7 +667,7 @@ class NewsletterDraftBlocks {
       $cells = [];
       foreach (is_array($row) ? $row : [] as $cell) {
         // An empty cell is fine, the editor makes them too.
-        $cells[] = $this->sanitizeInlineHtml(is_string($cell) ? $cell : '', $removed);
+        $cells[] = $this->sanitizeInlineHtml(is_string($cell) ? $cell : '', $removed, self::PARAGRAPH_HTML, true, true);
       }
       $rows[] = $cells;
     }
@@ -674,7 +677,7 @@ class NewsletterDraftBlocks {
       return [__('rows needs at least one row besides the header and footer.', 'mailpoet')];
     }
     // An empty caption is the same as none, as in the editor.
-    $caption = $this->sanitizeInlineHtml($this->stringField($block, 'caption'), $removed);
+    $caption = $this->sanitizeInlineHtml($this->stringField($block, 'caption'), $removed, self::PARAGRAPH_HTML, true, true);
     $html = $header === null ? '' : '<thead>' . $this->tableRow($header, 'th') . '</thead>';
     $html .= '<tbody>' . implode('', array_map(function (array $cells): string {
       return $this->tableRow($cells, 'td');
@@ -778,14 +781,43 @@ class NewsletterDraftBlocks {
     return isset($block['align']) ? ['has-text-align-' . $this->stringField($block, 'align')] : [];
   }
 
-  /** @param array<string, array<string, bool>> $allowedHtml */
-  private function sanitizeInlineHtml(string $text, bool &$removed, array $allowedHtml = self::PARAGRAPH_HTML, bool $trim = true): string {
-    $html = $this->sanitize($text, function (string $text) use ($allowedHtml): string {
+  /**
+   * @param array<string, array<string, bool>> $allowedHtml
+   * @param bool $keepCode keep text that looks like a tag but isn't HTML, such as List<int> in code
+   */
+  private function sanitizeInlineHtml(
+    string $text,
+    bool &$removed,
+    array $allowedHtml = self::PARAGRAPH_HTML,
+    bool $trim = true,
+    bool $keepCode = false
+  ): string {
+    $html = $this->sanitize($text, function (string $text) use ($allowedHtml, $keepCode): string {
+      if ($keepCode) {
+        $text = $this->encodeLessThanOutsideTags($text);
+      }
       // Unbalanced tags would make the editor offer block recovery.
       return $this->wp->forceBalanceTags($this->wp->wpKses($text, $allowedHtml, self::PARAGRAPH_LINK_PROTOCOLS));
     }, $removed, $trim);
     // So would tags with no text, such as the <strong></strong> left around a removed tag.
     return trim($this->wp->wpStripAllTags($html)) === '' ? '' : $html;
+  }
+
+  /**
+   * wp_kses() removes anything that looks like a tag, so it would turn List<int> into List.
+   * This encodes every "<" that doesn't start an HTML tag, so it stays as text. Other HTML tags
+   * are still removed by wp_kses(). The regular expression matches "<", an optional "/", and
+   * a tag name followed by a space, "/" or ">", if there is one.
+   */
+  private function encodeLessThanOutsideTags(string $text): string {
+    if ($this->htmlTagNames === null) {
+      $this->htmlTagNames = array_change_key_case((array)$this->wp->wpKsesAllowedHtml('post'));
+    }
+    return (string)preg_replace_callback('/<(\/?[a-zA-Z][a-zA-Z0-9]*[\s\/>])?/', function (array $found): string {
+      $tag = $found[1] ?? '';
+      $name = strtolower(rtrim(ltrim($tag, '/'), "/> \t\r\n\f\v"));
+      return $tag !== '' && isset($this->htmlTagNames[$name]) ? $found[0] : '&lt;' . $tag;
+    }, $text);
   }
 
   /** @return string[] */
