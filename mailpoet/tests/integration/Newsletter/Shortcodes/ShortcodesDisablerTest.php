@@ -38,6 +38,39 @@ class ShortcodesDisablerTest extends \MailPoetTest {
     $this->assertNoTags(strip_tags($html));
   }
 
+  /**
+   * @dataProvider tagsWithOtherCharactersInTheName
+   */
+  public function testItDisablesTagsWithOtherCharactersInTheName(string $html): void {
+    verify(substr_count($this->disabler->disable($html), "[\u{2060}"))->same(1);
+  }
+
+  public static function tagsWithOtherCharactersInTheName(): array {
+    return [
+      'after the bracket' => ['<p>Hello [&#5;subscriber:email]</p>'],
+      'inside the name' => ['<p>Hello [sub&#5;scriber:email]</p>'],
+      'zero width non-joiner' => ['<p>Hello [&#8204;subscriber:email]</p>'],
+      'in an attribute' => ['<img src="https://example.com/a.png" alt="[&#5;mailpoet/subscriber-email]">'],
+      'split by markup' => ['<p>Hello [&#5;sub<span>scriber:email]</span></p>'],
+      'in a textarea' => ['<textarea>[&#5;subscriber:email]</textarea>'],
+    ];
+  }
+
+  public function testItDisablesTagsThatJoinWhenALinkIsWritten(): void {
+    $html = $this->disabler->disable('<a href="https://example.com/?x=[a/b]&amp;e=[mail{poet/subscriber-email]">Link</a>');
+    $this->assertNoTags($html);
+    verify($this->disabler->disable($html))->same($html);
+  }
+
+  public function testItKeepsEncodedBracketsThatAreNotTags(): void {
+    $html = '<a href="https://example.com/?filters=%5B%7B%22k%22%3A%22v%22%7D%5D&amp;tags%5B%5D=a&amp;next=https%3A%2F%2Fexample.com%2F">Link</a>';
+    verify($this->disabler->disable($html))->same($html);
+
+    $withTag = $this->disabler->disable('<a href="https://example.com/?tags%5B%5D=a&amp;u=https://example.com&amp;e=[subscriber:email]">Link</a>');
+    $this->assertNoTags($withTag);
+    verify($withTag)->stringContainsString('?tags%5B%5D=a&');
+  }
+
   public function testItRemovesCommentsWithTags(): void {
     $html = $this->disabler->disable('<p>A<!--[mailpoet/subscriber-email]-->B<!-- note --></p>');
     verify($html)->same('<p>AB<!-- note --></p>');
