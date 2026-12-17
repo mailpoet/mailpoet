@@ -60,6 +60,32 @@ class ShortcodesDisablerTest extends \MailPoetTest {
     $html = $this->disabler->disable('<a href="https://example.com/?x=[a/b]&amp;e=[mail{poet/subscriber-email]">Link</a>');
     $this->assertNoTags($html);
     verify($this->disabler->disable($html))->same($html);
+    verify(substr_count($html, "\u{2060}") + substr_count($html, '%E2%81%A0'))->same(2);
+  }
+
+  public function testItKeepsTheEncodingOfALinkWithAnEncodedTagName(): void {
+    $html = $this->disabler->disable(
+      '<a href="https://example.com/?p=%5B%C3%A9t%C3%A9/2024%5D&amp;t=a%2Bb%26c">Link</a>'
+      . '<a href="https://example.com/?q=%5Bsubscriber%3Aemail%5D&amp;u=c%26d">Link</a>'
+    );
+    $this->assertNoTags($html);
+    verify($html)->stringContainsString('t=a%2Bb%26c');
+    verify($html)->stringContainsString('u=c%26d');
+  }
+
+  public function testItDisablesATagAfterAVeryLongName(): void {
+    $text = $this->withPcreSettings(['pcre.jit' => '0'], function () {
+      return $this->disabler->disableInText('[' . str_repeat('a', 1100000) . ' and [sub');
+    });
+    verify(substr($text, -7))->same("[\u{2060}sub");
+  }
+
+  public function testItDisablesTagsWhenMatchingFails(): void {
+    $html = $this->withPcreSettings(['pcre.jit' => '0', 'pcre.backtrack_limit' => '1'], function () {
+      return $this->disabler->disableInText('Hello [subscriber:email]')
+        . $this->disabler->disable('<p>Hello [subscriber:email]</p><a href="https://example.com/?e=%5Bsubscriber:email%5D">Link</a>');
+    });
+    $this->assertNoTags($html);
   }
 
   public function testItKeepsEncodedBracketsThatAreNotTags(): void {
@@ -112,6 +138,24 @@ class ShortcodesDisablerTest extends \MailPoetTest {
   public function testItChangesNothingTheSecondTime(): void {
     $html = $this->disabler->disable('<p>[subscriber:email]</p><a href="https://example.com/?e=[subscriber:email]">Link</a>');
     verify($this->disabler->disable($html))->same($html);
+  }
+
+  /**
+   * @param array<string, string> $settings
+   * @param callable(): string $callback
+   */
+  private function withPcreSettings(array $settings, callable $callback): string {
+    $previous = [];
+    foreach ($settings as $name => $value) {
+      $previous[$name] = ini_set($name, $value); // phpcs:ignore WordPress.PHP.IniSet.Risky
+    }
+    try {
+      return $callback();
+    } finally {
+      foreach ($previous as $name => $value) {
+        ini_set($name, (string)$value); // phpcs:ignore WordPress.PHP.IniSet.Risky
+      }
+    }
   }
 
   private function assertNoTags(string $html): void {
