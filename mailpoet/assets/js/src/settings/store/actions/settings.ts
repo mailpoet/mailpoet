@@ -4,6 +4,7 @@ import { get, has, isEqual, unionWith } from 'lodash';
 import { STORE_NAME } from 'settings/store/store-name';
 import { Action, ReEngagement } from 'settings/store/types';
 import { normalizeSettings } from 'settings/store/normalize-settings';
+import { changedSettingPaths } from 'settings/store/changed-setting-paths';
 import { updateKeyActivationState } from './key-activation';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -29,8 +30,8 @@ export function setReEngagement(value: ReEngagement): Action {
   return { type: 'SET_RE_ENGAGEMENT_NOTICE', value };
 }
 
-function* afterSave(meta: unknown) {
-  yield { type: 'TRACK_SETTINGS_SAVED' };
+function* afterSave(meta: unknown, changedSettings: string[]) {
+  yield { type: 'TRACK_SETTINGS_SAVED', changedSettings };
   yield { type: 'REFRESH_HELD_CAMPAIGNS' };
   yield updateKeyActivationState({
     congratulatoryMssEmailSentTo: null,
@@ -43,6 +44,10 @@ function* afterSave(meta: unknown) {
 export function* saveSettings() {
   yield { type: 'SAVE_STARTED' };
   const data = select(STORE_NAME).getSettings();
+  const changedSettings = changedSettingPaths(
+    select(STORE_NAME).getOriginalSettings(),
+    data,
+  );
 
   // trim all strings before saving
   const stringified = JSON.stringify(data);
@@ -60,7 +65,7 @@ export function* saveSettings() {
     return { type: 'SAVE_FAILED', error };
   }
   yield setSettings(res.data);
-  yield* afterSave(res.meta);
+  yield* afterSave(res.meta, changedSettings);
   return { type: 'FULL_SAVE_DONE' };
 }
 
@@ -86,7 +91,10 @@ export function* saveSettingPaths(paths: string[][]) {
   if (!success) {
     return { type: 'SAVE_FAILED', error };
   }
-  yield* afterSave(res.meta);
+  yield* afterSave(
+    res.meta,
+    paths.map((path) => path.join('.')),
+  );
   // The server can change other settings too, e.g. the sender when MSS is activated
   const changedPaths = (res.meta.changed_settings as string[]).map((name) =>
     name.split('.'),

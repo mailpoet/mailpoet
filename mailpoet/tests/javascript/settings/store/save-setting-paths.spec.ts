@@ -52,6 +52,10 @@ const storeSettings = {
   mss_super_sending: { enabled: '1' },
   subscriber_email_notification: { address: 'not-an-email' },
 };
+const savedSettings = {
+  mss_super_sending: { enabled: '' },
+  subscriber_email_notification: { address: '' },
+};
 
 let originalModuleLoad: ModuleLoader;
 let settingsActions: ActionsModule;
@@ -67,7 +71,12 @@ const installModuleMocks = () => {
     isMain: boolean,
   ) {
     if (request === '@wordpress/data') {
-      return { select: () => ({ getSettings: () => storeSettings }) };
+      return {
+        select: () => ({
+          getSettings: () => storeSettings,
+          getOriginalSettings: () => savedSettings,
+        }),
+      };
     }
     if (request === 'common') {
       return { t: (key: string) => key, isTruthy: () => true };
@@ -93,6 +102,14 @@ const runToEnd = (generator: StepGenerator, response: unknown) => {
   return step.value;
 };
 
+const trackedChanges = (generator: StepGenerator, response: unknown) => {
+  let step = generator.next();
+  while (!step.done && step.value.type !== 'TRACK_SETTINGS_SAVED') {
+    step = generator.next(step.value.type === 'CALL_API' ? response : null);
+  }
+  return step.done ? null : step.value.changedSettings;
+};
+
 describe('Saving only some settings', () => {
   before(() => {
     clearModuleCache();
@@ -110,6 +127,20 @@ describe('Saving only some settings', () => {
   after(clearModuleCache);
 
   describe('saveSettingPaths', () => {
+    it('reports only the given settings as changed', () => {
+      const response = {
+        success: true,
+        res: { data: {}, meta: { changed_settings: [] } },
+      };
+
+      expect(
+        trackedChanges(
+          settingsActions.saveSettingPaths([['mss_super_sending', 'enabled']]),
+          response,
+        ),
+      ).to.deep.equal(['mss_super_sending.enabled']);
+    });
+
     it('posts only the given settings', () => {
       const generator = settingsActions.saveSettingPaths([
         ['mss_super_sending', 'enabled'],
@@ -196,6 +227,17 @@ describe('Saving only some settings', () => {
       expect(runToEnd(settingsActions.saveSettings(), response)).to.deep.equal({
         type: 'FULL_SAVE_DONE',
       });
+    });
+
+    it('reports the settings that changed since the last save', () => {
+      const response = { success: true, res: { data: {}, meta: {} } };
+
+      expect(
+        trackedChanges(settingsActions.saveSettings(), response),
+      ).to.deep.equal([
+        'mss_super_sending.enabled',
+        'subscriber_email_notification.address',
+      ]);
     });
   });
 

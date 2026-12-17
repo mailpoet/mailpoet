@@ -39,7 +39,12 @@ const installModuleMocks = () => {
     isMain: boolean,
   ) {
     if (request === '@wordpress/data') {
-      return { select: () => ({ getSettings: () => settings }) };
+      return {
+        select: () => ({
+          getSettings: () => settings,
+          getOriginalSettings: () => settings,
+        }),
+      };
     }
     if (request === 'mailpoet') {
       return { MailPoet: { trackEvent: () => undefined } };
