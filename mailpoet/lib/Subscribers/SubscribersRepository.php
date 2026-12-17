@@ -53,6 +53,9 @@ class SubscribersRepository extends Repository {
   /** @var TransientCache */
   private $transientCache;
 
+  /** @var WPUserSiteMembership */
+  private $wpUserSiteMembership;
+
   public function __construct(
     EntityManager $entityManager,
     SubscriberChangesNotifier $changesNotifier,
@@ -60,7 +63,8 @@ class SubscribersRepository extends Repository {
     SegmentsRepository $segmentsRepository,
     SegmentsCountRecalculator $segmentsCountRecalculator,
     WPUserSubscriberLink $wpUserSubscriberLink,
-    TransientCache $transientCache
+    TransientCache $transientCache,
+    WPUserSiteMembership $wpUserSiteMembership
   ) {
     $this->wp = $wp;
     parent::__construct($entityManager);
@@ -69,6 +73,7 @@ class SubscribersRepository extends Repository {
     $this->segmentsCountRecalculator = $segmentsCountRecalculator;
     $this->wpUserSubscriberLink = $wpUserSubscriberLink;
     $this->transientCache = $transientCache;
+    $this->wpUserSiteMembership = $wpUserSiteMembership;
   }
 
   protected function getEntityClassName() {
@@ -1221,9 +1226,13 @@ class SubscribersRepository extends Repository {
     $subscriberSegmentsTable = $this->entityManager->getClassMetadata(SubscriberSegmentEntity::class)->getTableName();
     $segmentsTable = $this->entityManager->getClassMetadata(SegmentEntity::class)->getTableName();
     $deletedAt = $this->getCurrentDateTime()->format('Y-m-d H:i:s');
+    // On multisite, a user of other sites only counts as gone for this site
+    $notSiteMember = $this->wpUserSiteMembership->getNonMemberCondition('s.wp_user_id');
+    $userGone = $notSiteMember === '' ? 'u.id IS NULL' : "(u.id IS NULL OR {$notSiteMember})";
+    $siteMemberParams = $this->wpUserSiteMembership->getParams();
 
     $affectedIds = [];
-    $this->entityManager->wrapInTransaction(function () use ($segmentId, $subscribersTable, $subscriberSegmentsTable, $segmentsTable, $deletedAt, $wpdb, &$affectedIds): void {
+    $this->entityManager->wrapInTransaction(function () use ($segmentId, $subscribersTable, $subscriberSegmentsTable, $segmentsTable, $deletedAt, $wpdb, $userGone, $siteMemberParams, &$affectedIds): void {
       // Hard-delete broken subscribers in the WP-Users segment when they have no
       // email, or when they have no WP user ID and no other list to belong to.
       $brokenCondition = "ss.segment_id = :segmentId
@@ -1282,7 +1291,7 @@ class SubscribersRepository extends Repository {
          WHERE s.deleted_at IS NULL
            AND s.is_woocommerce_user = 0
            AND s.wp_user_id IS NOT NULL
-           AND u.id IS NULL
+           AND {$userGone}
            AND EXISTS (
              SELECT 1 FROM {$subscriberSegmentsTable} ss_wp
              WHERE ss_wp.subscriber_id = s.id AND ss_wp.segment_id = :segmentId
@@ -1299,7 +1308,7 @@ class SubscribersRepository extends Repository {
           'unconfirmed' => SubscriberEntity::STATUS_UNCONFIRMED,
           'wpType' => SegmentEntity::TYPE_WP_USERS,
           'deletedAt' => $deletedAt,
-        ],
+        ] + $siteMemberParams,
         [
           'segmentId' => ParameterType::INTEGER,
           'unconfirmed' => ParameterType::STRING,
@@ -1319,9 +1328,9 @@ class SubscribersRepository extends Repository {
          INNER JOIN {$subscribersTable} s ON s.id = ss.subscriber_id
          LEFT JOIN {$wpdb->users} u ON u.id = s.wp_user_id
          WHERE ss.segment_id = :segmentId
-           AND (s.wp_user_id IS NULL OR u.id IS NULL)
+           AND (s.wp_user_id IS NULL OR {$userGone})
            AND ss.status = :status",
-        ['segmentId' => $segmentId, 'status' => $subscribedStatus],
+        ['segmentId' => $segmentId, 'status' => $subscribedStatus] + $siteMemberParams,
         ['segmentId' => ParameterType::INTEGER, 'status' => ParameterType::STRING]
       )->fetchFirstColumn();
       $affectedIds = array_map(fn($id): int => is_numeric($id) ? (int)$id : 0, $rows);
@@ -1333,8 +1342,8 @@ class SubscribersRepository extends Repository {
          INNER JOIN {$subscribersTable} s ON s.id = ss.subscriber_id
          LEFT JOIN {$wpdb->users} u ON u.id = s.wp_user_id
          WHERE ss.segment_id = :segmentId
-           AND (s.wp_user_id IS NULL OR u.id IS NULL)",
-        ['segmentId' => $segmentId],
+           AND (s.wp_user_id IS NULL OR {$userGone})",
+        ['segmentId' => $segmentId] + $siteMemberParams,
         ['segmentId' => ParameterType::INTEGER]
       );
 
@@ -1343,8 +1352,8 @@ class SubscribersRepository extends Repository {
         "UPDATE {$subscribersTable} s
          LEFT JOIN {$wpdb->users} u ON u.id = s.wp_user_id
          SET s.wp_user_id = NULL, s.source = :source
-         WHERE s.wp_user_id IS NOT NULL AND u.id IS NULL",
-        ['source' => Source::WORDPRESS_USER_DELETED],
+         WHERE s.wp_user_id IS NOT NULL AND {$userGone}",
+        ['source' => Source::WORDPRESS_USER_DELETED] + $siteMemberParams,
         ['source' => ParameterType::STRING]
       );
     });
