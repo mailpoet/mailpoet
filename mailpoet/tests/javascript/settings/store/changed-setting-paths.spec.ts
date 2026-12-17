@@ -8,11 +8,13 @@ describe('changed setting paths', () => {
           sender: { name: 'Jane', address: 'jane@example.com' },
           tracking: { level: 'full' },
           subscribe: { on_comment: { segments: ['1'] } },
+          woocommerce: { segments: ['2'] },
         },
         {
           sender: { name: 'Joe', address: 'jane@example.com' },
           tracking: { level: 'full' },
           subscribe: { on_comment: { segments: ['1', '3'] } },
+          woocommerce: { segments: ['2'] },
         },
       ),
     ).to.deep.equal(['sender.name', 'subscribe.on_comment.segments']);
