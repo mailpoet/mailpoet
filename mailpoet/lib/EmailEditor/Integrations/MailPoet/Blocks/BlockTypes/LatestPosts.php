@@ -1176,7 +1176,12 @@ class LatestPosts extends AbstractBlock {
    * @return mixed
    */
   public function disableShortcodesInUrl($url) {
-    return is_string($url) ? $this->shortcodesDisabler->disableInText($url) : $url;
+    if (!is_string($url)) {
+      return $url;
+    }
+    // An IPv6 host is left out: it is written as "[2001:db8::1]".
+    $hostEnd = preg_match('~^(?:[a-z][a-z0-9+.\-]*:)?//\[[0-9a-f:.]+\](?=[:/?#]|$)~i', $url, $matches) ? strlen($matches[0]) : 0;
+    return substr($url, 0, $hostEnd) . $this->shortcodesDisabler->disableInText(substr($url, $hostEnd));
   }
 
   /**
