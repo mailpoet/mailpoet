@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { __ } from '@wordpress/i18n';
 import { MailPoet } from 'mailpoet';
 import { GlobalNotices } from 'notices/global-notices';
@@ -89,12 +89,14 @@ function TabbedSettings() {
 export function Settings() {
   const isSaving = useSelector('isSaving');
   const isOnePage = isOnePageLayout();
+  // Read before the tabs redirect an empty hash to the first tab.
+  const [initialHash] = useState(() => window.location.hash);
   useEffect(() => {
     MailPoet.trackEvent('Settings > page viewed', {
       Layout: layoutName(),
-      'Link target': linkTarget(window.location.hash.slice(1)),
+      'Link target': linkTarget(initialHash.slice(1)),
     });
-  }, []);
+  }, [initialHash]);
   return (
     <>
       {/* The one-page layout has its own header with the logo. */}
