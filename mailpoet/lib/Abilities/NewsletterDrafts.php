@@ -4,6 +4,7 @@ namespace MailPoet\Abilities;
 
 use MailPoet\Entities\NewsletterEntity;
 use MailPoet\Newsletter\NewslettersRepository;
+use MailPoet\Newsletter\Options\NewsletterOptionsRepository;
 use MailPoet\Segments\SegmentsRepository;
 use MailPoet\Segments\SegmentsSimpleListRepository;
 use MailPoet\Segments\WooCommerce;
@@ -34,6 +35,8 @@ class NewsletterDrafts {
   /** @var NewslettersRepository */
   private $newslettersRepository;
 
+  private NewsletterOptionsRepository $newsletterOptionsRepository;
+
   /** @var WPFunctions */
   private $wp;
 
@@ -43,6 +46,7 @@ class NewsletterDrafts {
     SegmentsRepository $segmentsRepository,
     WooCommerce $wooCommerceSegment,
     NewslettersRepository $newslettersRepository,
+    NewsletterOptionsRepository $newsletterOptionsRepository,
     WPFunctions $wp
   ) {
     $this->draftBlocks = $draftBlocks;
@@ -50,6 +54,7 @@ class NewsletterDrafts {
     $this->segmentsRepository = $segmentsRepository;
     $this->wooCommerceSegment = $wooCommerceSegment;
     $this->newslettersRepository = $newslettersRepository;
+    $this->newsletterOptionsRepository = $newsletterOptionsRepository;
     $this->wp = $wp;
   }
 
@@ -77,6 +82,10 @@ class NewsletterDrafts {
     $newsletter = $this->newslettersRepository->findOneById($id);
     if ($newsletter) {
       $this->newslettersRepository->refresh($newsletter);
+      // Refreshing the newsletter doesn't refresh options that are already loaded.
+      foreach ($newsletter->getOptions() as $option) {
+        $this->newsletterOptionsRepository->refresh($option);
+      }
       $postId = (int)$newsletter->getWpPostId();
       $this->wp->wpCacheDelete($postId, 'posts');
       $this->wp->wpCacheDelete($postId, 'post_meta');
