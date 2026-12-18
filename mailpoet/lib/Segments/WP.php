@@ -382,7 +382,7 @@ class WP {
   /**
    * Takes a user who doesn't belong to this site off the WP Users list, with the same rules as the
    * bulk cleanup. The account still exists, so the subscriber keeps its status, other lists and
-   * WooCommerce flag. Only a subscriber the sync made, on no other list, goes to the trash.
+   * WooCommerce flag. Only a subscriber the sync made, on no other list and not a customer, goes to the trash.
    */
   private function releaseFromSite(SubscriberEntity $subscriber): void {
     $wpSegment = $this->segmentsRepository->getWPUsersSegment();
