@@ -6,6 +6,7 @@ use MailPoet\Entities\NewsletterEntity;
 use MailPoet\Newsletter\NewsletterLock;
 use MailPoet\Newsletter\NewsletterSaveController;
 use MailPoet\Newsletter\NewslettersRepository;
+use MailPoet\Newsletter\Options\NewsletterOptionsRepository;
 use MailPoet\Newsletter\Sending\SendingQueuesRepository;
 use MailPoet\Test\DataFactories\Newsletter;
 use MailPoet\Test\DataFactories\Segment;
@@ -433,14 +434,20 @@ https://www.youtube.com/watch?v=dQw4w9WgXcQ
     $wpdb->update($newslettersTable, ['status' => NewsletterEntity::STATUS_SCHEDULED], ['id' => $scheduled['id']]);
     $content = str_replace('Inside', 'Edited by a person', $this->getPostContent($edited['wp_post_id']));
     $wpdb->update($wpdb->posts, ['post_content' => $content], ['ID' => $edited['wp_post_id']]);
+    $toLists = $this->createDraft();
+    $optionsTable = $this->diContainer->get(NewsletterOptionsRepository::class)->getTableName();
+    $wpdb->update($optionsTable, ['value' => '0'], ['newsletter_id' => $toLists['id'], 'value' => '1']);
 
     $scheduledResult = $this->update($scheduled['id'], ['version' => $scheduled['version'], 'subject' => 'Changed']);
     $editedResult = $this->update($edited['id'], ['version' => $edited['version'], 'subject' => 'Changed']);
+    $toListsResult = $this->update($toLists['id'], ['version' => $toLists['version'], 'subject' => 'Changed']);
 
     $this->assertInstanceOf(\WP_Error::class, $scheduledResult);
     verify($scheduledResult->get_error_code())->equals('mailpoet_draft_not_editable');
     $this->assertInstanceOf(\WP_Error::class, $editedResult);
     verify($editedResult->get_error_code())->equals('mailpoet_draft_changed');
+    $this->assertInstanceOf(\WP_Error::class, $toListsResult);
+    verify($toListsResult->get_error_code())->equals('mailpoet_draft_changed');
   }
 
   public function testUpdateHoldsTheNewsletterLockWhileItSaves(): void {

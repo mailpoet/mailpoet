@@ -7,6 +7,7 @@ use MailPoet\Abilities\NewsletterDrafts;
 use MailPoet\Entities\NewsletterEntity;
 use MailPoet\Entities\SegmentEntity;
 use MailPoet\Newsletter\NewslettersRepository;
+use MailPoet\Newsletter\Options\NewsletterOptionsRepository;
 use MailPoet\Segments\SegmentsRepository;
 use MailPoet\Segments\SegmentsSimpleListRepository;
 use MailPoet\Segments\WooCommerce;
@@ -161,6 +162,7 @@ class NewsletterDraftOptionsAbilityTest extends \MailPoetTest {
       $this->diContainer->get(SegmentsRepository::class),
       $this->make(WooCommerce::class, ['getNewsletterSegmentTypes' => SegmentEntity::NON_WOO_RELATED_TYPES]),
       $this->diContainer->get(NewslettersRepository::class),
+      $this->diContainer->get(NewsletterOptionsRepository::class),
       $this->diContainer->get(WPFunctions::class)
     );
 
