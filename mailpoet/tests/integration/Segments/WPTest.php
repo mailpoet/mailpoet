@@ -2168,6 +2168,20 @@ class WPTest extends \MailPoetTest {
     }
   }
 
+  public function testSyncAddsUserWithDuplicateRoleRowsOnce(): void {
+    global $wpdb;
+    $id = $this->insertUser();
+    add_user_meta($id, $wpdb->get_blog_prefix() . 'capabilities', ['subscriber' => true]);
+
+    $this->wpSegment->synchronizeUsers();
+    $this->entityManager->clear();
+
+    $subscribers = $this->subscribersRepository->findBy(['email' => $this->getUser($id)['user_email']]);
+    verify($subscribers)->arrayCount(1);
+    verify($subscribers[0]->getWpUserId())->equals($id);
+    verify($subscribers[0]->getSource())->equals(Source::WORDPRESS_USER);
+  }
+
   public function testSyncDoesNotLinkSubscriberToUserOfAnotherSite(): void {
     $otherSiteUserId = $this->insertUser();
     $this->moveUserToAnotherSite($otherSiteUserId);
