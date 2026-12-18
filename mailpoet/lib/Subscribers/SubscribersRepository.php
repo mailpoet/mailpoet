@@ -1229,7 +1229,7 @@ class SubscribersRepository extends Repository {
     // On multisite, a user who belongs only to other sites is unlinked here too
     $notSiteMember = $this->wpUserSiteMembership->getNonMemberCondition('s.wp_user_id');
     $userGone = $notSiteMember === '' ? 'u.id IS NULL' : "(u.id IS NULL OR {$notSiteMember})";
-    // Only a deleted user's subscriber loses its own source, as in WP::releaseSubscriber()
+    // Only a deleted user's subscriber loses its own source, as in WP::releaseFromSite()
     $detachedSource = $notSiteMember === '' ? ':source' : 'IF(u.id IS NULL, :source, s.source)';
     $siteMemberParams = $this->wpUserSiteMembership->getParams();
 

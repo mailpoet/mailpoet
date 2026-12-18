@@ -2271,6 +2271,60 @@ class WPTest extends \MailPoetTest {
     verify($this->isOnWpUsersList($subscriber))->equals(!is_multisite());
   }
 
+  public function testSynchronizeUserTrashesSubscriberItMadeForUserOfAnotherSite(): void {
+    $id = $this->insertUser();
+    $this->wpSegment->synchronizeUsers();
+    $subscriber = $this->subscribersRepository->findOneBy(['wpUserId' => $id]);
+    $this->assertInstanceOf(SubscriberEntity::class, $subscriber);
+    $subscriber->setStatus(SubscriberEntity::STATUS_SUBSCRIBED);
+    $this->subscribersRepository->flush();
+    $this->moveUserToAnotherSite($id);
+
+    $this->wpSegment->synchronizeUser($id);
+    $this->entityManager->clear();
+
+    $subscriber = $this->subscribersRepository->findOneById($subscriber->getId());
+    $this->assertInstanceOf(SubscriberEntity::class, $subscriber);
+    verify($subscriber->getStatus())->equals(SubscriberEntity::STATUS_SUBSCRIBED);
+    if (is_multisite()) {
+      verify($subscriber->getWpUserId())->null();
+      verify($subscriber->getDeletedAt())->notNull();
+      verify($subscriber->getSource())->equals(Source::WORDPRESS_USER_DELETED);
+      verify($this->isOnWpUsersList($subscriber))->false();
+    } else {
+      verify($subscriber->getWpUserId())->equals($id);
+      verify($subscriber->getDeletedAt())->null();
+    }
+  }
+
+  public function testSynchronizeUserLeavesTrashedSubscriberOfUserOfAnotherSiteInTheTrash(): void {
+    global $wpdb;
+    $id = $this->insertUser();
+    $this->wpSegment->synchronizeUsers();
+    $subscriber = $this->subscribersRepository->findOneBy(['wpUserId' => $id]);
+    $this->assertInstanceOf(SubscriberEntity::class, $subscriber);
+    $subscriber->setDeletedAt(Carbon::now()->subDay());
+    $this->subscribersRepository->flush();
+    $this->moveUserToAnotherSite($id);
+
+    $this->wpSegment->synchronizeUser($id);
+    $this->entityManager->clear();
+
+    $subscriber = $this->subscribersRepository->findOneById($subscriber->getId());
+    $this->assertInstanceOf(SubscriberEntity::class, $subscriber);
+    verify($subscriber->getDeletedAt())->notNull();
+    verify($subscriber->getSource())->equals(Source::WORDPRESS_USER);
+
+    add_user_meta($id, $wpdb->get_blog_prefix() . 'capabilities', ['subscriber' => true]);
+    $this->wpSegment->synchronizeUser($id);
+    $this->entityManager->clear();
+
+    $subscriber = $this->subscribersRepository->findOneById($subscriber->getId());
+    $this->assertInstanceOf(SubscriberEntity::class, $subscriber);
+    verify($subscriber->getDeletedAt())->notNull();
+    verify($subscriber->getWpUserId())->equals($id);
+  }
+
   public function testSyncLeavesTrashedSubscriberOfUserOfAnotherSiteInTheTrash(): void {
     global $wpdb;
     $id = $this->insertUser();
