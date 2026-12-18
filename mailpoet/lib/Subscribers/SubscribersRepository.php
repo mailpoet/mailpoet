@@ -1320,15 +1320,14 @@ class SubscribersRepository extends Repository {
       );
 
       if ($notSiteMember !== '') {
-        // A subscriber the sync created for a user of other sites goes to the trash when it has no list of its own.
-        // Its status stays, as in WP::releaseSubscriber().
+        // A subscriber the sync created for a user of other sites goes to the trash when it has no list of its own,
+        // with its status kept. One already in the trash may be an admin's choice, so it keeps its source.
         $this->entityManager->getConnection()->executeStatement(
           "UPDATE {$subscribersTable} s
            INNER JOIN {$wpdb->users} u ON u.id = s.wp_user_id
            SET s.source = :deletedSource,
              s.deleted_at = IF(
-               s.deleted_at IS NULL
-                 AND s.is_woocommerce_user = 0
+               s.is_woocommerce_user = 0
                  AND NOT EXISTS (
                    SELECT 1 FROM {$subscriberSegmentsTable} ss_other
                    INNER JOIN {$segmentsTable} seg ON seg.id = ss_other.segment_id
@@ -1339,7 +1338,7 @@ class SubscribersRepository extends Repository {
                :deletedAt,
                s.deleted_at
              )
-           WHERE s.source = :wpUserSource AND {$notSiteMember}",
+           WHERE s.source = :wpUserSource AND s.deleted_at IS NULL AND {$notSiteMember}",
           [
             'deletedSource' => Source::WORDPRESS_USER_DELETED,
             'wpUserSource' => Source::WORDPRESS_USER,

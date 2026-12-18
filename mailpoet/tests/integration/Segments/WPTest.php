@@ -2244,6 +2244,61 @@ class WPTest extends \MailPoetTest {
     verify($this->isOnWpUsersList($subscriber))->true();
   }
 
+  public function testSynchronizeUserKeepsWooCommerceListOfUserOfAnotherSite(): void {
+    $id = $this->insertUser();
+    $this->wpSegment->synchronizeUsers();
+    $subscriber = $this->subscribersRepository->findOneBy(['wpUserId' => $id]);
+    $this->assertInstanceOf(SubscriberEntity::class, $subscriber);
+    $subscriber->setIsWoocommerceUser(true);
+    $this->subscribersRepository->flush();
+    $wooSegment = $this->segmentsRepository->getWooCommerceSegment();
+    $this->diContainer->get(SubscriberSegmentRepository::class)->subscribeToSegments($subscriber, [$wooSegment]);
+    $this->moveUserToAnotherSite($id);
+
+    $this->wpSegment->synchronizeUser($id);
+    $this->entityManager->clear();
+
+    $subscriber = $this->subscribersRepository->findOneById($subscriber->getId());
+    $this->assertInstanceOf(SubscriberEntity::class, $subscriber);
+    verify($subscriber->getIsWoocommerceUser())->true();
+    verify($subscriber->getDeletedAt())->null();
+    $isOnWooList = $this->entityManager->getRepository(SubscriberSegmentEntity::class)->findOneBy([
+      'subscriber' => $subscriber,
+      'segment' => $this->segmentsRepository->getWooCommerceSegment(),
+    ]) instanceof SubscriberSegmentEntity;
+    verify($isOnWooList)->true();
+    verify($subscriber->getWpUserId())->equals(is_multisite() ? null : $id);
+    verify($this->isOnWpUsersList($subscriber))->equals(!is_multisite());
+  }
+
+  public function testSyncLeavesTrashedSubscriberOfUserOfAnotherSiteInTheTrash(): void {
+    global $wpdb;
+    $id = $this->insertUser();
+    $this->wpSegment->synchronizeUsers();
+    $subscriber = $this->subscribersRepository->findOneBy(['wpUserId' => $id]);
+    $this->assertInstanceOf(SubscriberEntity::class, $subscriber);
+    $subscriber->setDeletedAt(Carbon::now()->subDay());
+    $this->subscribersRepository->flush();
+    $this->moveUserToAnotherSite($id);
+
+    $this->wpSegment->synchronizeUsers();
+    $this->entityManager->clear();
+
+    $subscriber = $this->subscribersRepository->findOneById($subscriber->getId());
+    $this->assertInstanceOf(SubscriberEntity::class, $subscriber);
+    verify($subscriber->getDeletedAt())->notNull();
+    verify($subscriber->getSource())->equals(Source::WORDPRESS_USER);
+
+    add_user_meta($id, $wpdb->get_blog_prefix() . 'capabilities', ['subscriber' => true]);
+    $this->wpSegment->synchronizeUsers();
+    $this->entityManager->clear();
+
+    $subscriber = $this->subscribersRepository->findOneById($subscriber->getId());
+    $this->assertInstanceOf(SubscriberEntity::class, $subscriber);
+    verify($subscriber->getDeletedAt())->notNull();
+    verify($subscriber->getWpUserId())->equals($id);
+  }
+
   public function testSyncKeepsSourceAndStatusOfOwnSubscriberLinkedToUserOfAnotherSite(): void {
     $id = $this->insertUser();
     $subscriber = $this->subscriberFactory
