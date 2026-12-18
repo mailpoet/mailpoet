@@ -2244,6 +2244,35 @@ class WPTest extends \MailPoetTest {
     verify($this->isOnWpUsersList($subscriber))->true();
   }
 
+  public function testSyncMarksLinkUnconfirmedWhenReturningUserTakesEmailOfDeletedUsersSubscriber(): void {
+    global $wpdb;
+    $returningUserId = $this->insertUser();
+    $deletedUserId = $this->insertUser();
+    $this->wpSegment->synchronizeUsers();
+    $deletedUserSubscriber = $this->subscribersRepository->findOneBy(['wpUserId' => $deletedUserId]);
+    $this->assertInstanceOf(SubscriberEntity::class, $deletedUserSubscriber);
+    $takenEmail = $deletedUserSubscriber->getEmail();
+
+    $this->moveUserToAnotherSite($returningUserId);
+    $this->connection->executeStatement("DELETE FROM {$wpdb->usermeta} WHERE user_id = :id", ['id' => $deletedUserId]);
+    $this->connection->executeStatement("DELETE FROM {$wpdb->users} WHERE ID = :id", ['id' => $deletedUserId]);
+    $this->wpSegment->synchronizeUsers();
+
+    $this->updateWPUserEmail($returningUserId, $takenEmail);
+    add_user_meta($returningUserId, $wpdb->get_blog_prefix() . 'capabilities', ['subscriber' => true]);
+    $this->wpSegment->synchronizeUsers();
+    $this->entityManager->clear();
+
+    $subscriber = $this->subscribersRepository->findOneById($deletedUserSubscriber->getId());
+    $this->assertInstanceOf(SubscriberEntity::class, $subscriber);
+    if (is_multisite()) {
+      verify($subscriber->getWpUserId())->equals($returningUserId);
+      verify($this->wpUserSubscriberLink->isUnconfirmed($returningUserId))->true();
+    } else {
+      verify($subscriber->getWpUserId())->null();
+    }
+  }
+
   public function testSynchronizeUserKeepsWooCommerceListOfUserOfAnotherSite(): void {
     $id = $this->insertUser();
     $this->wpSegment->synchronizeUsers();
