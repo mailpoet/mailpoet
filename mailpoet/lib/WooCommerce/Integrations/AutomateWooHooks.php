@@ -39,10 +39,10 @@ class AutomateWooHooks {
   }
 
   /**
-   * Separate from areMethodsAvailable() on purpose: that one gates the existing status
-   * sync, and tightening it would silently switch off working behaviour on an older
-   * AutomateWoo. An AutomateWoo without the companion change simply does not get consent
-   * forwarding, while its status sync keeps working.
+   * Separate from areMethodsAvailable() on purpose: that one gates the opt-in after a
+   * confirmation, and tightening it would silently switch the opt-in off on an older
+   * AutomateWoo. An AutomateWoo without the tracking methods simply does not get consent
+   * forwarding.
    */
   public function areTrackingMethodsAvailable(): bool {
     // method_exists checks guard older AutomateWoo versions that may not ship these methods, even though current stubs declare them.
@@ -141,7 +141,19 @@ class AutomateWooHooks {
       return;
     }
 
-    $automateWooCustomer = $this->getAutomateWooCustomer($subscriber->getEmail(), $createCustomer);
+    $automateWooCustomer = $this->getAutomateWooCustomer($subscriber->getEmail());
+    if (!$automateWooCustomer && $createCustomer) {
+      $automateWooCustomer = $this->getAutomateWooCustomer($subscriber->getEmail(), true);
+      // syncTrackingConsent() had no customer to update when the subscriber denied tracking.
+      // An existing customer is left alone, they can change the choice in AutomateWoo.
+      if (
+        $automateWooCustomer
+        && $subscriber->getTrackingConsent() === SubscriberEntity::TRACKING_CONSENT_DENIED
+        && $this->areTrackingMethodsAvailable()
+      ) {
+        $automateWooCustomer->opt_out_of_tracking();
+      }
+    }
     if (!$automateWooCustomer) {
       return;
     }

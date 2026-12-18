@@ -294,7 +294,7 @@ class Subscription {
     $consentFieldRendered = !empty($_POST[self::CHECKOUT_OPTIN_PRESENCE_CHECK_INPUT_NAME]);
 
     $subscribed = $this->handleSubscriberOptin($subscriber, $checkoutOptin, $trackingConsent, $isNewSubscriber, $consentFieldRendered);
-    if ($this->shouldPassOptinToAutomateWoo($subscriber)) {
+    if ($this->shouldPassOptinToAutomateWoo($subscriber, $this->wcHelper->wcGetOrder($orderId))) {
       $this->triggerAutomateWooOptin();
     }
 
@@ -428,9 +428,18 @@ class Subscription {
    * AutomateWoo emails its own confirmation for a checkout opt-in. When MailPoet has just
    * sent a confirmation email that covers the WooCommerce Customers list, that email stands
    * for both, and AutomateWooHooks opts the AutomateWoo customer in once it is confirmed.
+   *
+   * AutomateWoo opts in the account that placed the order, MailPoet the billing email. When
+   * they differ, MailPoet's confirmation says nothing about the account.
+   *
+   * @param \WC_Order|mixed $order
    */
-  public function shouldPassOptinToAutomateWoo(SubscriberEntity $subscriber): bool {
-    return !isset($this->customersListAwaitsConfirmation[$subscriber->getEmail()]);
+  public function shouldPassOptinToAutomateWoo(SubscriberEntity $subscriber, $order): bool {
+    if (!isset($this->customersListAwaitsConfirmation[$subscriber->getEmail()])) {
+      return true;
+    }
+    $user = $order instanceof \WC_Order && $order->get_user_id() ? $this->wp->getUserdata($order->get_user_id()) : null;
+    return $user instanceof \WP_User && strtolower($user->user_email) !== strtolower($subscriber->getEmail()); // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
   }
 
   private function triggerAutomateWooOptin(): void {

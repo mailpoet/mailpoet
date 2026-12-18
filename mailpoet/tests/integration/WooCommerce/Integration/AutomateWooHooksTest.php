@@ -112,13 +112,56 @@ class AutomateWooHooksTest extends \MailPoetTest {
     $hooks->maybeOptInSubscriber(new SubscriberSegmentEntity($segment, $subscriber, SubscriberEntity::STATUS_SUBSCRIBED));
   }
 
+  public function testConfirmationOutsideTheWooCommerceListDoesNotOptIn() {
+    $subscriber = $this->subscriberFactory->withEmail('newsletter-only@mailpoet.com')->create();
+    $this->subscribersRepository->method('getWooCommerceSegmentSubscriber')->willReturn(null);
+    $hooks = $this->getMockBuilder(AutomateWooHooks::class)
+      ->setConstructorArgs([$this->subscribersRepository, $this->wp])
+      ->onlyMethods(['optInSubscriber'])
+      ->getMock();
+    $hooks->expects($this->never())->method('optInSubscriber');
+
+    $hooks->optInConfirmedSubscriber($subscriber);
+  }
+
+  public function testOptInCarriesDeniedTrackingOnlyToACustomerItCreates() {
+    $subscriber = $this->subscriberFactory->withEmail('denied-consent@mailpoet.com')->create();
+    $subscriber->setTrackingConsent(SubscriberEntity::TRACKING_CONSENT_DENIED);
+
+    $calls = [];
+    $this->makeHooksForOptIn($calls, false)->optInSubscriber($subscriber, true);
+    verify($calls)->equals(['opt_out_of_tracking', 'opt_in']);
+
+    $calls = [];
+    $this->makeHooksForOptIn($calls, true)->optInSubscriber($subscriber, true);
+    verify($calls)->equals(['opt_in']);
+  }
+
+  private function makeHooksForOptIn(array &$calls, bool $customerExists): AutomateWooHooks {
+    $customer = $this->makeAutomateWooCustomerDouble($calls);
+    $hooks = $this->getMockBuilder(AutomateWooHooks::class)
+      ->setConstructorArgs([$this->subscribersRepository, $this->wp])
+      ->onlyMethods(['isAutomateWooReady', 'areTrackingMethodsAvailable', 'getAutomateWooCustomer'])
+      ->getMock();
+    $hooks->method('isAutomateWooReady')->willReturn(true);
+    $hooks->method('areTrackingMethodsAvailable')->willReturn(true);
+    $hooks->method('getAutomateWooCustomer')->willReturnCallback(function(string $email, bool $create = false) use ($customer, $customerExists) {
+      return $customerExists || $create ? $customer : false;
+    });
+    return $hooks;
+  }
+
   private function makeHooksExpectingOptIn(string $email): AutomateWooHooks {
     $hooks = $this->getMockBuilder(AutomateWooHooks::class)
       ->setConstructorArgs([$this->subscribersRepository, $this->wp])
-      ->onlyMethods(['isAutomateWooReady', 'getAutomateWooCustomer'])
+      ->onlyMethods(['optInSubscriber'])
       ->getMock();
-    $hooks->method('isAutomateWooReady')->willReturn(true);
-    $hooks->expects($this->once())->method('getAutomateWooCustomer')->with($email, true)->willReturn(false);
+    $hooks->expects($this->once())->method('optInSubscriber')->with(
+      $this->callback(function(SubscriberEntity $subscriber) use ($email): bool {
+        return $subscriber->getEmail() === $email;
+      }),
+      true
+    );
     return $hooks;
   }
 
@@ -135,6 +178,11 @@ class AutomateWooHooksTest extends \MailPoetTest {
         &$calls
       ) {
         $this->calls = &$calls;
+      }
+
+      // phpcs:ignore PSR1.Methods.CamelCapsMethodName.NotCamelCaps
+      public function opt_in() {
+        $this->calls[] = 'opt_in';
       }
 
       // phpcs:ignore PSR1.Methods.CamelCapsMethodName.NotCamelCaps

@@ -231,7 +231,7 @@ class WooCommerceBlocksIntegration {
     }
 
     $this->woocommerceSubscription->handleSubscriberOptin($subscriber, $checkoutOptin, $trackingConsent, $isNewSubscriber, $consentFieldRendered);
-    if ($checkoutOptin && $this->woocommerceSubscription->shouldPassOptinToAutomateWoo($subscriber)) {
+    if ($checkoutOptin && $this->woocommerceSubscription->shouldPassOptinToAutomateWoo($subscriber, $order)) {
       $this->passOptinToAutomateWoo($request);
     }
     $this->subscriberTimeZoneRecorder->record(

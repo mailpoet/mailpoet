@@ -208,6 +208,19 @@ class WooCommerceBlocksIntegrationTest extends \MailPoetTest {
     verify($request->get_param('extensions'))->equals(['mailpoet' => ['optin' => true], 'automatewoo' => ['optin' => 'On']]);
   }
 
+  public function testItDoesNotPassTheOptinToAutomateWooWhenTheCheckboxIsNotTicked() {
+    $this->settings->set('woocommerce.optin_on_checkout.enabled', true);
+    $email = 'exising@customer.com';
+    $this->wcOrderMock->method('get_billing_email')
+      ->willReturn($email);
+    $this->createSubscriber($email, SubscriberEntity::STATUS_UNSUBSCRIBED);
+    $request = new \WP_REST_Request();
+    $request->set_param('extensions', ['mailpoet' => ['optin' => false]]);
+    $this->integration->processCheckoutBlockOptin($this->wcOrderMock, $request);
+
+    verify($request->get_param('extensions'))->arrayHasNotKey('automatewoo');
+  }
+
   public function testItDoesNotChangeStatusForExistingSubscribedCustomer() {
     $this->settings->set('woocommerce.optin_on_checkout.enabled', true);
     $email = 'exising@customer.com';
