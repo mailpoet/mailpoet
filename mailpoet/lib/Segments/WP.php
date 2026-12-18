@@ -56,6 +56,13 @@ class WP {
    */
   private $restoredFormerCustomer = [];
 
+  /**
+   * Per-request, keyed by WP user id: the account was registered in this request.
+   *
+   * @var array<int, bool>
+   */
+  private $registeredInRequest = [];
+
   /** @var SubscribersRepository */
   private $subscribersRepository;
 
@@ -185,6 +192,9 @@ class WP {
     }
 
     $currentFilter = $this->wp->currentFilter();
+    if ($currentFilter === 'user_register') {
+      $this->registeredInRequest[$wpUserId] = true;
+    }
     // Delete
     if (in_array($currentFilter, ['delete_user', 'deleted_user', 'remove_user_from_blog'])) {
       $isLinkUnconfirmed = $this->wpUserSubscriberLink->isUnconfirmed($wpUserId);
@@ -196,11 +206,15 @@ class WP {
       return;
     }
     if (!$this->wpUserSiteMembership->isMember($wpUserId)) {
-      // The account still exists, so its subscriber keeps its status and any source of its own.
-      // While switched, the link marks belong to the other site.
+      // A new account can get its role on this site later in the request, as in a REST user create
+      if (!empty($this->registeredInRequest[$wpUserId])) {
+        return;
+      }
+      // While switched, the link marks belong to the other site
       if (!$this->isSwitchedToAnotherSite()) {
         $this->wpUserSubscriberLink->clear($wpUserId);
       }
+      // The account still exists, so its subscriber keeps its status and any source of its own
       if ($subscriber instanceof SubscriberEntity) {
         $this->releaseSubscriber($subscriber);
       }
