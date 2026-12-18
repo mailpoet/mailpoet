@@ -808,12 +808,27 @@ class LatestPostsTest extends \MailPoetTest {
       'get_the_author_user_description',
       'get_the_terms',
       'term_link',
-      'wp_get_attachment_image_attributes',
+      'post_link',
+      'post_type_link',
+      'page_link',
+      'attachment_link',
       'render_block_core/post-featured-image',
     ];
     foreach ($hooks as $hook) {
       verify($this->hasBlockFilter($hook))->false();
     }
+  }
+
+  public function testItDisablesTagsInPostLinks(): void {
+    $this->postIds[] = $this->createPostWithContent('Latest posts link', 'Post content', ['post_name' => '%5Bmailpoet%2Fsubscriber-email%5D']);
+    $this->setCurrentEmailPostForNewsletter($this->createBlockEmailNewsletter(NewsletterEntity::TYPE_STANDARD));
+    $html = $this->render(['perPage' => 1], [], [
+      $this->block('core/post-title', ['isLink' => true]),
+      $this->block('core/read-more'),
+    ]);
+
+    verify(substr_count(strtolower($html), '%5b%e2%81%a0mailpoet%2fsubscriber-email%5d'))->same(2);
+    verify(PersonalizationTagLinkResolver::decodeUrl($html))->stringNotContainsString('[mailpoet/');
   }
 
   public function testItKeepsTheHostOfATermLink(): void {
