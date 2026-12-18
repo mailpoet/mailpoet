@@ -17,6 +17,7 @@ use MailPoet\Entities\ScheduledTaskEntity;
 use MailPoet\Entities\ScheduledTaskSubscriberEntity;
 use MailPoet\Entities\SendingQueueEntity;
 use MailPoet\Entities\SubscriberEntity;
+use MailPoet\Newsletter\NewsletterLock;
 use MailPoet\Newsletter\NewsletterValidator;
 use MailPoet\Newsletter\Sending\OverdueCampaignHold;
 use MailPoet\Newsletter\Sending\ScheduledTasksRepository;
@@ -102,6 +103,24 @@ class SendingQueueTest extends \MailPoetTest {
     $this->assertSame(0, $result->data['count_processed']);
     $this->assertSame(0, $result->data['count_to_process']);
     $this->assertSame(200, $result->status);
+  }
+
+  public function testAddHoldsTheLockThatDraftUpdatesWaitFor(): void {
+    global $wpdb;
+    $lockName = $this->diContainer->get(NewsletterLock::class)->getName('newsletter_' . $this->newsletter->getId());
+    $isFree = null;
+    $api = $this->getServiceWithOverrides(SendingQueueAPI::class, [
+      'newsletterValidator' => Stub::make(NewsletterValidator::class, [
+        'validate' => function () use (&$isFree, $wpdb, $lockName): string {
+          $isFree = $wpdb->get_var($wpdb->prepare('SELECT IS_FREE_LOCK(%s)', $lockName));
+          return 'Not valid';
+        },
+      ]),
+    ]);
+
+    $api->add(['newsletter_id' => $this->newsletter->getId()]);
+
+    verify($isFree)->equals('0');
   }
 
   public function testItReturnsErrorIfSubscribersLimitReached() {
