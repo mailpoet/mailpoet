@@ -2,4 +2,4 @@
 
 # Description
 
-WordPress Users list on multisite networks including users from other sites
+WordPress Users list on multisite networks including users who don't belong to the site

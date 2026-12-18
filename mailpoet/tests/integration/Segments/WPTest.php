@@ -2363,21 +2363,52 @@ class WPTest extends \MailPoetTest {
 
   public function testSyncWhileSwitchedToAnotherSiteKeepsThatSitesLinkMark(): void {
     $id = $this->insertUser();
+    $this->wpSegment->synchronizeUsers();
+    $subscriber = $this->subscribersRepository->findOneBy(['wpUserId' => $id]);
+    $this->assertInstanceOf(SubscriberEntity::class, $subscriber);
     $this->moveUserToAnotherSite($id);
     if (!is_multisite()) {
       $this->wpSegment->synchronizeUser($id);
-      $this->assertInstanceOf(SubscriberEntity::class, $this->subscribersRepository->findOneBy(['wpUserId' => $id]));
+      $this->entityManager->clear();
+      verify($this->subscribersRepository->findOneBy(['wpUserId' => $id]))->instanceOf(SubscriberEntity::class);
       return;
     }
     $otherSiteId = get_current_blog_id() === 1 ? 2 : 1;
     switch_to_blog($otherSiteId);
-    $this->wpUserSubscriberLink->markUnconfirmed($id, $this->getUser($id)['user_email']);
-    $this->wpSegment->synchronizeUser($id);
-    $isStillMarked = $this->wpUserSubscriberLink->isUnconfirmed($id);
-    restore_current_blog();
+    try {
+      $this->wpUserSubscriberLink->markUnconfirmed($id, $this->getUser($id)['user_email']);
+      $this->wpSegment->synchronizeUser($id);
+      $isStillMarked = $this->wpUserSubscriberLink->isUnconfirmed($id);
+    } finally {
+      restore_current_blog();
+    }
+    $this->entityManager->clear();
 
     verify($isStillMarked)->true();
-    verify($this->subscribersRepository->findOneBy(['wpUserId' => $id]))->null();
+    $subscriber = $this->subscribersRepository->findOneById($subscriber->getId());
+    $this->assertInstanceOf(SubscriberEntity::class, $subscriber);
+    verify($subscriber->getWpUserId())->null();
+    verify($this->isOnWpUsersList($subscriber))->false();
+  }
+
+  public function testUserCreatedAndUpdatedBeforeJoiningThisSiteFiresSubscribedEventsOnce(): void {
+    $this->settings->set('signup_confirmation', ['enabled' => '0']);
+    $this->setCurrentUser('admin', 0);
+    $firedBefore = did_action('mailpoet_segment_subscribed');
+
+    $userId = $this->createNetworkUser('rest-user', 'rest-user@example.com');
+    wp_update_user(['ID' => $userId, 'first_name' => 'Rest']);
+    if (is_multisite()) {
+      add_user_to_blog(get_current_blog_id(), $userId, '');
+    }
+    $this->entityManager->clear();
+
+    verify(did_action('mailpoet_segment_subscribed') - $firedBefore)->equals(2);
+    $subscribers = $this->subscribersRepository->findBy(['email' => 'rest-user@example.com']);
+    verify($subscribers)->arrayCount(1);
+    verify($subscribers[0]->getWpUserId())->equals($userId);
+    verify($subscribers[0]->getDeletedAt())->null();
+    verify($this->isOnWpUsersList($subscribers[0]))->true();
   }
 
   private function createNetworkUser(string $login, string $email): int {
