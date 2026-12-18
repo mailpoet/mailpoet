@@ -2288,9 +2288,10 @@ class WPTest extends \MailPoetTest {
     }
   }
 
-  public function testUserCreatedInNetworkAdminIsTakenOffThisSite(): void {
+  public function testUserCreatedInNetworkAdminIsTakenOffThisSiteByTheNextSync(): void {
     $this->setCurrentUser('admin', 0);
     $userId = $this->createNetworkUser('network-user', 'network-user@example.com');
+    $this->wpSegment->synchronizeUsers();
     $this->entityManager->clear();
 
     $subscriber = $this->subscribersRepository->findOneBy(['email' => 'network-user@example.com']);
@@ -2314,6 +2315,7 @@ class WPTest extends \MailPoetTest {
       ->create();
 
     $userId = $this->createNetworkUser('network-form', 'network-form@example.com');
+    $this->wpSegment->synchronizeUsers();
     $this->entityManager->clear();
 
     $subscriber = $this->subscribersRepository->findOneById($subscriber->getId());
@@ -2343,6 +2345,25 @@ class WPTest extends \MailPoetTest {
     verify($subscribers[0]->getDeletedAt())->null();
     verify($subscribers[0]->getSource())->equals(Source::WORDPRESS_USER);
     verify($this->isOnWpUsersList($subscribers[0]))->true();
+  }
+
+  public function testSyncWhileSwitchedToAnotherSiteKeepsThatSitesLinkMark(): void {
+    $id = $this->insertUser();
+    $this->moveUserToAnotherSite($id);
+    if (!is_multisite()) {
+      $this->wpSegment->synchronizeUser($id);
+      $this->assertInstanceOf(SubscriberEntity::class, $this->subscribersRepository->findOneBy(['wpUserId' => $id]));
+      return;
+    }
+    $otherSiteId = get_current_blog_id() === 1 ? 2 : 1;
+    switch_to_blog($otherSiteId);
+    $this->wpUserSubscriberLink->markUnconfirmed($id, $this->getUser($id)['user_email']);
+    $this->wpSegment->synchronizeUser($id);
+    $isStillMarked = $this->wpUserSubscriberLink->isUnconfirmed($id);
+    restore_current_blog();
+
+    verify($isStillMarked)->true();
+    verify($this->subscribersRepository->findOneBy(['wpUserId' => $id]))->null();
   }
 
   private function createNetworkUser(string $login, string $email): int {
