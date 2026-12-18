@@ -187,33 +187,26 @@ class WP {
     $currentFilter = $this->wp->currentFilter();
     // Delete
     if (in_array($currentFilter, ['delete_user', 'deleted_user', 'remove_user_from_blog'])) {
-      $this->unlinkWpUser($wpUser, $subscriber);
+      $isLinkUnconfirmed = $this->wpUserSubscriberLink->isUnconfirmed($wpUserId);
+      $ownsSubscriber = $subscriber instanceof SubscriberEntity && $this->wpUserSubscriberLink->ownsSubscriber($wpUser, $subscriber);
+      $this->wpUserSubscriberLink->clear($wpUserId);
+      if ($subscriber instanceof SubscriberEntity) {
+        $this->unlinkSubscriberFromWpUser($subscriber, $wpUser, $isLinkUnconfirmed, $ownsSubscriber);
+      }
       return;
     }
     if (!$this->wpUserSiteMembership->isMember($wpUserId)) {
-      // A network-created user loses the site's role after the sync on set_user_role made a subscriber
-      if ($subscriber instanceof SubscriberEntity && $this->wasSubscriberCreatedBySync($wpUserId)) {
-        $this->wpUserSubscriberLink->clear($wpUserId);
-        $this->deleteSubscriber($subscriber);
-        return;
+      // The account still exists, so its subscriber keeps its status and any source of its own
+      $this->wpUserSubscriberLink->clear($wpUserId);
+      if ($subscriber instanceof SubscriberEntity) {
+        $this->releaseSubscriber($subscriber);
       }
-      $this->unlinkWpUser($wpUser, $subscriber);
       return;
     }
     $this->handleCreatingOrUpdatingSubscriber($currentFilter, $wpUser, $subscriber, $oldWpUserData);
 
     // In WP::synchronizeUser, after the subscriber is created
     $this->wp->doAction('mailpoet_user_registered', $wpUserId, $subscriber);
-  }
-
-  private function unlinkWpUser(\WP_User $wpUser, ?SubscriberEntity $subscriber): void {
-    $wpUserId = (int)$wpUser->ID; // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
-    $isLinkUnconfirmed = $this->wpUserSubscriberLink->isUnconfirmed($wpUserId);
-    $ownsSubscriber = $subscriber instanceof SubscriberEntity && $this->wpUserSubscriberLink->ownsSubscriber($wpUser, $subscriber);
-    $this->wpUserSubscriberLink->clear($wpUserId);
-    if ($subscriber instanceof SubscriberEntity) {
-      $this->unlinkSubscriberFromWpUser($subscriber, $wpUser, $isLinkUnconfirmed, $ownsSubscriber);
-    }
   }
 
   private function deleteSubscriber(SubscriberEntity $subscriber): void {
@@ -758,10 +751,10 @@ class WP {
     $updateSql =
       "UPDATE IGNORE {$this->subscribersTable} s
         INNER JOIN {$wpdb->users} as wu ON s.wp_user_id = wu.id
-        {$this->wpUserSiteMembership->getMemberJoin('wu.id')}
         {$this->getUnconfirmedLinkJoin()}
         SET s.email = wu.user_email
-        WHERE unconfirmed_link.umeta_id IS NULL";
+        WHERE unconfirmed_link.umeta_id IS NULL
+        {$this->getSiteMemberFilter('wu.id')}";
     $this->databaseConnection->executeStatement($updateSql, $this->getSyncParams());
 
     $selectSql =
@@ -789,9 +782,9 @@ class WP {
     $selectSql =
       "SELECT u.id, u.user_email as email
         FROM {$wpdb->users} u
-        {$this->wpUserSiteMembership->getMemberJoin('u.id')}
         LEFT JOIN {$this->subscribersTable} AS s ON s.wp_user_id = u.id
-        WHERE s.wp_user_id IS NULL AND u.user_email != ''";
+        WHERE s.wp_user_id IS NULL AND u.user_email != ''
+        {$this->getSiteMemberFilter('u.id')}";
     $insertedUserIds = $this->databaseConnection->fetchAllAssociative($selectSql, $this->wpUserSiteMembership->getParams());
 
     // Insert new users into the subscribers table.
@@ -820,12 +813,12 @@ class WP {
     $linkingSql =
       "SELECT STRAIGHT_JOIN wu.id, wu.user_email AS email
         FROM {$wpdb->users} wu
-        {$this->wpUserSiteMembership->getMemberJoin('wu.id')}
         LEFT JOIN {$this->subscribersTable} s ON wu.id = s.wp_user_id
         INNER JOIN {$this->subscribersTable} existingSubscriber ON wu.user_email {$subscriberEmailCollation} = existingSubscriber.email
         {$linkedUserJoins}
         WHERE s.wp_user_id IS NULL AND wu.user_email != ''
-        AND {$canLink}";
+        AND {$canLink}
+        {$this->getSiteMemberFilter('wu.id')}";
     $linkingUsers = $this->databaseConnection->fetchAllAssociative($linkingSql, $this->getSyncParams());
     foreach ($linkingUsers as $linkingUser) {
       if (is_numeric($linkingUser['id']) && is_string($linkingUser['email'])) {
@@ -841,11 +834,11 @@ class WP {
       "INSERT IGNORE INTO {$this->subscribersTable} (wp_user_id, email, status, created_at, `source`, deleted_at)
         SELECT wu.id, wu.user_email, :subscriberStatus, CURRENT_TIMESTAMP(), :source, {$deletedAt}
         FROM {$wpdb->users} wu
-        {$this->wpUserSiteMembership->getMemberJoin('wu.id')}
         LEFT JOIN {$this->subscribersTable} s ON wu.id = s.wp_user_id
         LEFT JOIN {$this->subscribersTable} existingSubscriber ON wu.user_email {$subscriberEmailCollation} = existingSubscriber.email
         {$linkedUserJoins}
         WHERE s.wp_user_id IS NULL AND wu.user_email != ''
+        {$this->getSiteMemberFilter('wu.id')}
         ON DUPLICATE KEY UPDATE
           wp_user_id = IF({$canLink}, wu.id, existingSubscriber.wp_user_id),
           deleted_at = IF(
@@ -914,13 +907,13 @@ class WP {
     $sql =
       "UPDATE {$this->subscribersTable} s
         JOIN {$wpdb->usermeta} as wpum ON s.wp_user_id = wpum.user_id AND wpum.meta_key = 'first_name'
-        {$this->wpUserSiteMembership->getMemberJoin('s.wp_user_id')}
         {$this->getUnconfirmedLinkJoin()}
         SET s.first_name = SUBSTRING(wpum.meta_value, 1, 255)
         WHERE s.first_name = ''
         AND s.wp_user_id IS NOT NULL
         AND wpum.meta_value IS NOT NULL
-        AND unconfirmed_link.umeta_id IS NULL";
+        AND unconfirmed_link.umeta_id IS NULL
+        {$this->getSiteMemberFilter('s.wp_user_id')}";
 
     $this->databaseConnection->executeStatement($sql, $this->getSyncParams());
   }
@@ -931,13 +924,13 @@ class WP {
     $sql =
       "UPDATE {$this->subscribersTable} s
         JOIN {$wpdb->usermeta} as wpum ON s.wp_user_id = wpum.user_id AND wpum.meta_key = 'last_name'
-        {$this->wpUserSiteMembership->getMemberJoin('s.wp_user_id')}
         {$this->getUnconfirmedLinkJoin()}
         SET s.last_name = SUBSTRING(wpum.meta_value, 1, 255)
         WHERE s.last_name = ''
         AND s.wp_user_id IS NOT NULL
         AND wpum.meta_value IS NOT NULL
-        AND unconfirmed_link.umeta_id IS NULL";
+        AND unconfirmed_link.umeta_id IS NULL
+        {$this->getSiteMemberFilter('s.wp_user_id')}";
 
     $this->databaseConnection->executeStatement($sql, $this->getSyncParams());
   }
@@ -948,12 +941,12 @@ class WP {
     $sql =
       "UPDATE {$this->subscribersTable} s
         JOIN {$wpdb->users} wu ON s.wp_user_id = wu.id
-        {$this->wpUserSiteMembership->getMemberJoin('wu.id')}
         {$this->getUnconfirmedLinkJoin()}
         SET s.first_name = wu.display_name
         WHERE s.first_name = ''
         AND s.wp_user_id IS NOT NULL
-        AND unconfirmed_link.umeta_id IS NULL";
+        AND unconfirmed_link.umeta_id IS NULL
+        {$this->getSiteMemberFilter('wu.id')}";
 
     $this->databaseConnection->executeStatement($sql, $this->getSyncParams());
   }
@@ -996,6 +989,11 @@ class WP {
     return $this->getUnconfirmedLinkParams() + $this->wpUserSiteMembership->getParams();
   }
 
+  private function getSiteMemberFilter(string $userIdColumn): string {
+    $condition = $this->wpUserSiteMembership->getMemberCondition($userIdColumn);
+    return $condition === '' ? '' : "AND {$condition}";
+  }
+
   private function insertUsersToSegment(): void {
     $wpSegment = $this->segmentsRepository->getWPUsersSegment();
     $subscribersSegmentTable = $this->entityManager->getClassMetadata(SubscriberSegmentEntity::class)->getTableName();
@@ -1003,8 +1001,8 @@ class WP {
     $sql =
       "INSERT IGNORE INTO {$subscribersSegmentTable} (subscriber_id, segment_id, status, created_at)
         SELECT s.id, '{$wpSegment->getId()}', :status, CURRENT_TIMESTAMP() FROM {$this->subscribersTable} s
-        {$this->wpUserSiteMembership->getMemberJoin('s.wp_user_id')}
-        WHERE s.wp_user_id > 0";
+        WHERE s.wp_user_id > 0
+        {$this->getSiteMemberFilter('s.wp_user_id')}";
 
     $this->databaseConnection->executeStatement($sql, ['status' => SubscriberEntity::STATUS_SUBSCRIBED] + $this->wpUserSiteMembership->getParams());
   }

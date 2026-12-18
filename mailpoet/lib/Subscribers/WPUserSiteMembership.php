@@ -7,7 +7,7 @@ use MailPoet\WP\Functions as WPFunctions;
 
 /**
  * On multisite, WordPress users belong to the network and subscribers belong to
- * one site, so a site syncs only its own users: those with a role on it, as in
+ * one site, so a site syncs only its own users: those added to it, as in
  * is_user_member_of_blog(). On a single site every user belongs to the site.
  */
 class WPUserSiteMembership {
@@ -30,15 +30,13 @@ class WPUserSiteMembership {
   }
 
   /**
-   * Joins only users who belong to the site. Empty on a single site.
+   * True for a user who belongs to the site. Empty on a single site.
    */
-  public function getMemberJoin(string $userIdColumn): string {
+  public function getMemberCondition(string $userIdColumn): string {
     if (!$this->wp->isMultisite()) {
       return '';
     }
-    global $wpdb;
-    return "INNER JOIN {$wpdb->usermeta} AS site_member
-      ON site_member.user_id = {$userIdColumn} AND site_member.meta_key = :" . self::META_KEY_PARAM;
+    return "{$userIdColumn} IN ({$this->getMembersSubquery()})";
   }
 
   /**
@@ -48,11 +46,7 @@ class WPUserSiteMembership {
     if (!$this->wp->isMultisite()) {
       return '';
     }
-    global $wpdb;
-    return "NOT EXISTS (
-      SELECT 1 FROM {$wpdb->usermeta} AS site_member
-      WHERE site_member.user_id = {$userIdColumn} AND site_member.meta_key = :" . self::META_KEY_PARAM . '
-    )';
+    return "{$userIdColumn} NOT IN ({$this->getMembersSubquery()})";
   }
 
   /**
@@ -60,6 +54,16 @@ class WPUserSiteMembership {
    */
   public function getParams(): array {
     return $this->wp->isMultisite() ? [self::META_KEY_PARAM => $this->getMetaKey()] : [];
+  }
+
+  /**
+   * Not correlated, so the database reads it once per query. A per-user EXISTS made
+   * the sync of 350k users two to three times slower on MySQL 8.
+   */
+  private function getMembersSubquery(): string {
+    global $wpdb;
+    return "SELECT site_member.user_id FROM {$wpdb->usermeta} AS site_member
+      WHERE site_member.meta_key = :" . self::META_KEY_PARAM;
   }
 
   private function getMetaKey(): string {
