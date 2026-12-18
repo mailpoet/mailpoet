@@ -202,16 +202,10 @@ class WooCommerceBlocksIntegration {
     $consentFieldRendered = isset($request['extensions']['mailpoet']['tracking_consent']);
     $trackingConsent = $consentFieldRendered && (bool)$request['extensions']['mailpoet']['tracking_consent'];
 
-    // Emulate checkout opt-in triggering for AutomateWoo
-    if ($checkoutOptin) {
-      // Multi-dimensional array inside an ArrayAccess object
-      // cannot be modified directly, so an intermediate variable is used
-      $requestExtensions = $request['extensions'];
-      $requestExtensions['automatewoo']['optin'] = 'On';
-      $request['extensions'] = $requestExtensions;
-    }
-
     if (!$order->get_billing_email()) {
+      if ($checkoutOptin) {
+        $this->passOptinToAutomateWoo($request);
+      }
       return;
     }
 
@@ -230,14 +224,31 @@ class WooCommerceBlocksIntegration {
 
     // Subscriber not found and guest sync failed
     if (!$subscriber instanceof SubscriberEntity) {
+      if ($checkoutOptin) {
+        $this->passOptinToAutomateWoo($request);
+      }
       return null;
     }
 
     $this->woocommerceSubscription->handleSubscriberOptin($subscriber, $checkoutOptin, $trackingConsent, $isNewSubscriber, $consentFieldRendered);
+    if ($checkoutOptin && $this->woocommerceSubscription->shouldPassOptinToAutomateWoo($subscriber, $order)) {
+      $this->passOptinToAutomateWoo($request);
+    }
     $this->subscriberTimeZoneRecorder->record(
       $subscriber,
       $request['extensions']['mailpoet']['time_zone'] ?? null,
       SubscriberEntity::TIME_ZONE_SOURCE_WOOCOMMERCE_CHECKOUT
     );
+  }
+
+  /**
+   * Emulate checkout opt-in triggering for AutomateWoo. It runs on the same hook later.
+   */
+  private function passOptinToAutomateWoo($request): void {
+    // Multi-dimensional array inside an ArrayAccess object
+    // cannot be modified directly, so an intermediate variable is used
+    $requestExtensions = $request['extensions'];
+    $requestExtensions['automatewoo']['optin'] = 'On';
+    $request['extensions'] = $requestExtensions;
   }
 }

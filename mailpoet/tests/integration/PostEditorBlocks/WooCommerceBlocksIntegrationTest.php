@@ -10,6 +10,7 @@ use Automattic\WooCommerce\StoreApi\StoreApi;
 use MailPoet\Entities\SubscriberEntity;
 use MailPoet\Segments\WooCommerce as WooSegment;
 use MailPoet\Settings\SettingsController;
+use MailPoet\Subscribers\ConfirmationEmailMailer;
 use MailPoet\Subscribers\SubscribersRepository;
 use MailPoet\Subscribers\SubscriberTimeZoneRecorder;
 use MailPoet\Subscribers\TrackingConsentCapture;
@@ -163,6 +164,61 @@ class WooCommerceBlocksIntegrationTest extends \MailPoetTest {
     $this->assertInstanceOf(SubscriberEntity::class, $subscriber);
     $this->entityManager->refresh($subscriber);
     verify($subscriber->getStatus())->equals(SubscriberEntity::STATUS_SUBSCRIBED);
+  }
+
+  public function testItDoesNotPassTheOptinToAutomateWooWhenMailPoetAsksForConfirmation() {
+    $this->settings->set('woocommerce.optin_on_checkout.enabled', true);
+    $this->settings->set('signup_confirmation.enabled', true);
+    $email = 'exising@customer.com';
+    $this->wcOrderMock->method('get_billing_email')
+      ->willReturn($email);
+    $this->createSubscriber($email, SubscriberEntity::STATUS_UNSUBSCRIBED);
+    $confirmationEmailMailer = $this->createMock(ConfirmationEmailMailer::class);
+    $confirmationEmailMailer->method('sendConfirmationEmailOnce')->willReturn(true);
+    $this->integration = new WooCommerceBlocksIntegration(
+      $this->diContainer->get(Functions::class),
+      $this->settings,
+      $this->getServiceWithOverrides(Subscription::class, [
+        'confirmationEmailMailer' => $confirmationEmailMailer,
+      ]),
+      $this->wcSegmentMock,
+      $this->diContainer->get(SubscribersRepository::class),
+      $this->diContainer->get(WooHelper::class),
+      $this->diContainer->get(TrackingConsentCapture::class),
+      $this->diContainer->get(SubscriberTimeZoneRecorder::class)
+    );
+    $request = new \WP_REST_Request();
+    $request->set_param('extensions', ['mailpoet' => ['optin' => true]]);
+    $this->integration->processCheckoutBlockOptin($this->wcOrderMock, $request);
+
+    verify($request->get_param('extensions'))->arrayHasNotKey('automatewoo');
+  }
+
+  public function testItPassesTheOptinToAutomateWooWhenMailPoetDoesNotAskForConfirmation() {
+    $this->settings->set('woocommerce.optin_on_checkout.enabled', true);
+    $this->settings->set('signup_confirmation.enabled', false);
+    $email = 'exising@customer.com';
+    $this->wcOrderMock->method('get_billing_email')
+      ->willReturn($email);
+    $this->createSubscriber($email, SubscriberEntity::STATUS_UNSUBSCRIBED);
+    $request = new \WP_REST_Request();
+    $request->set_param('extensions', ['mailpoet' => ['optin' => true]]);
+    $this->integration->processCheckoutBlockOptin($this->wcOrderMock, $request);
+
+    verify($request->get_param('extensions'))->equals(['mailpoet' => ['optin' => true], 'automatewoo' => ['optin' => 'On']]);
+  }
+
+  public function testItDoesNotPassTheOptinToAutomateWooWhenTheCheckboxIsNotTicked() {
+    $this->settings->set('woocommerce.optin_on_checkout.enabled', true);
+    $email = 'exising@customer.com';
+    $this->wcOrderMock->method('get_billing_email')
+      ->willReturn($email);
+    $this->createSubscriber($email, SubscriberEntity::STATUS_UNSUBSCRIBED);
+    $request = new \WP_REST_Request();
+    $request->set_param('extensions', ['mailpoet' => ['optin' => false]]);
+    $this->integration->processCheckoutBlockOptin($this->wcOrderMock, $request);
+
+    verify($request->get_param('extensions'))->arrayHasNotKey('automatewoo');
   }
 
   public function testItDoesNotChangeStatusForExistingSubscribedCustomer() {
