@@ -75,6 +75,9 @@ class LatestPosts extends AbstractBlock {
   /** Author fields the core author and avatar blocks print, as get_the_author_{field} filters. */
   private const AUTHOR_FIELDS = ['display_name', 'description', 'user_description'];
 
+  /** Filters for the term and post links the template blocks print. The links are built from slugs. */
+  private const LINK_FILTERS = ['term_link', 'post_link', 'post_type_link', 'page_link', 'attachment_link'];
+
   /**
    * Image blocks core renders as a bare <figure>/<img> that email clients
    * handle poorly. We route them through the core/image renderer for
@@ -1087,8 +1090,9 @@ class LatestPosts extends AbstractBlock {
         $this->wp->addFilter('get_the_author_' . $field, [$this, 'disableShortcodes'], self::DISABLE_SHORTCODES_PRIORITY);
       }
       $this->wp->addFilter('get_the_terms', [$this, 'disableShortcodesInTermNames'], self::DISABLE_SHORTCODES_PRIORITY);
-      $this->wp->addFilter('term_link', [$this, 'disableShortcodesInUrl'], self::DISABLE_SHORTCODES_PRIORITY);
-      $this->wp->addFilter('wp_get_attachment_image_attributes', [$this, 'disableShortcodesInImageAlt'], self::DISABLE_SHORTCODES_PRIORITY);
+      foreach (self::LINK_FILTERS as $filter) {
+        $this->wp->addFilter($filter, [$this, 'disableShortcodesInUrl'], self::DISABLE_SHORTCODES_PRIORITY);
+      }
       // This block has no text from the email author, and it can print an image copied from the post content.
       $this->wp->addFilter('render_block_core/post-featured-image', [$this, 'disableShortcodes'], self::DISABLE_SHORTCODES_PRIORITY);
     }
@@ -1110,8 +1114,9 @@ class LatestPosts extends AbstractBlock {
           $this->wp->removeFilter('get_the_author_' . $field, [$this, 'disableShortcodes'], self::DISABLE_SHORTCODES_PRIORITY);
         }
         $this->wp->removeFilter('get_the_terms', [$this, 'disableShortcodesInTermNames'], self::DISABLE_SHORTCODES_PRIORITY);
-        $this->wp->removeFilter('term_link', [$this, 'disableShortcodesInUrl'], self::DISABLE_SHORTCODES_PRIORITY);
-        $this->wp->removeFilter('wp_get_attachment_image_attributes', [$this, 'disableShortcodesInImageAlt'], self::DISABLE_SHORTCODES_PRIORITY);
+        foreach (self::LINK_FILTERS as $filter) {
+          $this->wp->removeFilter($filter, [$this, 'disableShortcodesInUrl'], self::DISABLE_SHORTCODES_PRIORITY);
+        }
         $this->wp->removeFilter('render_block_core/post-featured-image', [$this, 'disableShortcodes'], self::DISABLE_SHORTCODES_PRIORITY);
       }
       $this->wp->removeFilter('render_block_context', $injectContext, 1);
@@ -1182,17 +1187,6 @@ class LatestPosts extends AbstractBlock {
     // An IPv6 host is left out: it is written as "[2001:db8::1]".
     $hostEnd = preg_match('~^(?:[a-z][a-z0-9+.\-]*:)?//\[[0-9a-f:.]+\](?=[:/?#]|$)~i', $url, $matches) ? strlen($matches[0]) : 0;
     return substr($url, 0, $hostEnd) . $this->shortcodesDisabler->disableInText(substr($url, $hostEnd));
-  }
-
-  /**
-   * @param mixed $attributes
-   * @return mixed
-   */
-  public function disableShortcodesInImageAlt($attributes) {
-    if (is_array($attributes) && isset($attributes['alt']) && is_string($attributes['alt'])) {
-      $attributes['alt'] = $this->shortcodesDisabler->disableInText($attributes['alt']);
-    }
-    return $attributes;
   }
 
   /**
