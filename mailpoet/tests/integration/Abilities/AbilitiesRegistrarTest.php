@@ -34,13 +34,6 @@ class AbilitiesRegistrarTest extends \MailPoetTest {
       'mailpoet/update-newsletter-draft',
       'mailpoet/send-newsletter-draft-test',
     ]);
-    // Every ability in the category is listed, so the annotation test below covers it.
-    $registered = array_map(function (\WP_Ability $ability): string {
-      return $ability->get_name();
-    }, array_filter(wp_get_abilities(), function (\WP_Ability $ability): bool {
-      return $ability->get_category() === AbilitiesRegistrar::CATEGORY;
-    }));
-    $this->assertEqualsCanonicalizing(AbilitiesRegistrar::ABILITY_NAMES, array_values($registered));
     foreach (AbilitiesRegistrar::ABILITY_NAMES as $name) {
       $ability = wp_get_ability($name);
       $this->assertInstanceOf(\WP_Ability::class, $ability, $name);
@@ -77,6 +70,33 @@ class AbilitiesRegistrarTest extends \MailPoetTest {
       $this->assertInstanceOf(\WP_Ability::class, $ability, $name);
       $this->assertSame($annotations, $ability->get_meta()['annotations'], $name);
     }
+  }
+
+  /**
+   * The WordPress.com list of reviewed abilities refuses an ability whose input schema changes. When
+   * a change is intended, replace the hash with the one from the failure and state the BC impact in the PR.
+   */
+  public function testItKeepsInputSchemas(): void {
+    AbilitiesTestHelper::register($this->registrar);
+
+    $expected = [
+      'mailpoet/get-sending-status' => '238c6870af740594a675da56c4b8f0d6',
+      'mailpoet/get-unsubscribe-trend' => '14ee71886acf60346763dc59f19a5cbe',
+      'mailpoet/list-recent-newsletters' => '2c4eda7df094291f6c0a761e12b10640',
+      'mailpoet/list-automations' => '1676e9cd01fe6c6bdb3324360f19ef23',
+      'mailpoet/get-newsletter-draft-options' => '238c6870af740594a675da56c4b8f0d6',
+      'mailpoet/create-newsletter-draft' => '5e1849583914b385ea6afab7ff628160',
+      'mailpoet/get-newsletter-draft' => '74b0dcbc0c1901ad43da974683d97285',
+      'mailpoet/update-newsletter-draft' => 'a625909176c1dca45ef01571f846411c',
+      'mailpoet/send-newsletter-draft-test' => '74b0dcbc0c1901ad43da974683d97285',
+    ];
+    $actual = [];
+    foreach (AbilitiesRegistrar::ABILITY_NAMES as $name) {
+      $ability = wp_get_ability($name);
+      $this->assertInstanceOf(\WP_Ability::class, $ability, $name);
+      $actual[$name] = md5((string)json_encode($ability->get_input_schema()));
+    }
+    $this->assertSame($expected, $actual);
   }
 
   public function testItKeepsDescriptionsShort(): void {

@@ -90,6 +90,15 @@ Internal `public` classes (e.g. `MailPoet\Services\Bridge`) are not third-party 
 - Guard reads of globals and `WC()` state that may not exist in cron, CLI or REST requests.
 - Say whether site-state changes work on multisite. Derive paths and URLs (`plugins_url()`, `wp_upload_dir()`), never concatenate them.
 
+## Abilities
+
+`AbilitiesRegistrar` (`mailpoet/lib/Abilities/`) registers the abilities that AI agents use. Agents, MCP clients and the WordPress.com list of reviewed abilities depend on an ability’s name, input schema, annotations and error codes. Change them for an existing ability only when the task asks for it, and state the BC impact in the PR.
+
+- Add a new input as optional, with a default that keeps the current behavior. Add output fields; don’t rename or remove them.
+- Name error codes `mailpoet_<reason>`.
+- Keep the description at most 500 characters. MCP clients load every description into the model’s context.
+- Use `getReadOnlyMeta()` for an ability that does not write, and `getWriteMeta()` for one that does. Pass `true` to `getWriteMeta()` when a call can overwrite or delete existing data.
+
 ## WordPress.org guidelines
 
 Free MailPoet is hosted on WordPress.org, so [guideline 8](https://developer.wordpress.org/plugins/wordpress-org/detailed-plugin-guidelines/#8-plugins-may-not-send-executable-code-via-third-party-systems) applies: the free plugin must never download, install, activate, or update another plugin, MailPoet Premium included. We broke this twice (2020, and 2022–23 with the upsell modal). Forbidden in `mailpoet/`:
