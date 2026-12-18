@@ -214,9 +214,8 @@ class WP {
       if (!$this->isSwitchedToAnotherSite()) {
         $this->wpUserSubscriberLink->clear($wpUserId);
       }
-      // The account still exists, so its subscriber keeps its status and any source of its own
       if ($subscriber instanceof SubscriberEntity) {
-        $this->releaseSubscriber($subscriber);
+        $this->releaseFromSite($subscriber);
       }
       return;
     }
@@ -371,6 +370,35 @@ class WP {
           $subscriber->setSource(Source::WORDPRESS_USER_DELETED);
         }
         if (!$wasTrashed && !$this->hasOtherActiveSegments($subscriber)) {
+          $subscriber->setDeletedAt(Carbon::now()->millisecond(0));
+        }
+      }
+      $this->subscribersRepository->persist($subscriber);
+      $this->subscribersRepository->flush();
+    });
+    $this->segmentsCountRecalculator->recalculateForSubscribers([(int)$subscriber->getId()]);
+  }
+
+  /**
+   * Takes a user who doesn't belong to this site off the WP Users list, with the same rules as the
+   * bulk cleanup. The account still exists, so the subscriber keeps its status, other lists and
+   * WooCommerce flag. Only a subscriber the sync made, on no other list, goes to the trash.
+   */
+  private function releaseFromSite(SubscriberEntity $subscriber): void {
+    $wpSegment = $this->segmentsRepository->getWPUsersSegment();
+    $this->entityManager->wrapInTransaction(function() use ($subscriber, $wpSegment): void {
+      $this->entityManager->createQueryBuilder()
+        ->delete(SubscriberSegmentEntity::class, 'ss')
+        ->where('ss.subscriber = :subscriber AND ss.segment = :segment')
+        ->setParameter('subscriber', $subscriber)
+        ->setParameter('segment', $wpSegment)
+        ->getQuery()
+        ->execute();
+      $subscriber->setWpUserId(null);
+      // A subscriber already in the trash may have been trashed by an admin, so it keeps its source and stays there
+      if ($subscriber->getSource() === Source::WORDPRESS_USER && $subscriber->getDeletedAt() === null) {
+        $subscriber->setSource(Source::WORDPRESS_USER_DELETED);
+        if (!$subscriber->getIsWoocommerceUser() && !$this->hasOtherActiveSegments($subscriber)) {
           $subscriber->setDeletedAt(Carbon::now()->millisecond(0));
         }
       }
