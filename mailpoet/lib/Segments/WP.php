@@ -196,8 +196,11 @@ class WP {
       return;
     }
     if (!$this->wpUserSiteMembership->isMember($wpUserId)) {
-      // The account still exists, so its subscriber keeps its status and any source of its own
-      $this->wpUserSubscriberLink->clear($wpUserId);
+      // The account still exists, so its subscriber keeps its status and any source of its own.
+      // While switched, the link marks belong to the other site.
+      if (!$this->isSwitchedToAnotherSite()) {
+        $this->wpUserSubscriberLink->clear($wpUserId);
+      }
       if ($subscriber instanceof SubscriberEntity) {
         $this->releaseSubscriber($subscriber);
       }
@@ -288,11 +291,18 @@ class WP {
     $this->segmentsCountRecalculator->recalculateForSubscribers([(int)$subscriber->getId()]);
   }
 
+  /**
+   * MailPoet's tables belong to the site it loaded on; WordPress can switch to another one meanwhile.
+   */
+  private function isSwitchedToAnotherSite(): bool {
+    global $wpdb;
+    return Env::$dbPrefix !== $wpdb->prefix . Env::$pluginPrefix;
+  }
+
   private function hasWooCommerceOrders(string $email): bool {
     // On multisite, WordPress may be switched to another site and its orders. The customer
     // can't be checked there, so it counts as having orders and is left to the next sync.
-    global $wpdb;
-    if (Env::$dbPrefix !== $wpdb->prefix . Env::$pluginPrefix) {
+    if ($this->isSwitchedToAnotherSite()) {
       return true;
     }
     if (!$this->wooHelper->isWooCommerceActive() || $email === '') {
