@@ -69,9 +69,18 @@ class NewsletterDrafts {
     }, $this->segmentsListRepository->getListWithSubscribedSubscribersCounts($this->wooCommerceSegment->getNewsletterSegmentTypes()));
   }
 
-  /** Standard newsletters from the block email editor. */
+  /**
+   * Standard newsletters from the block email editor. Always read from the database, because an MCP
+   * server over STDIO is one long process and a person can change the draft in the meantime.
+   */
   public function findNewsletter(int $id): ?NewsletterEntity {
     $newsletter = $this->newslettersRepository->findOneById($id);
+    if ($newsletter) {
+      $this->newslettersRepository->refresh($newsletter);
+      $postId = (int)$newsletter->getWpPostId();
+      $this->wp->wpCacheDelete($postId, 'posts');
+      $this->wp->wpCacheDelete($postId, 'post_meta');
+    }
     if (
       !$newsletter
       || $newsletter->getType() !== NewsletterEntity::TYPE_STANDARD
@@ -81,6 +90,14 @@ class NewsletterDrafts {
       return null;
     }
     return $newsletter;
+  }
+
+  public function getBusyError(): \WP_Error {
+    return new \WP_Error(
+      'mailpoet_draft_busy',
+      __('Another request is changing this draft, and nothing was saved. Try again in a moment.', 'mailpoet'),
+      ['status' => 409]
+    );
   }
 
   public function getNotFoundError(): \WP_Error {

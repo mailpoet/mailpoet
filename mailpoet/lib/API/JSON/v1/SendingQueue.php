@@ -8,6 +8,7 @@ use MailPoet\API\JSON\Response;
 use MailPoet\API\JSON\ResponseBuilders\HeldCampaignsResponseBuilder;
 use MailPoet\API\JSON\ResponseBuilders\SendingQueuesResponseBuilder;
 use MailPoet\Config\AccessControl;
+use MailPoet\ConflictException;
 use MailPoet\Cron\ActionScheduler\Actions\DaemonTrigger;
 use MailPoet\Cron\CronHelper;
 use MailPoet\Cron\CronTrigger;
@@ -18,6 +19,7 @@ use MailPoet\Entities\ScheduledTaskEntity;
 use MailPoet\Entities\SendingQueueEntity;
 use MailPoet\Mailer\MailerFactory;
 use MailPoet\Newsletter\NewsletterDeleteController;
+use MailPoet\Newsletter\NewsletterLock;
 use MailPoet\Newsletter\NewslettersRepository;
 use MailPoet\Newsletter\NewsletterValidator;
 use MailPoet\Newsletter\Sending\OverdueCampaignHold;
@@ -88,6 +90,8 @@ class SendingQueue extends APIEndpoint {
 
   private NewsletterDeleteController $newsletterDeleteController;
 
+  private NewsletterLock $newsletterLock;
+
   public function __construct(
     SubscribersFeature $subscribersFeature,
     NewslettersRepository $newsletterRepository,
@@ -105,7 +109,8 @@ class SendingQueue extends APIEndpoint {
     FreeDomains $freeDomains,
     OverdueCampaignHold $overdueCampaignHold,
     HeldCampaignsResponseBuilder $heldCampaignsResponseBuilder,
-    NewsletterDeleteController $newsletterDeleteController
+    NewsletterDeleteController $newsletterDeleteController,
+    NewsletterLock $newsletterLock
   ) {
     $this->subscribersFeature = $subscribersFeature;
     $this->subscribersFinder = $subscribersFinder;
@@ -124,6 +129,7 @@ class SendingQueue extends APIEndpoint {
     $this->overdueCampaignHold = $overdueCampaignHold;
     $this->heldCampaignsResponseBuilder = $heldCampaignsResponseBuilder;
     $this->newsletterDeleteController = $newsletterDeleteController;
+    $this->newsletterLock = $newsletterLock;
   }
 
   public function add($data = []) {
@@ -137,6 +143,20 @@ class SendingQueue extends APIEndpoint {
       : false
     );
 
+    try {
+      // An AI agent's draft update takes the same lock, so it can't write after the newsletter is scheduled.
+      return $this->newsletterLock->runForNewsletter((int)$newsletterId, function () use ($newsletterId) {
+        return $this->addNewsletter($newsletterId);
+      });
+    } catch (ConflictException $e) {
+      return $this->errorResponse([
+        APIError::UNKNOWN => __('Another request is changing this email. Try again in a moment.', 'mailpoet'),
+      ], [], Response::STATUS_CONFLICT);
+    }
+  }
+
+  /** @param int|false $newsletterId */
+  private function addNewsletter($newsletterId) {
     // check that the newsletter exists
     $newsletter = $this->newsletterRepository->findOneById($newsletterId);
     $this->newsletterRepository->prefetchOptions([$newsletter]);

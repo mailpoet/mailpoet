@@ -5,11 +5,13 @@ namespace MailPoet\Abilities;
 use Automattic\WooCommerce\EmailEditor\Email_Editor_Container;
 use Automattic\WooCommerce\EmailEditor\Engine\Dependency_Check;
 use MailPoet\Config\AccessControl;
+use MailPoet\ConflictException;
 use MailPoet\EmailEditor\Integrations\MailPoet\EmailEditor;
 use MailPoet\EmailEditor\Integrations\MailPoet\Templates\TemplatesController;
 use MailPoet\Entities\NewsletterEntity;
 use MailPoet\Logging\LoggerFactory;
 use MailPoet\Newsletter\NewsletterDeleteController;
+use MailPoet\Newsletter\NewsletterLock;
 use MailPoet\Newsletter\NewsletterSaveController;
 use MailPoet\Newsletter\NewslettersRepository;
 use MailPoet\WP\Functions as WPFunctions;
@@ -34,6 +36,8 @@ class CreateNewsletterDraftAbility implements Ability {
   /** @var NewsletterDeleteController */
   private $deleteController;
 
+  private NewsletterLock $newsletterLock;
+
   /** @var NewslettersRepository */
   private $newslettersRepository;
 
@@ -50,6 +54,7 @@ class CreateNewsletterDraftAbility implements Ability {
     NewsletterDrafts $drafts,
     NewsletterSaveController $saveController,
     NewsletterDeleteController $deleteController,
+    NewsletterLock $newsletterLock,
     NewslettersRepository $newslettersRepository,
     TemplatesController $templatesController,
     LoggerFactory $loggerFactory,
@@ -58,6 +63,7 @@ class CreateNewsletterDraftAbility implements Ability {
     $this->drafts = $drafts;
     $this->saveController = $saveController;
     $this->deleteController = $deleteController;
+    $this->newsletterLock = $newsletterLock;
     $this->newslettersRepository = $newslettersRepository;
     $this->templatesController = $templatesController;
     $this->loggerFactory = $loggerFactory;
@@ -103,7 +109,25 @@ class CreateNewsletterDraftAbility implements Ability {
       return $this->drafts->getInvalidInputError($prepared['errors']);
     }
 
-    $clientReference = isset($input['client_reference']) ? (string)$input['client_reference'] : null;
+    if (!isset($input['client_reference'])) {
+      return $this->create($prepared, null);
+    }
+    $clientReference = (string)$input['client_reference'];
+    try {
+      // A retry can arrive while the first call is still creating the draft.
+      return $this->newsletterLock->run('client_reference_' . $clientReference, function () use ($prepared, $clientReference) {
+        return $this->create($prepared, $clientReference);
+      });
+    } catch (ConflictException $e) {
+      return $this->drafts->getBusyError();
+    }
+  }
+
+  /**
+   * @param PreparedDraft $prepared
+   * @return array|\WP_Error
+   */
+  private function create(array $prepared, ?string $clientReference) {
     $existing = $clientReference === null ? null : $this->findByClientReference($clientReference);
     if ($existing) {
       return array_merge($this->drafts->buildOutput($existing), ['created' => false, 'warnings' => $prepared['warnings']]);
@@ -141,8 +165,8 @@ class CreateNewsletterDraftAbility implements Ability {
         'post_content' => (string)$prepared['markup'],
       ]);
       $this->wp->updatePostMeta($postId, '_wp_page_template', $this->templatesController->getDefaultTemplateSlug());
-      if ($clientReference !== null) {
-        $this->wp->updatePostMeta($postId, self::CLIENT_REFERENCE_META_KEY, $this->wp->wpSlash($clientReference));
+      if ($clientReference !== null && !$this->wp->updatePostMeta($postId, self::CLIENT_REFERENCE_META_KEY, $this->wp->wpSlash($clientReference))) {
+        throw new \RuntimeException('The client reference was not saved.');
       }
       return $newsletter;
     } catch (\Throwable $e) {

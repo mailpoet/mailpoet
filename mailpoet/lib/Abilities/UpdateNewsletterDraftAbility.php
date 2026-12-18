@@ -3,8 +3,10 @@
 namespace MailPoet\Abilities;
 
 use MailPoet\Config\AccessControl;
+use MailPoet\ConflictException;
 use MailPoet\Entities\NewsletterEntity;
 use MailPoet\Logging\LoggerFactory;
+use MailPoet\Newsletter\NewsletterLock;
 use MailPoet\Newsletter\NewsletterSaveController;
 use MailPoet\WP\Functions as WPFunctions;
 use MailPoetVendor\Carbon\Carbon;
@@ -23,6 +25,8 @@ class UpdateNewsletterDraftAbility implements Ability {
   /** @var NewsletterSaveController */
   private $saveController;
 
+  private NewsletterLock $newsletterLock;
+
   /** @var LoggerFactory */
   private $loggerFactory;
 
@@ -33,12 +37,14 @@ class UpdateNewsletterDraftAbility implements Ability {
     NewsletterDrafts $drafts,
     NewsletterDraftReader $reader,
     NewsletterSaveController $saveController,
+    NewsletterLock $newsletterLock,
     LoggerFactory $loggerFactory,
     WPFunctions $wp
   ) {
     $this->drafts = $drafts;
     $this->reader = $reader;
     $this->saveController = $saveController;
+    $this->newsletterLock = $newsletterLock;
     $this->loggerFactory = $loggerFactory;
     $this->wp = $wp;
   }
@@ -81,6 +87,18 @@ class UpdateNewsletterDraftAbility implements Ability {
    */
   public function execute($input = null) {
     $input = (array)$input;
+    try {
+      // Sending takes the same lock, so a draft can't be scheduled between the checks and the save.
+      return $this->newsletterLock->runForNewsletter((int)$input['id'], function () use ($input) {
+        return $this->update($input);
+      });
+    } catch (ConflictException $e) {
+      return $this->drafts->getBusyError();
+    }
+  }
+
+  /** @return array|\WP_Error */
+  private function update(array $input) {
     $newsletter = $this->drafts->findNewsletter((int)$input['id']);
     if (!$newsletter) {
       return $this->drafts->getNotFoundError();

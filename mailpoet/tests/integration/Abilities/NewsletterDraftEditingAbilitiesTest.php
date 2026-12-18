@@ -3,6 +3,7 @@
 namespace MailPoet\Test\Abilities;
 
 use MailPoet\Entities\NewsletterEntity;
+use MailPoet\Newsletter\NewsletterLock;
 use MailPoet\Newsletter\NewsletterSaveController;
 use MailPoet\Newsletter\NewslettersRepository;
 use MailPoet\Newsletter\Sending\SendingQueuesRepository;
@@ -421,6 +422,41 @@ https://www.youtube.com/watch?v=dQw4w9WgXcQ
     $this->assertInstanceOf(\WP_Error::class, $result);
     verify($result->get_error_code())->equals('mailpoet_draft_not_editable');
     verify($this->get($created['id'])['subject'])->equals('Original');
+  }
+
+  public function testUpdateSeesWhatAnotherRequestChanged(): void {
+    global $wpdb;
+    $scheduled = $this->createDraft();
+    $edited = $this->createDraft();
+    // Direct queries leave the loaded entities and the post cache as they are, like another request does.
+    $newslettersTable = $this->newslettersRepository->getTableName();
+    $wpdb->update($newslettersTable, ['status' => NewsletterEntity::STATUS_SCHEDULED], ['id' => $scheduled['id']]);
+    $content = str_replace('Inside', 'Edited by a person', $this->getPostContent($edited['wp_post_id']));
+    $wpdb->update($wpdb->posts, ['post_content' => $content], ['ID' => $edited['wp_post_id']]);
+
+    $scheduledResult = $this->update($scheduled['id'], ['version' => $scheduled['version'], 'subject' => 'Changed']);
+    $editedResult = $this->update($edited['id'], ['version' => $edited['version'], 'subject' => 'Changed']);
+
+    $this->assertInstanceOf(\WP_Error::class, $scheduledResult);
+    verify($scheduledResult->get_error_code())->equals('mailpoet_draft_not_editable');
+    $this->assertInstanceOf(\WP_Error::class, $editedResult);
+    verify($editedResult->get_error_code())->equals('mailpoet_draft_changed');
+  }
+
+  public function testUpdateHoldsTheNewsletterLockWhileItSaves(): void {
+    global $wpdb;
+    $created = $this->createDraft();
+    $lockName = $this->diContainer->get(NewsletterLock::class)->getName('newsletter_' . $created['id']);
+    $isFree = null;
+    $check = function () use (&$isFree, $wpdb, $lockName): void {
+      $isFree = $wpdb->get_var($wpdb->prepare('SELECT IS_FREE_LOCK(%s)', $lockName));
+    };
+    add_action('post_updated', $check);
+
+    $this->update($created['id'], ['version' => $created['version'], 'blocks' => [['type' => 'paragraph', 'text' => 'Agent']]]);
+
+    remove_action('post_updated', $check);
+    verify($isFree)->equals('0');
   }
 
   public function testADraftWithASendingQueueIsNotEditable(): void {

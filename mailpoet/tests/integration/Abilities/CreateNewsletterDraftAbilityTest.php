@@ -4,6 +4,7 @@ namespace MailPoet\Test\Abilities;
 
 use MailPoet\EmailEditor\Integrations\MailPoet\EmailEditor;
 use MailPoet\Entities\NewsletterEntity;
+use MailPoet\Newsletter\NewsletterLock;
 use MailPoet\Newsletter\NewsletterSaveController;
 use MailPoet\Newsletter\NewslettersRepository;
 use MailPoet\Newsletter\Sending\SendingQueuesRepository;
@@ -444,6 +445,37 @@ class CreateNewsletterDraftAbilityTest extends \MailPoetTest {
     verify($other['created'])->true();
     verify($other['id'])->notEquals($first['id']);
     verify($this->newslettersRepository->findAll())->arrayCount(2);
+  }
+
+  public function testItHoldsALockForTheClientReferenceWhileItCreatesTheDraft(): void {
+    global $wpdb;
+    $lockName = $this->diContainer->get(NewsletterLock::class)->getName('client_reference_retry-1');
+    $isFree = null;
+    $check = function () use (&$isFree, $wpdb, $lockName): void {
+      $isFree = $wpdb->get_var($wpdb->prepare('SELECT IS_FREE_LOCK(%s)', $lockName));
+    };
+    add_action('post_updated', $check);
+
+    $this->createDraft(['subject' => 'Once', 'blocks' => [['type' => 'paragraph', 'text' => 'x']], 'client_reference' => 'retry-1']);
+
+    remove_action('post_updated', $check);
+    verify($isFree)->equals('0');
+  }
+
+  public function testItCreatesNothingWhenTheClientReferenceCannotBeSaved(): void {
+    $postCount = $this->countEmailPosts();
+    $failMeta = function ($check, $postId, $key) {
+      return $key === '_mailpoet_client_reference' ? false : $check;
+    };
+    add_filter('update_post_metadata', $failMeta, 10, 3);
+
+    $result = $this->execute(['subject' => 'Fails', 'blocks' => [['type' => 'paragraph', 'text' => 'x']], 'client_reference' => 'retry-1']);
+
+    remove_filter('update_post_metadata', $failMeta);
+    $this->assertInstanceOf(\WP_Error::class, $result);
+    verify($result->get_error_code())->equals('mailpoet_draft_not_created');
+    verify($this->newslettersRepository->findAll())->empty();
+    verify($this->countEmailPosts())->equals($postCount);
   }
 
   public function testClientReferencesThatDifferOnlyInCaseAreDifferentDrafts(): void {
