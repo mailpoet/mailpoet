@@ -743,6 +743,14 @@ class WooCommerce {
         (`id` int(11) unsigned NOT NULL, UNIQUE(`id`), PRIMARY KEY (`id`)) AS
       {$registeredCustomersSubQuery}
     ");
+    // On multisite a subscriber is unlinked when its account leaves the site, but the account's orders stay,
+    // so the account's email counts as a customer email
+    $this->connection->executeStatement("
+      INSERT IGNORE INTO {$tmpEmailsTableName} (`email`)
+      SELECT wu.user_email FROM {$tmpTableName} wctmp
+      INNER JOIN {$wpdb->users} wu ON wu.ID = wctmp.id
+      WHERE wu.user_email != ''
+    ");
     // Registered users with a customer role
     $this->connection->executeQuery("
       INSERT IGNORE INTO {$tmpTableName}

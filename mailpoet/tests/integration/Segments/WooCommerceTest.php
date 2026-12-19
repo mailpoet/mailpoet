@@ -702,6 +702,28 @@ class WooCommerceTest extends \MailPoetTest {
     verify($subscribers)->arrayCount(4);
   }
 
+  public function testItKeepsCustomerWithOrdersUnderTheirAccountWhenTheAccountLeavesTheSite(): void {
+    global $wpdb;
+    $user = $this->insertRegisteredCustomer();
+    $this->createOrder(['email' => 'user-sync-test-billing' . mt_rand() . '@example.com', 'user_id' => $user->ID]);
+    $this->synchronizeAllCustomers();
+    $subscriber = $this->subscribersRepository->findOneBy(['wpUserId' => $user->ID]);
+    $this->assertInstanceOf(SubscriberEntity::class, $subscriber);
+    verify($subscriber->getIsWoocommerceUser())->true();
+
+    delete_user_meta($user->ID, $wpdb->get_blog_prefix() . 'capabilities');
+    $this->synchronizeAllCustomers();
+
+    $subscriber = $this->reloadSubscriber($subscriber);
+    verify($subscriber->getWpUserId())->equals(is_multisite() ? null : $user->ID);
+    verify($subscriber->getIsWoocommerceUser())->true();
+    verify($subscriber->getDeletedAt())->null();
+    $this->assertCount(1, $this->subscriberSegmentsRepository->findBy([
+      'subscriber' => $subscriber->getId(),
+      'segment' => $this->segmentsRepository->getWooCommerceSegment()->getId(),
+    ]));
+  }
+
   public function testItDoesntRemoveRegisteredCustomersFromTrash(): void {
     $user = $this->insertRegisteredCustomer();
     $this->synchronizeAllCustomers();
