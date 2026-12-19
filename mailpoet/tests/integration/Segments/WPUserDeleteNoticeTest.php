@@ -207,8 +207,10 @@ class WPUserDeleteNoticeTest extends \MailPoetTest {
           '2017-01-02 12:31:12'
         )"
     );
+    $userId = (int)$this->connection->lastInsertId();
+    add_user_meta($userId, $wpdb->get_blog_prefix() . 'capabilities', ['subscriber' => true]);
 
-    return (int)$this->connection->lastInsertId();
+    return $userId;
   }
 
   private function cleanData(): void {

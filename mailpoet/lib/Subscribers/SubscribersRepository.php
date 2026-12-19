@@ -53,6 +53,9 @@ class SubscribersRepository extends Repository {
   /** @var TransientCache */
   private $transientCache;
 
+  /** @var WPUserSiteMembership */
+  private $wpUserSiteMembership;
+
   public function __construct(
     EntityManager $entityManager,
     SubscriberChangesNotifier $changesNotifier,
@@ -60,7 +63,8 @@ class SubscribersRepository extends Repository {
     SegmentsRepository $segmentsRepository,
     SegmentsCountRecalculator $segmentsCountRecalculator,
     WPUserSubscriberLink $wpUserSubscriberLink,
-    TransientCache $transientCache
+    TransientCache $transientCache,
+    WPUserSiteMembership $wpUserSiteMembership
   ) {
     $this->wp = $wp;
     parent::__construct($entityManager);
@@ -69,6 +73,7 @@ class SubscribersRepository extends Repository {
     $this->segmentsCountRecalculator = $segmentsCountRecalculator;
     $this->wpUserSubscriberLink = $wpUserSubscriberLink;
     $this->transientCache = $transientCache;
+    $this->wpUserSiteMembership = $wpUserSiteMembership;
   }
 
   protected function getEntityClassName() {
@@ -1221,9 +1226,15 @@ class SubscribersRepository extends Repository {
     $subscriberSegmentsTable = $this->entityManager->getClassMetadata(SubscriberSegmentEntity::class)->getTableName();
     $segmentsTable = $this->entityManager->getClassMetadata(SegmentEntity::class)->getTableName();
     $deletedAt = $this->getCurrentDateTime()->format('Y-m-d H:i:s');
+    // On multisite, a user who belongs only to other sites is unlinked here too
+    $notSiteMember = $this->wpUserSiteMembership->getNonMemberCondition('s.wp_user_id');
+    $userGone = $notSiteMember === '' ? 'u.id IS NULL' : "(u.id IS NULL OR {$notSiteMember})";
+    // Only a deleted user's subscriber loses its own source, as in WP::releaseFromSite()
+    $detachedSource = $notSiteMember === '' ? ':source' : 'IF(u.id IS NULL, :source, s.source)';
+    $siteMemberParams = $this->wpUserSiteMembership->getParams();
 
     $affectedIds = [];
-    $this->entityManager->wrapInTransaction(function () use ($segmentId, $subscribersTable, $subscriberSegmentsTable, $segmentsTable, $deletedAt, $wpdb, &$affectedIds): void {
+    $this->entityManager->wrapInTransaction(function () use ($segmentId, $subscribersTable, $subscriberSegmentsTable, $segmentsTable, $deletedAt, $wpdb, $notSiteMember, $userGone, $detachedSource, $siteMemberParams, &$affectedIds): void {
       // Hard-delete broken subscribers in the WP-Users segment when they have no
       // email, or when they have no WP user ID and no other list to belong to.
       $brokenCondition = "ss.segment_id = :segmentId
@@ -1308,6 +1319,35 @@ class SubscribersRepository extends Repository {
         ]
       );
 
+      if ($notSiteMember !== '') {
+        // A subscriber the sync created for a user of other sites goes to the trash when it has no list of its own,
+        // with its status kept. One already in the trash may be an admin's choice, so it keeps its source.
+        $this->entityManager->getConnection()->executeStatement(
+          "UPDATE {$subscribersTable} s
+           INNER JOIN {$wpdb->users} u ON u.id = s.wp_user_id
+           SET s.source = :deletedSource,
+             s.deleted_at = IF(
+               s.is_woocommerce_user = 0
+                 AND NOT EXISTS (
+                   SELECT 1 FROM {$subscriberSegmentsTable} ss_other
+                   INNER JOIN {$segmentsTable} seg ON seg.id = ss_other.segment_id
+                   WHERE ss_other.subscriber_id = s.id
+                     AND seg.type != :wpType
+                     AND seg.deleted_at IS NULL
+                 ),
+               :deletedAt,
+               s.deleted_at
+             )
+           WHERE s.source = :wpUserSource AND s.deleted_at IS NULL AND {$notSiteMember}",
+          [
+            'deletedSource' => Source::WORDPRESS_USER_DELETED,
+            'wpUserSource' => Source::WORDPRESS_USER,
+            'wpType' => SegmentEntity::TYPE_WP_USERS,
+            'deletedAt' => $deletedAt,
+          ] + $siteMemberParams
+        );
+      }
+
       // Capture subscribers whose WP-Users membership is subscribed before
       // deleting it — only those have a segments_count that needs updating.
       // Subscribers already handled by the soft-trash above (no other segments)
@@ -1319,9 +1359,9 @@ class SubscribersRepository extends Repository {
          INNER JOIN {$subscribersTable} s ON s.id = ss.subscriber_id
          LEFT JOIN {$wpdb->users} u ON u.id = s.wp_user_id
          WHERE ss.segment_id = :segmentId
-           AND (s.wp_user_id IS NULL OR u.id IS NULL)
+           AND (s.wp_user_id IS NULL OR {$userGone})
            AND ss.status = :status",
-        ['segmentId' => $segmentId, 'status' => $subscribedStatus],
+        ['segmentId' => $segmentId, 'status' => $subscribedStatus] + $siteMemberParams,
         ['segmentId' => ParameterType::INTEGER, 'status' => ParameterType::STRING]
       )->fetchFirstColumn();
       $affectedIds = array_map(fn($id): int => is_numeric($id) ? (int)$id : 0, $rows);
@@ -1333,8 +1373,8 @@ class SubscribersRepository extends Repository {
          INNER JOIN {$subscribersTable} s ON s.id = ss.subscriber_id
          LEFT JOIN {$wpdb->users} u ON u.id = s.wp_user_id
          WHERE ss.segment_id = :segmentId
-           AND (s.wp_user_id IS NULL OR u.id IS NULL)",
-        ['segmentId' => $segmentId],
+           AND (s.wp_user_id IS NULL OR {$userGone})",
+        ['segmentId' => $segmentId] + $siteMemberParams,
         ['segmentId' => ParameterType::INTEGER]
       );
 
@@ -1342,9 +1382,9 @@ class SubscribersRepository extends Repository {
       $this->entityManager->getConnection()->executeStatement(
         "UPDATE {$subscribersTable} s
          LEFT JOIN {$wpdb->users} u ON u.id = s.wp_user_id
-         SET s.wp_user_id = NULL, s.source = :source
-         WHERE s.wp_user_id IS NOT NULL AND u.id IS NULL",
-        ['source' => Source::WORDPRESS_USER_DELETED],
+         SET s.wp_user_id = NULL, s.source = {$detachedSource}
+         WHERE s.wp_user_id IS NOT NULL AND {$userGone}",
+        ['source' => Source::WORDPRESS_USER_DELETED] + $siteMemberParams,
         ['source' => ParameterType::STRING]
       );
     });

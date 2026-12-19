@@ -19,6 +19,7 @@ use MailPoet\Subscribers\Source;
 use MailPoet\Subscribers\SourceUrlResolver;
 use MailPoet\Subscribers\SubscriberSegmentRepository;
 use MailPoet\Subscribers\SubscribersRepository;
+use MailPoet\Subscribers\WPUserSiteMembership;
 use MailPoet\Subscribers\WPUserSubscriberLink;
 use MailPoet\Util\DBCollationChecker;
 use MailPoet\WooCommerce\Helper as WooCommerceHelper;
@@ -54,6 +55,13 @@ class WP {
    * @var array<int, bool>
    */
   private $restoredFormerCustomer = [];
+
+  /**
+   * Per-request, keyed by WP user id: the account was registered in this request.
+   *
+   * @var array<int, bool>
+   */
+  private $registeredInRequest = [];
 
   /** @var SubscribersRepository */
   private $subscribersRepository;
@@ -91,6 +99,9 @@ class WP {
   /** @var WPUserSubscriberLink */
   private $wpUserSubscriberLink;
 
+  /** @var WPUserSiteMembership */
+  private $wpUserSiteMembership;
+
   public function __construct(
     WPFunctions $wp,
     WelcomeScheduler $welcomeScheduler,
@@ -104,7 +115,8 @@ class WP {
     DBCollationChecker $collationChecker,
     SegmentsCountRecalculator $segmentsCountRecalculator,
     SourceUrlResolver $sourceUrlResolver,
-    WPUserSubscriberLink $wpUserSubscriberLink
+    WPUserSubscriberLink $wpUserSubscriberLink,
+    WPUserSiteMembership $wpUserSiteMembership
   ) {
     $this->wp = $wp;
     $this->welcomeScheduler = $welcomeScheduler;
@@ -119,6 +131,7 @@ class WP {
     $this->segmentsCountRecalculator = $segmentsCountRecalculator;
     $this->sourceUrlResolver = $sourceUrlResolver;
     $this->wpUserSubscriberLink = $wpUserSubscriberLink;
+    $this->wpUserSiteMembership = $wpUserSiteMembership;
     $this->databaseConnection = $this->entityManager->getConnection();
     $this->subscribersTable = $this->entityManager->getClassMetadata(SubscriberEntity::class)->getTableName();
   }
@@ -156,6 +169,9 @@ class WP {
       return;
     }
     $wpUserId = (int)$wpUser->ID; // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
+    if (!$this->wpUserSiteMembership->isMember($wpUserId)) {
+      return;
+    }
     if (!$this->wpUserSubscriberLink->confirm($wpUserId, $wpUser->user_email)) { // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
       return;
     }
@@ -176,6 +192,9 @@ class WP {
     }
 
     $currentFilter = $this->wp->currentFilter();
+    if ($currentFilter === 'user_register') {
+      $this->registeredInRequest[$wpUserId] = true;
+    }
     // Delete
     if (in_array($currentFilter, ['delete_user', 'deleted_user', 'remove_user_from_blog'])) {
       $isLinkUnconfirmed = $this->wpUserSubscriberLink->isUnconfirmed($wpUserId);
@@ -183,6 +202,20 @@ class WP {
       $this->wpUserSubscriberLink->clear($wpUserId);
       if ($subscriber instanceof SubscriberEntity) {
         $this->unlinkSubscriberFromWpUser($subscriber, $wpUser, $isLinkUnconfirmed, $ownsSubscriber);
+      }
+      return;
+    }
+    if (!$this->wpUserSiteMembership->isMember($wpUserId)) {
+      // A new account can get its role on this site later in the request, as in a REST user create
+      if (!empty($this->registeredInRequest[$wpUserId])) {
+        return;
+      }
+      // While switched, the link marks belong to the other site
+      if (!$this->isSwitchedToAnotherSite()) {
+        $this->wpUserSubscriberLink->clear($wpUserId);
+      }
+      if ($subscriber instanceof SubscriberEntity) {
+        $this->releaseFromSite($subscriber);
       }
       return;
     }
@@ -271,11 +304,18 @@ class WP {
     $this->segmentsCountRecalculator->recalculateForSubscribers([(int)$subscriber->getId()]);
   }
 
+  /**
+   * MailPoet's tables belong to the site it loaded on; WordPress can switch to another one meanwhile.
+   */
+  private function isSwitchedToAnotherSite(): bool {
+    global $wpdb;
+    return Env::$dbPrefix !== $wpdb->prefix . Env::$pluginPrefix;
+  }
+
   private function hasWooCommerceOrders(string $email): bool {
     // On multisite, WordPress may be switched to another site and its orders. The customer
     // can't be checked there, so it counts as having orders and is left to the next sync.
-    global $wpdb;
-    if (Env::$dbPrefix !== $wpdb->prefix . Env::$pluginPrefix) {
+    if ($this->isSwitchedToAnotherSite()) {
       return true;
     }
     if (!$this->wooHelper->isWooCommerceActive() || $email === '') {
@@ -330,6 +370,35 @@ class WP {
           $subscriber->setSource(Source::WORDPRESS_USER_DELETED);
         }
         if (!$wasTrashed && !$this->hasOtherActiveSegments($subscriber)) {
+          $subscriber->setDeletedAt(Carbon::now()->millisecond(0));
+        }
+      }
+      $this->subscribersRepository->persist($subscriber);
+      $this->subscribersRepository->flush();
+    });
+    $this->segmentsCountRecalculator->recalculateForSubscribers([(int)$subscriber->getId()]);
+  }
+
+  /**
+   * Takes a user who doesn't belong to this site off the WP Users list, with the same rules as the
+   * bulk cleanup. The account still exists, so the subscriber keeps its status, other lists and
+   * WooCommerce flag. Only a subscriber the sync made, on no other list and not a customer, goes to the trash.
+   */
+  private function releaseFromSite(SubscriberEntity $subscriber): void {
+    $wpSegment = $this->segmentsRepository->getWPUsersSegment();
+    $this->entityManager->wrapInTransaction(function() use ($subscriber, $wpSegment): void {
+      $this->entityManager->createQueryBuilder()
+        ->delete(SubscriberSegmentEntity::class, 'ss')
+        ->where('ss.subscriber = :subscriber AND ss.segment = :segment')
+        ->setParameter('subscriber', $subscriber)
+        ->setParameter('segment', $wpSegment)
+        ->getQuery()
+        ->execute();
+      $subscriber->setWpUserId(null);
+      // A subscriber already in the trash may have been trashed by an admin, so it keeps its source and stays there
+      if ($subscriber->getSource() === Source::WORDPRESS_USER && $subscriber->getDeletedAt() === null) {
+        $subscriber->setSource(Source::WORDPRESS_USER_DELETED);
+        if (!$subscriber->getIsWoocommerceUser() && !$this->hasOtherActiveSegments($subscriber)) {
           $subscriber->setDeletedAt(Carbon::now()->millisecond(0));
         }
       }
@@ -736,8 +805,9 @@ class WP {
         INNER JOIN {$wpdb->users} as wu ON s.wp_user_id = wu.id
         {$this->getUnconfirmedLinkJoin()}
         SET s.email = wu.user_email
-        WHERE unconfirmed_link.umeta_id IS NULL";
-    $this->databaseConnection->executeStatement($updateSql, $this->getUnconfirmedLinkParams());
+        WHERE unconfirmed_link.umeta_id IS NULL
+        {$this->getSiteMemberFilter('wu.id')}";
+    $this->databaseConnection->executeStatement($updateSql, $this->getSyncParams());
 
     $selectSql =
       "SELECT wp_user_id as id, email FROM {$this->subscribersTable}
@@ -765,8 +835,9 @@ class WP {
       "SELECT u.id, u.user_email as email
         FROM {$wpdb->users} u
         LEFT JOIN {$this->subscribersTable} AS s ON s.wp_user_id = u.id
-        WHERE s.wp_user_id IS NULL AND u.user_email != ''";
-    $insertedUserIds = $this->databaseConnection->fetchAllAssociative($selectSql);
+        WHERE s.wp_user_id IS NULL AND u.user_email != ''
+        {$this->getSiteMemberFilter('u.id')}";
+    $insertedUserIds = $this->databaseConnection->fetchAllAssociative($selectSql, $this->wpUserSiteMembership->getParams());
 
     // Insert new users into the subscribers table.
     // The email-based joins can cross a collation boundary when wp_users.user_email and
@@ -798,8 +869,9 @@ class WP {
         INNER JOIN {$this->subscribersTable} existingSubscriber ON wu.user_email {$subscriberEmailCollation} = existingSubscriber.email
         {$linkedUserJoins}
         WHERE s.wp_user_id IS NULL AND wu.user_email != ''
-        AND {$canLink}";
-    $linkingUsers = $this->databaseConnection->fetchAllAssociative($linkingSql, $this->getUnconfirmedLinkParams());
+        AND {$canLink}
+        {$this->getSiteMemberFilter('wu.id')}";
+    $linkingUsers = $this->databaseConnection->fetchAllAssociative($linkingSql, $this->getSyncParams());
     foreach ($linkingUsers as $linkingUser) {
       if (is_numeric($linkingUser['id']) && is_string($linkingUser['email'])) {
         $this->wpUserSubscriberLink->markUnconfirmed((int)$linkingUser['id'], $linkingUser['email']);
@@ -818,6 +890,7 @@ class WP {
         LEFT JOIN {$this->subscribersTable} existingSubscriber ON wu.user_email {$subscriberEmailCollation} = existingSubscriber.email
         {$linkedUserJoins}
         WHERE s.wp_user_id IS NULL AND wu.user_email != ''
+        {$this->getSiteMemberFilter('wu.id')}
         ON DUPLICATE KEY UPDATE
           wp_user_id = IF({$canLink}, wu.id, existingSubscriber.wp_user_id),
           deleted_at = IF(
@@ -840,7 +913,9 @@ class WP {
     foreach (WooCommerce::RESTORABLE_SOURCES as $index => $customerSource) {
       $stmt->bindValue('customerSource' . $index, $customerSource);
     }
-    $stmt->bindValue('unconfirmedLinkMetaKey', $this->wpUserSubscriberLink->getUnconfirmedMetaKey());
+    foreach ($this->getSyncParams() as $name => $value) {
+      $stmt->bindValue($name, $value);
+    }
     $stmt->executeStatement();
 
     // Users who carried the mark and got a subscriber of their own haven't confirmed its address either.
@@ -889,9 +964,10 @@ class WP {
         WHERE s.first_name = ''
         AND s.wp_user_id IS NOT NULL
         AND wpum.meta_value IS NOT NULL
-        AND unconfirmed_link.umeta_id IS NULL";
+        AND unconfirmed_link.umeta_id IS NULL
+        {$this->getSiteMemberFilter('s.wp_user_id')}";
 
-    $this->databaseConnection->executeStatement($sql, $this->getUnconfirmedLinkParams());
+    $this->databaseConnection->executeStatement($sql, $this->getSyncParams());
   }
 
   private function updateLastNames(): void {
@@ -905,9 +981,10 @@ class WP {
         WHERE s.last_name = ''
         AND s.wp_user_id IS NOT NULL
         AND wpum.meta_value IS NOT NULL
-        AND unconfirmed_link.umeta_id IS NULL";
+        AND unconfirmed_link.umeta_id IS NULL
+        {$this->getSiteMemberFilter('s.wp_user_id')}";
 
-    $this->databaseConnection->executeStatement($sql, $this->getUnconfirmedLinkParams());
+    $this->databaseConnection->executeStatement($sql, $this->getSyncParams());
   }
 
   private function updateFirstNameIfMissing(): void {
@@ -920,9 +997,10 @@ class WP {
         SET s.first_name = wu.display_name
         WHERE s.first_name = ''
         AND s.wp_user_id IS NOT NULL
-        AND unconfirmed_link.umeta_id IS NULL";
+        AND unconfirmed_link.umeta_id IS NULL
+        {$this->getSiteMemberFilter('wu.id')}";
 
-    $this->databaseConnection->executeStatement($sql, $this->getUnconfirmedLinkParams());
+    $this->databaseConnection->executeStatement($sql, $this->getSyncParams());
   }
 
   /**
@@ -956,6 +1034,18 @@ class WP {
     return ['unconfirmedLinkMetaKey' => $this->wpUserSubscriberLink->getUnconfirmedMetaKey()];
   }
 
+  /**
+   * @return array<string, string>
+   */
+  private function getSyncParams(): array {
+    return $this->getUnconfirmedLinkParams() + $this->wpUserSiteMembership->getParams();
+  }
+
+  private function getSiteMemberFilter(string $userIdColumn): string {
+    $condition = $this->wpUserSiteMembership->getMemberCondition($userIdColumn);
+    return $condition === '' ? '' : "AND {$condition}";
+  }
+
   private function insertUsersToSegment(): void {
     $wpSegment = $this->segmentsRepository->getWPUsersSegment();
     $subscribersSegmentTable = $this->entityManager->getClassMetadata(SubscriberSegmentEntity::class)->getTableName();
@@ -963,9 +1053,10 @@ class WP {
     $sql =
       "INSERT IGNORE INTO {$subscribersSegmentTable} (subscriber_id, segment_id, status, created_at)
         SELECT s.id, '{$wpSegment->getId()}', :status, CURRENT_TIMESTAMP() FROM {$this->subscribersTable} s
-        WHERE s.wp_user_id > 0";
+        WHERE s.wp_user_id > 0
+        {$this->getSiteMemberFilter('s.wp_user_id')}";
 
-    $this->databaseConnection->executeStatement($sql, ['status' => SubscriberEntity::STATUS_SUBSCRIBED]);
+    $this->databaseConnection->executeStatement($sql, ['status' => SubscriberEntity::STATUS_SUBSCRIBED] + $this->wpUserSiteMembership->getParams());
   }
 
   private function removeOrphanedSubscribers(): void {
