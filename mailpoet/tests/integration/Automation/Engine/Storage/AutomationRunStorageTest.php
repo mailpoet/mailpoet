@@ -177,4 +177,49 @@ class AutomationRunStorageTest extends \MailPoetTest {
       $this->testee->getCountByAutomationTriggerAndSubject($automation, 'mailpoet:test-trigger', $subject)
     );
   }
+
+  /**
+   * @dataProvider dataForNewRunOnIdWithLeftoverSubjects
+   * @param Subject[] $ownSubjects
+   * @param string[] $expectedSubjectKeys
+   */
+  public function testNewRunDropsSubjectsAlreadyStoredUnderItsId(array $ownSubjects, array $expectedSubjectKeys): void {
+    global $wpdb;
+
+    $automation = (new Automation())->create();
+    $previousRun = (new AutomationRunFactory())->withAutomation($automation)->create();
+    $nextRunId = $previousRun->getId() + 1;
+    $leftoverRowsStored = $wpdb->insert($wpdb->prefix . 'mailpoet_automation_run_subjects', [
+      'automation_run_id' => $nextRunId,
+      'key' => 'mailpoet:leftover-subject',
+      'args' => '{"id":1}',
+      'hash' => 'leftover',
+    ]);
+    $this->assertSame(1, $leftoverRowsStored);
+
+    $runId = $this->testee->createAutomationRun(
+      new AutomationRun($automation->getId(), $automation->getVersionId(), 'mailpoet:test-trigger', $ownSubjects)
+    );
+
+    $this->assertSame($nextRunId, $runId);
+    $storedRun = $this->testee->getAutomationRun($runId);
+    $this->assertInstanceOf(AutomationRun::class, $storedRun);
+    $storedSubjectKeys = array_map(function (Subject $subject): string {
+      return $subject->getKey();
+    }, $storedRun->getSubjects());
+    $this->assertSame($expectedSubjectKeys, $storedSubjectKeys);
+  }
+
+  public static function dataForNewRunOnIdWithLeftoverSubjects(): array {
+    return [
+      'run with a subject of its own' => [
+        [new Subject('mailpoet:test-subject', ['id' => 2])],
+        ['mailpoet:test-subject'],
+      ],
+      'run without subjects' => [
+        [],
+        [],
+      ],
+    ];
+  }
 }
