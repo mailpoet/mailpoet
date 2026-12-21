@@ -30,6 +30,7 @@ class AutomationRunStorage {
       $this->throwDatabaseError();
     }
     $automationRunId = $wpdb->insert_id; // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
+    $this->deleteLeftoverSubjects($automationRunId);
 
     if (!$subjectTableData) {
       //We allow for AutomationRuns with no subjects.
@@ -369,6 +370,33 @@ class AutomationRunStorage {
     global $wpdb;
     $wpdb->query($wpdb->prepare('TRUNCATE %i', $this->table));
     $wpdb->query($wpdb->prepare('TRUNCATE %i', $this->subjectTable));
+  }
+
+  /**
+   * Subject rows are linked to a run only by its ID. The database can give out
+   * the same run ID again, for example after the runs table was emptied and
+   * the AUTO_INCREMENT counter was reset. Rows that are already stored under
+   * the new ID belong to a deleted run. Without this cleanup, the steps of
+   * the new run would load them as its own subjects.
+   */
+  private function deleteLeftoverSubjects(int $automationRunId): void {
+    global $wpdb;
+
+    // The rows are looked up first because a DELETE that matches no row still
+    // takes a lock. With the default isolation level, InnoDB puts a gap lock on
+    // the index inside a transaction. Two runs that are created at the same time
+    // can then deadlock when they insert their subjects.
+    $hasLeftoverSubjects = $wpdb->get_var(
+      $wpdb->prepare('SELECT 1 FROM %i WHERE automation_run_id = %d LIMIT 1', $this->subjectTable, $automationRunId)
+    );
+    if ($hasLeftoverSubjects === null) {
+      return;
+    }
+
+    $result = $wpdb->delete($this->subjectTable, ['automation_run_id' => $automationRunId]);
+    if ($result === false) {
+      $this->throwDatabaseError();
+    }
   }
 
   private function throwDatabaseError(): void {
