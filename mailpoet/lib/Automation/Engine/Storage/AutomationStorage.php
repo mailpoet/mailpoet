@@ -427,6 +427,26 @@ class AutomationStorage {
       $this->throwDatabaseError();
     }
 
+    // A join is used because MySQL 5.7 scans the whole subjects table for an IN subquery.
+    // The aliases have no AS because the SQLite driver of WordPress Playground
+    // (sqlite-database-integration 3.1.0) fails on a multi-table DELETE with AS.
+    $subjectsDeleted = $wpdb->query(
+      $wpdb->prepare(
+        '
+          DELETE subjects
+          FROM %i subjects
+          INNER JOIN %i runs ON runs.id = subjects.automation_run_id
+          WHERE runs.automation_id = %d
+        ',
+        $this->subjectsTable,
+        $this->runsTable,
+        $automationId
+      )
+    );
+    if ($subjectsDeleted === false) {
+      $this->throwDatabaseError();
+    }
+
     $runsDeleted = $wpdb->delete($this->runsTable, ['automation_id' => $automationId]);
     if ($runsDeleted === false) {
       $this->throwDatabaseError();
