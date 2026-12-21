@@ -6,6 +6,7 @@ use MailPoet\Automation\Engine\Data\Automation;
 use MailPoet\Automation\Engine\Data\AutomationRun;
 use MailPoet\Automation\Engine\Data\AutomationRunLog;
 use MailPoet\Automation\Engine\Data\Step;
+use MailPoet\Automation\Engine\Data\Subject;
 use MailPoet\Automation\Engine\Storage\AutomationRunLogStorage;
 use MailPoet\Automation\Engine\Storage\AutomationRunStorage;
 use MailPoet\Automation\Engine\Storage\AutomationStorage;
@@ -176,7 +177,8 @@ class AutomationStorageTest extends \MailPoetTest {
     ];
     foreach ($automations as $type => $automation) {
       for ($runI = 0; $runI < 2; $runI++) {
-        $automationRun = new AutomationRun($automation->getId(), $automation->getVersionId(), 'trigger-key', []);
+        $subject = new Subject('mailpoet:test-subject', ['id' => 1]);
+        $automationRun = new AutomationRun($automation->getId(), $automation->getVersionId(), 'trigger-key', [$subject]);
         $runId = $automationRunStorage->createAutomationRun($automationRun);
         $runs[$type][] = $runId;
         for ($logI = 0; $logI < 2; $logI++) {
@@ -189,9 +191,11 @@ class AutomationStorageTest extends \MailPoetTest {
     $this->testee->deleteAutomation($automations['toDelete']);
     foreach ($runs['toDelete'] as $runId) {
       verify($automationRunStorage->getAutomationRun($runId))->null();
+      verify($this->countRunSubjects($runId))->same(0);
     }
     foreach ($runs['toKeep'] as $runId) {
       verify($automationRunStorage->getAutomationRun($runId))->notNull();
+      verify($this->countRunSubjects($runId))->same(1);
     }
     foreach ($runLogs['toDelete'] as $runLogId) {
       verify($automationRunLogStorage->getAutomationRunLog($runLogId))->null();
@@ -434,6 +438,13 @@ class AutomationStorageTest extends \MailPoetTest {
     $automation->setStatus($status);
     $this->testee->updateAutomation($automation);
     return $automation;
+  }
+
+  private function countRunSubjects(int $runId): int {
+    global $wpdb;
+    return (int)$wpdb->get_var(
+      $wpdb->prepare('SELECT COUNT(*) FROM %i WHERE automation_run_id = %d', $wpdb->prefix . 'mailpoet_automation_run_subjects', $runId)
+    );
   }
 
   private function setUpdatedAt(Automation $automation, string $updatedAt): void {
