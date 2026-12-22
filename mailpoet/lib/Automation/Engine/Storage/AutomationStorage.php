@@ -427,13 +427,18 @@ class AutomationStorage {
       $this->throwDatabaseError();
     }
 
+    // Subjects are deleted in the same statement as the runs that own them. With InnoDB
+    // a statement is applied as a whole or not at all, so a failure cannot leave runs
+    // without their subjects.
     // A join is used because MySQL 5.7 scans the whole subjects table for an IN subquery.
-    // The aliases have no AS because the SQLite driver of WordPress Playground
-    // (sqlite-database-integration 3.1.0) fails on a multi-table DELETE with AS.
-    $subjectsDeleted = $wpdb->query(
+    // Two limits come from the SQLite driver of WordPress Playground
+    // (sqlite-database-integration 3.1.0). It fails on a multi-table DELETE with AS, so
+    // the aliases have none. It also fails on a LEFT JOIN here, so the runs that have
+    // no subject are deleted by the next statement.
+    $runsWithSubjectsDeleted = $wpdb->query(
       $wpdb->prepare(
         '
-          DELETE subjects
+          DELETE subjects, runs
           FROM %i subjects
           INNER JOIN %i runs ON runs.id = subjects.automation_run_id
           WHERE runs.automation_id = %d
@@ -443,7 +448,7 @@ class AutomationStorage {
         $automationId
       )
     );
-    if ($subjectsDeleted === false) {
+    if ($runsWithSubjectsDeleted === false) {
       $this->throwDatabaseError();
     }
 

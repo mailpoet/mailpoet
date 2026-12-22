@@ -7,6 +7,7 @@ use MailPoet\Automation\Engine\Data\AutomationRun;
 use MailPoet\Automation\Engine\Data\AutomationRunLog;
 use MailPoet\Automation\Engine\Data\Step;
 use MailPoet\Automation\Engine\Data\Subject;
+use MailPoet\Automation\Engine\Exceptions\InvalidStateException;
 use MailPoet\Automation\Engine\Storage\AutomationRunLogStorage;
 use MailPoet\Automation\Engine\Storage\AutomationRunStorage;
 use MailPoet\Automation\Engine\Storage\AutomationStorage;
@@ -175,6 +176,7 @@ class AutomationStorageTest extends \MailPoetTest {
       'toDelete' => [],
       'toKeep' => [],
     ];
+    $runsWithoutSubject = [];
     foreach ($automations as $type => $automation) {
       for ($runI = 0; $runI < 2; $runI++) {
         $subject = new Subject('mailpoet:test-subject', ['id' => 1]);
@@ -187,8 +189,13 @@ class AutomationStorageTest extends \MailPoetTest {
           $runLogs[$type][] = $logId;
         }
       }
+      $runsWithoutSubject[$type] = $automationRunStorage->createAutomationRun(
+        new AutomationRun($automation->getId(), $automation->getVersionId(), 'trigger-key', [])
+      );
     }
     $this->testee->deleteAutomation($automations['toDelete']);
+    verify($automationRunStorage->getAutomationRun($runsWithoutSubject['toDelete']))->null();
+    verify($automationRunStorage->getAutomationRun($runsWithoutSubject['toKeep']))->notNull();
     foreach ($runs['toDelete'] as $runId) {
       verify($automationRunStorage->getAutomationRun($runId))->null();
       verify($this->countRunSubjects($runId))->same(0);
@@ -202,6 +209,46 @@ class AutomationStorageTest extends \MailPoetTest {
     }
     foreach ($runLogs['toKeep'] as $runLogId) {
       verify($automationRunLogStorage->getAutomationRunLog($runLogId))->notNull();
+    }
+  }
+
+  public function testItLeavesNoRunWithoutItsSubjectsWhenDeleteFails(): void {
+    global $wpdb;
+
+    $automationRunStorage = $this->diContainer->get(AutomationRunStorage::class);
+    $automation = $this->createEmptyAutomation();
+    $runsWithSubject = [];
+    for ($runI = 0; $runI < 2; $runI++) {
+      $subject = new Subject('mailpoet:test-subject', ['id' => 1]);
+      $runsWithSubject[] = $automationRunStorage->createAutomationRun(
+        new AutomationRun($automation->getId(), $automation->getVersionId(), 'trigger-key', [$subject])
+      );
+    }
+    $runWithoutSubject = $automationRunStorage->createAutomationRun(
+      new AutomationRun($automation->getId(), $automation->getVersionId(), 'trigger-key', [])
+    );
+
+    $runsTable = $wpdb->prefix . 'mailpoet_automation_runs';
+    $breakRunsDelete = function (string $query) use ($runsTable): string {
+      return strpos($query, "DELETE FROM `$runsTable`") === 0 ? 'DELETE FROM' : $query;
+    };
+    add_filter('query', $breakRunsDelete);
+    $errorsWereSuppressed = $wpdb->suppress_errors(true);
+    try {
+      $this->testee->deleteAutomation($automation);
+      $this->fail('The delete of the runs was expected to fail.');
+    } catch (InvalidStateException $e) {
+      $this->assertStringContainsString('Database error', $e->getMessage());
+    } finally {
+      remove_filter('query', $breakRunsDelete);
+      $wpdb->suppress_errors($errorsWereSuppressed);
+    }
+
+    // The delete stopped halfway: the run that has no subject is still stored.
+    verify($automationRunStorage->getAutomationRun($runWithoutSubject))->notNull();
+    foreach ($runsWithSubject as $runId) {
+      $runIsStored = $automationRunStorage->getAutomationRun($runId) !== null;
+      verify($this->countRunSubjects($runId))->same($runIsStored ? 1 : 0);
     }
   }
 
