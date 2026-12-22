@@ -389,6 +389,14 @@ class AutomationRunStorage {
     $hasLeftoverSubjects = $wpdb->get_var(
       $wpdb->prepare('SELECT 1 FROM %i WHERE automation_run_id = %d LIMIT 1', $this->subjectTable, $automationRunId)
     );
+
+    // A failed lookup also returns null and skips the cleanup. That is on purpose.
+    // Deleting without knowing would take the lock that the lookup avoids, and
+    // a deadlock rolls back the whole transaction of the caller, for example
+    // an order that WooCommerce saves in a transaction. Throwing would fail
+    // that caller every time the lookup fails, although there is usually nothing
+    // to clean. Skipping only means that this one run behaves as it did before
+    // the cleanup existed.
     if ($hasLeftoverSubjects === null) {
       return;
     }
