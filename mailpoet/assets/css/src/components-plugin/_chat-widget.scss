@@ -1,0 +1,43 @@
+@use '../mixins/breakpoints' as *;
+
+chat-widget {
+  --main-color: var(--wp-admin-theme-color);
+  --bubble-color: var(--wp-admin-theme-color);
+  --ai-sources-color: var(--wp-admin-theme-color);
+  --notice-link-color: var(--wp-admin-theme-color);
+  --notice-link-color-hover: var(--wp-admin-theme-color-darker-20);
+  --response-link-color: var(--wp-admin-theme-color);
+  --response-link-color-hover: var(--wp-admin-theme-color-darker-20);
+
+  // Clears the WordPress version in the admin footer.
+  --mailpoet-chat-button-position: fixed;
+  --mailpoet-chat-button-top: auto;
+  --mailpoet-chat-button-bottom: 32px;
+
+  // Keeps the open chat above the sticky DataViews footer.
+  display: block;
+  position: relative;
+  z-index: 2;
+
+  // While the DataViews footer is stuck to the bottom of the window.
+  &.mailpoet-chat-above-footer {
+    --mailpoet-chat-button-bottom: 70px;
+
+    @include respond-to(small-screen) {
+      --mailpoet-chat-button-bottom: 98px;
+    }
+  }
+
+  // At the end of the listing, the button scrolls with the page.
+  &.mailpoet-chat-below-listing {
+    --mailpoet-chat-button-position: absolute;
+    --mailpoet-chat-button-top: 12px;
+    --mailpoet-chat-button-bottom: auto;
+  }
+}
+
+// Leaves room for the chat button under the listing at the end of the page.
+// WordPress sets 65px here.
+body:has(chat-widget):has(.mailpoet-dataviews) #wpbody-content {
+  padding-bottom: 110px;
+}
