@@ -427,14 +427,27 @@ class AutomationStorage {
       $this->throwDatabaseError();
     }
 
-    // Subjects are deleted in the same statement as the runs that own them. With InnoDB
-    // a statement is applied as a whole or not at all, so a failure cannot leave runs
-    // without their subjects.
-    // A join is used because MySQL 5.7 scans the whole subjects table for an IN subquery.
-    // Two limits come from the SQLite driver of WordPress Playground
-    // (sqlite-database-integration 3.1.0). It fails on a multi-table DELETE with AS, so
-    // the aliases have none. It also fails on a LEFT JOIN here, so the runs that have
-    // no subject are deleted by the next statement.
+    // Runs with subjects go last, so they are still stored when the other delete fails.
+    // Joins because MySQL 5.7 scans the whole subjects table for an IN subquery.
+    // No AS, and no single DELETE of both tables over a LEFT JOIN: the SQLite driver of
+    // WordPress Playground (sqlite-database-integration 3.1.0) fails on them.
+    $runsWithoutSubjectsDeleted = $wpdb->query(
+      $wpdb->prepare(
+        '
+          DELETE runs
+          FROM %i runs
+          LEFT JOIN %i subjects ON subjects.automation_run_id = runs.id
+          WHERE runs.automation_id = %d AND subjects.id IS NULL
+        ',
+        $this->runsTable,
+        $this->subjectsTable,
+        $automationId
+      )
+    );
+    if ($runsWithoutSubjectsDeleted === false) {
+      $this->throwDatabaseError();
+    }
+
     $runsWithSubjectsDeleted = $wpdb->query(
       $wpdb->prepare(
         '
@@ -449,11 +462,6 @@ class AutomationStorage {
       )
     );
     if ($runsWithSubjectsDeleted === false) {
-      $this->throwDatabaseError();
-    }
-
-    $runsDeleted = $wpdb->delete($this->runsTable, ['automation_id' => $automationId]);
-    if ($runsDeleted === false) {
       $this->throwDatabaseError();
     }
 

@@ -212,7 +212,10 @@ class AutomationStorageTest extends \MailPoetTest {
     }
   }
 
-  public function testItLeavesNoRunWithoutItsSubjectsWhenDeleteFails(): void {
+  /**
+   * @dataProvider dataForFailingDeleteStatements
+   */
+  public function testItKeepsRunsWithTheirSubjectsWhenDeleteFails(string $failingStatement, bool $isRunWithoutSubjectStillStored): void {
     global $wpdb;
 
     $automationRunStorage = $this->diContainer->get(AutomationRunStorage::class);
@@ -228,28 +231,33 @@ class AutomationStorageTest extends \MailPoetTest {
       new AutomationRun($automation->getId(), $automation->getVersionId(), 'trigger-key', [])
     );
 
-    $runsTable = $wpdb->prefix . 'mailpoet_automation_runs';
-    $breakRunsDelete = function (string $query) use ($runsTable): string {
-      return strpos($query, "DELETE FROM `$runsTable`") === 0 ? 'DELETE FROM' : $query;
+    $breakStatement = function (string $query) use ($failingStatement): string {
+      return strpos($query, $failingStatement) !== false ? 'DELETE FROM' : $query;
     };
-    add_filter('query', $breakRunsDelete);
+    add_filter('query', $breakStatement);
     $errorsWereSuppressed = $wpdb->suppress_errors(true);
     try {
       $this->testee->deleteAutomation($automation);
-      $this->fail('The delete of the runs was expected to fail.');
+      $this->fail('The delete was expected to fail.');
     } catch (InvalidStateException $e) {
       $this->assertStringContainsString('Database error', $e->getMessage());
     } finally {
-      remove_filter('query', $breakRunsDelete);
+      remove_filter('query', $breakStatement);
       $wpdb->suppress_errors($errorsWereSuppressed);
     }
 
-    // The delete stopped halfway: the run that has no subject is still stored.
-    verify($automationRunStorage->getAutomationRun($runWithoutSubject))->notNull();
+    verify($automationRunStorage->getAutomationRun($runWithoutSubject) !== null)->same($isRunWithoutSubjectStillStored);
     foreach ($runsWithSubject as $runId) {
-      $runIsStored = $automationRunStorage->getAutomationRun($runId) !== null;
-      verify($this->countRunSubjects($runId))->same($runIsStored ? 1 : 0);
+      verify($automationRunStorage->getAutomationRun($runId))->notNull();
+      verify($this->countRunSubjects($runId))->same(1);
     }
+  }
+
+  public static function dataForFailingDeleteStatements(): array {
+    return [
+      'delete of the runs without a subject fails' => ['DELETE runs', true],
+      'delete of the subjects and their runs fails' => ['DELETE subjects, runs', false],
+    ];
   }
 
   public function testItCanGetCountOfActiveAutomationsByTriggersAndActionKeys(): void {
