@@ -53,7 +53,6 @@ export function TestSending() {
         />
         <Button
           type="button"
-          dimension="small"
           variant="secondary"
           onClick={() => sendTestEmail(email, mailer)}
         >
