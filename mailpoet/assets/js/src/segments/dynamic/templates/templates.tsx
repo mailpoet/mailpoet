@@ -8,7 +8,7 @@ import {
 import { WooCommerceActionTypes } from '../dynamic-segments-filters/woocommerce-options';
 import { DateOperator } from '../dynamic-segments-filters/fields/date-fields';
 
-export const templates: SegmentTemplate[] = [
+const templates: SegmentTemplate[] = [
   {
     name: __('Recently Subscribed', 'mailpoet'),
     slug: 'recently-subscribed',
@@ -35,6 +35,10 @@ export const templates: SegmentTemplate[] = [
       'Contacts who have interacted with your emails or made at least one purchase, and received emails from you in the last 30 days.',
       'mailpoet',
     ),
+    descriptionWithoutWooCommerce: __(
+      'Contacts who have interacted with your emails and received emails from you in the last 30 days.',
+      'mailpoet',
+    ),
     isEssential: true,
     filters: [
       {
@@ -51,6 +55,10 @@ export const templates: SegmentTemplate[] = [
     category: SegmentTemplateCategories.ENGAGEMENT,
     description: __(
       'Contacts who have interacted with your emails or made at least one purchase, and received emails from you in the last 3 months.',
+      'mailpoet',
+    ),
+    descriptionWithoutWooCommerce: __(
+      'Contacts who have interacted with your emails and received emails from you in the last 3 months.',
       'mailpoet',
     ),
     isEssential: true,
@@ -71,6 +79,10 @@ export const templates: SegmentTemplate[] = [
       'Contacts who have interacted with your emails or made at least one purchase, and received emails from you in the last 6 months.',
       'mailpoet',
     ),
+    descriptionWithoutWooCommerce: __(
+      'Contacts who have interacted with your emails and received emails from you in the last 6 months.',
+      'mailpoet',
+    ),
     isEssential: true,
     filters: [
       {
@@ -88,6 +100,10 @@ export const templates: SegmentTemplate[] = [
     category: SegmentTemplateCategories.ENGAGEMENT,
     description: __(
       'Contacts who haven’t interacted with your emails, haven’t made a purchase, or haven’t visited your page in the last 6 months.',
+      'mailpoet',
+    ),
+    descriptionWithoutWooCommerce: __(
+      'Contacts who haven’t interacted with your emails or haven’t visited your page in the last 6 months.',
       'mailpoet',
     ),
     filters: [
@@ -377,7 +393,7 @@ export const templates: SegmentTemplate[] = [
   },
 ];
 
-export const templateCategories = [
+const templateCategories = [
   {
     slug: SegmentTemplateCategories.ENGAGEMENT,
     name: __('Engagement', 'mailpoet'),
@@ -385,12 +401,34 @@ export const templateCategories = [
   {
     slug: SegmentTemplateCategories.PURCHASE_HISTORY,
     name: __('Purchase History', 'mailpoet'),
+    requiresWooCommerce: true,
   },
   {
     slug: SegmentTemplateCategories.SHOPPING_BEHAVIOR,
     name: __('Shopping Behavior', 'mailpoet'),
+    requiresWooCommerce: true,
   },
 ];
+
+export function getTemplateCategories(isWooCommerceActive: boolean) {
+  return templateCategories.filter(
+    ({ requiresWooCommerce }) => isWooCommerceActive || !requiresWooCommerce,
+  );
+}
+
+export function getTemplates(isWooCommerceActive: boolean): SegmentTemplate[] {
+  if (isWooCommerceActive) {
+    return templates;
+  }
+  const categories = getTemplateCategories(false).map(({ slug }) => slug);
+  return templates
+    .filter(({ category }) => categories.includes(category))
+    .map((template) => ({
+      ...template,
+      description:
+        template.descriptionWithoutWooCommerce ?? template.description,
+    }));
+}
 
 export function getCategoryNameBySlug(slug) {
   const foundCategory = templateCategories.find(

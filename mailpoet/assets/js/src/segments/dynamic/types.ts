@@ -464,6 +464,7 @@ export type SegmentTemplate = {
   name: string;
   slug: string;
   description: string;
+  descriptionWithoutWooCommerce?: string;
   category: SegmentTemplateCategories;
   isEssential: boolean;
   filters: AnyFormItem[];

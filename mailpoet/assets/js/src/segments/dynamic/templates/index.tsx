@@ -2,8 +2,8 @@ import { __ } from '@wordpress/i18n';
 import { Button, SearchControl } from '@wordpress/components';
 import { TopBarWithBoundary } from 'common/top-bar/top-bar';
 import {
-  templates,
-  templateCategories,
+  getTemplates,
+  getTemplateCategories,
 } from 'segments/dynamic/templates/templates';
 import * as ROUTES from 'segments/routes';
 import { useDispatch, useSelect } from '@wordpress/data';
@@ -13,6 +13,9 @@ import { MailPoet } from 'mailpoet';
 import { BackButton, PageHeader } from '../../../common/page-header';
 import { Footer, Grid, TabPanel, TabTitle } from '../../../common/templates';
 import { TemplateListItem } from './template-list-item';
+
+const templates = getTemplates(MailPoet.isWoocommerceActive);
+const templateCategories = getTemplateCategories(MailPoet.isWoocommerceActive);
 
 const tabs = [
   {
