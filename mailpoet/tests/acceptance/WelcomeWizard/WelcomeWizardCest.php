@@ -59,7 +59,7 @@ class WelcomeWizardCest {
     $i->click('.mailpoet-wizard-continue-button');
 
     // Fourth step of the wizard
-    $i->waitForText('Connect your MailPoet account');
+    $i->waitForText('Create or connect your MailPoet account');
     $i->click('.mailpoet-wizard-continue-button');
     $i->waitForText('Activate your MailPoet account');
     $i->fillField('#mailpoet_premium_key', 'invalid key');
