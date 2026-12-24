@@ -41,6 +41,14 @@ overrides:
   'css-what@<8.1.0': 8.1.0
   'd3-color@<3.1.0': 3.1.0
   'diff@>=6.0.0 <8.0.3': 8.0.4
+  # domutils 3 has no patched release, and these two parents do not accept 4.
+  # Keep the overrides limited to them. domutils 4 removed exports that the
+  # default adapter of css-select 5 needs (svgo passes its own adapter), so it
+  # must not reach other packages that ask for domutils 3. Remove both once
+  # svgo uses css-select 7 and @wordpress/block-library uses
+  # html-react-parser 6.
+  'css-select@5>domutils': 4.1.2
+  'htmlparser2@10>domutils': 4.1.2
   'fast-uri@<3.1.9': 3.1.9
   'ip-address@<=10.1.0': 10.1.1
   'isomorphic-git@<1.38.6': 1.38.6
