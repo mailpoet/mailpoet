@@ -359,6 +359,10 @@ class ManageSegmentsCest {
     $i->login();
     $i->amOnMailpoetPage('Segments');
     $i->click('[data-automation-id="new-segment"]');
+    $i->waitForText('Recently Subscribed');
+    // WooCommerce is not active here, so the templates that need it are hidden.
+    $i->dontSee('Purchase History');
+    $i->dontSee('First-Time Buyers');
     $i->selectSegmentTemplate('Recently Subscribed');
     $i->waitForElementVisible('[data-automation-id="input-name"]');
     $i->seeInField('[data-automation-id="input-name"]', 'Recently Subscribed');
