@@ -47,7 +47,7 @@ class HomepageBasicsCest {
     $i->dontSee('Begin by completing your setup');
 
     $i->wantTo('Check homepage renders product discovery section');
-    $i->see('Start engaging with your customers');
+    $i->see('Start engaging with your subscribers');
     $i->see('Set up a welcome campaign');
     $i->see('Add a subscription form');
     $i->see('Send your first newsletter');
@@ -56,7 +56,7 @@ class HomepageBasicsCest {
     $i->click('button', $productDiscoveryHeadingContext);
     $i->waitForText('Hide setup list', 5, '.components-popover__content');
     $i->click('Hide setup list', '.components-popover__content');
-    $i->dontSee('Start engaging with your customers');
+    $i->dontSee('Start engaging with your subscribers');
 
     $i->wantTo('Check homepage subscribers stats section');
     $subscribersSection = '.mailpoet-subscribers-stats';
