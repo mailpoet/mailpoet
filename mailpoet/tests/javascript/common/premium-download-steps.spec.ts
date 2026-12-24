@@ -1035,9 +1035,8 @@ describe('Premium download steps', function premiumDownloadSteps() {
       'MailPoet Premium is up to date. Reload this page to turn its features back on.',
     );
     await click(findByText('button', 'Reload the page'));
-    expect(jsdomErrors).to.deep.equal([
-      'Not implemented: navigation (except hash changes)',
-    ]);
+    expect(jsdomErrors).to.have.lengthOf(1);
+    expect(jsdomErrors[0]).to.contain('navigation');
   });
 
   it('shows an error box with retry and support when the download cannot start', async () => {
@@ -1087,9 +1086,8 @@ describe('Premium download steps', function premiumDownloadSteps() {
     expect(reload).to.not.equal(undefined);
     await click(reload);
 
-    expect(jsdomErrors).to.deep.equal([
-      'Not implemented: navigation (except hash changes)',
-    ]);
+    expect(jsdomErrors).to.have.lengthOf(1);
+    expect(jsdomErrors[0]).to.contain('navigation');
   });
 
   it('switches the modal to Ask your site admin when the download form is forbidden', async () => {

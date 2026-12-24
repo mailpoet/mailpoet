@@ -249,8 +249,9 @@ describe('Button', function () {
       });
 
       it('has a specified border color', function () {
+        // jQuery colors appear in rgb format, not hex6
         expect(view.$('.mailpoet_editor_button').css('border-color')).to.equal(
-          innerModel.get('styles.block.borderColor'),
+          'rgb(35, 69, 103)',
         );
       });
 
