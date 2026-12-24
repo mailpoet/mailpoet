@@ -8,7 +8,9 @@ use MailPoet\Entities\NewsletterEntity;
 use MailPoet\Entities\StatisticsUnsubscribeEntity;
 use MailPoet\Entities\SubscriberEntity;
 use MailPoet\Entities\SubscriberSegmentEntity;
+use MailPoet\Mailer\Mailer;
 use MailPoet\Services\AuthorizedSenderDomainController;
+use MailPoet\Services\Bridge;
 use MailPoet\Settings\SettingsController;
 use MailPoet\Test\DataFactories\Automation;
 use MailPoet\Test\DataFactories\Form;
@@ -61,6 +63,34 @@ class HomepageDataControllerTest extends \MailPoetTest {
     $data = $this->homepageDataController->getPageData();
     $taskListStatus = $data['taskListStatus'];
     verify($taskListStatus['senderSet'])->true();
+  }
+
+  /**
+   * @dataProvider mssConnectedTaskListStatusProvider
+   */
+  public function testItFetchesMssConnectedTaskListStatus(string $sendingMethod, array $keyState, bool $expected): void {
+    $settings = $this->diContainer->get(SettingsController::class);
+    $settings->set(Mailer::MAILER_CONFIG_SETTING_NAME, [
+      'method' => $sendingMethod,
+      'mailpoet_api_key' => 'stored-key',
+      'mailpoet_api_key_state' => $keyState,
+    ]);
+
+    $data = $this->homepageDataController->getPageData();
+
+    verify($data['taskListStatus']['mssConnected'])->same($expected);
+  }
+
+  public static function mssConnectedTaskListStatusProvider(): array {
+    return [
+      'own sending method, key failed the check' => [Mailer::METHOD_PHPMAIL, ['state' => Bridge::KEY_ALREADY_USED], false],
+      'own sending method, working key' => [Mailer::METHOD_PHPMAIL, ['state' => Bridge::KEY_VALID], false],
+      'sending service, key no longer valid' => [Mailer::METHOD_MAILPOET, ['state' => Bridge::KEY_INVALID], false],
+      'sending service, key over its plan limit' => [Mailer::METHOD_MAILPOET, ['state' => Bridge::KEY_VALID_UNDERPRIVILEGED, 'access_restriction' => Bridge::KEY_ACCESS_SUBSCRIBERS_LIMIT], false],
+      'sending service, working key' => [Mailer::METHOD_MAILPOET, ['state' => Bridge::KEY_VALID], true],
+      'sending service, expiring key' => [Mailer::METHOD_MAILPOET, ['state' => Bridge::KEY_EXPIRING], true],
+      'sending service, key waiting for approval' => [Mailer::METHOD_MAILPOET, ['state' => Bridge::KEY_VALID, 'data' => ['is_approved' => false]], true],
+    ];
   }
 
   public function testItDoesntFetchTaskListStatusWhenTaskListDismissed(): void {

@@ -50,6 +50,9 @@ class HomepageDataController {
   /** @var SenderDomainAuthenticationNotices */
   private $senderDomainAuthenticationNotices;
 
+  /** @var Bridge */
+  private $bridge;
+
   public function __construct(
     SettingsController $settingsController,
     FormsRepository $formsRepository,
@@ -59,7 +62,8 @@ class HomepageDataController {
     SubscribersCountsController $subscribersCountsController,
     AuthorizedSenderDomainController $senderDomainController,
     SenderDomainAuthenticationNotices $senderDomainAuthenticationNotices,
-    WooCommerceHelper $wooCommerceHelper
+    WooCommerceHelper $wooCommerceHelper,
+    Bridge $bridge
   ) {
     $this->settingsController = $settingsController;
     $this->formsRepository = $formsRepository;
@@ -70,6 +74,7 @@ class HomepageDataController {
     $this->subscribersCountsController = $subscribersCountsController;
     $this->senderDomainController = $senderDomainController;
     $this->senderDomainAuthenticationNotices = $senderDomainAuthenticationNotices;
+    $this->bridge = $bridge;
   }
 
   public function getPageData(): array {
@@ -107,7 +112,7 @@ class HomepageDataController {
   private function getTaskListStatus(int $subscribersCount, int $formsCount, int $senderDomainsCount): array {
     return [
       'senderSet' => $this->settingsController->get('sender.address', false) && $this->settingsController->get('sender.name', false),
-      'mssConnected' => Bridge::isMSSKeySpecified(),
+      'mssConnected' => $this->bridge->isMailpoetSendingServiceEnabled() && $this->subscribersFeature->hasValidMssKey(),
       'wooSubscribersImported' => (bool)$this->settingsController->get('woocommerce_import_screen_displayed', false),
       'subscribersAdded' => $formsCount || ($subscribersCount > 10),
       'senderDomainAuthenticated' => $senderDomainsCount > 0,
