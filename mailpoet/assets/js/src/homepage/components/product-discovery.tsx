@@ -104,7 +104,7 @@ export function ProductDiscovery({ onHide }: Props): JSX.Element {
     <>
       <ContentSection
         className="mailpoet-homepage-product-discovery"
-        heading={MailPoet.I18n.t('startEngagingWithYourCustomers')}
+        heading={MailPoet.I18n.t('startEngagingWithYourSubscribers')}
         headingAfter={
           <DropdownMenu
             label={MailPoet.I18n.t('hideList')}
