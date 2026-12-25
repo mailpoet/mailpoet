@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "4fb223b4af032e6ddf886d22952ead1c",
+    "content-hash": "401187336c0fe6425447eaee398850f5",
     "packages": [
         {
             "name": "phar-io/version",
@@ -417,16 +417,16 @@
         },
         {
             "name": "woocommerce/php-stubs",
-            "version": "v2026.12.11.11",
+            "version": "v2026.12.18.1",
             "source": {
                 "type": "git",
                 "url": "https://github.com/woocommerce/php-stubs.git",
-                "reference": "7c9018216b1091832f8220a6a92f5f3122022169"
+                "reference": "ed6a851e5116f1524c94b79146310b7a86705a93"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/woocommerce/php-stubs/zipball/7c9018216b1091832f8220a6a92f5f3122022169",
-                "reference": "7c9018216b1091832f8220a6a92f5f3122022169",
+                "url": "https://api.github.com/repos/woocommerce/php-stubs/zipball/ed6a851e5116f1524c94b79146310b7a86705a93",
+                "reference": "ed6a851e5116f1524c94b79146310b7a86705a93",
                 "shasum": ""
             },
             "type": "library",
@@ -445,9 +445,9 @@
             ],
             "support": {
                 "issues": "https://github.com/woocommerce/php-stubs/issues",
-                "source": "https://github.com/woocommerce/php-stubs/tree/v2026.12.11.11"
+                "source": "https://github.com/woocommerce/php-stubs/tree/v2026.12.18.1"
             },
-            "time": "2026-12-11T07:51:41+00:00"
+            "time": "2026-12-18T06:25:30+00:00"
         }
     ],
     "packages-dev": [],
