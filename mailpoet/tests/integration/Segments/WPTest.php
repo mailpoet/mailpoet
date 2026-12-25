@@ -11,6 +11,7 @@ use MailPoet\Segments\WP;
 use MailPoet\Settings\SettingsController;
 use MailPoet\Subscribers\ConfirmationEmailMailer;
 use MailPoet\Subscribers\Source;
+use MailPoet\Subscribers\SubscriberSegmentRepository;
 use MailPoet\Subscribers\SubscribersRepository;
 use MailPoet\Subscribers\WPUserSubscriberLink;
 use MailPoet\Subscription\Registration;
@@ -2149,6 +2150,413 @@ class WPTest extends \MailPoetTest {
     $this->assertSame('editor@email.com', $subscriber->getEmail());
   }
 
+  public function testSyncAddsOnlyUsersOfThisSite(): void {
+    $memberId = $this->insertUser();
+    $otherSiteUserId = $this->insertUser();
+    $this->moveUserToAnotherSite($otherSiteUserId);
+
+    $this->wpSegment->synchronizeUsers();
+    $this->entityManager->clear();
+
+    $this->assertInstanceOf(SubscriberEntity::class, $this->subscribersRepository->findOneBy(['wpUserId' => $memberId]));
+    $otherSiteSubscriber = $this->subscribersRepository->findOneBy(['email' => $this->getUser($otherSiteUserId)['user_email']]);
+    if (is_multisite()) {
+      verify($otherSiteSubscriber)->null();
+    } else {
+      $this->assertInstanceOf(SubscriberEntity::class, $otherSiteSubscriber);
+      verify($otherSiteSubscriber->getWpUserId())->equals($otherSiteUserId);
+    }
+  }
+
+  public function testSyncAddsUserWithDuplicateRoleRowsOnce(): void {
+    global $wpdb;
+    $id = $this->insertUser();
+    add_user_meta($id, $wpdb->get_blog_prefix() . 'capabilities', ['subscriber' => true]);
+
+    $this->wpSegment->synchronizeUsers();
+    $this->entityManager->clear();
+
+    $subscribers = $this->subscribersRepository->findBy(['email' => $this->getUser($id)['user_email']]);
+    verify($subscribers)->arrayCount(1);
+    verify($subscribers[0]->getWpUserId())->equals($id);
+    verify($subscribers[0]->getSource())->equals(Source::WORDPRESS_USER);
+  }
+
+  public function testSyncDoesNotLinkSubscriberToUserOfAnotherSite(): void {
+    $otherSiteUserId = $this->insertUser();
+    $this->moveUserToAnotherSite($otherSiteUserId);
+    $subscriber = $this->subscriberFactory
+      ->withEmail($this->getUser($otherSiteUserId)['user_email'])
+      ->withSegments([$this->segmentFactory->withName('Form list')->create()])
+      ->create();
+
+    $this->wpSegment->synchronizeUsers();
+    $this->entityManager->clear();
+
+    $subscriber = $this->subscribersRepository->findOneById($subscriber->getId());
+    $this->assertInstanceOf(SubscriberEntity::class, $subscriber);
+    if (is_multisite()) {
+      verify($subscriber->getWpUserId())->null();
+      verify($this->isOnWpUsersList($subscriber))->false();
+    } else {
+      verify($subscriber->getWpUserId())->equals($otherSiteUserId);
+      verify($this->isOnWpUsersList($subscriber))->true();
+    }
+  }
+
+  public function testSyncTakesOffUserWhoNoLongerBelongsToThisSiteAndBringsThemBack(): void {
+    global $wpdb;
+    $id = $this->insertUser();
+    $this->wpSegment->synchronizeUsers();
+    $subscriber = $this->subscribersRepository->findOneBy(['wpUserId' => $id]);
+    $this->assertInstanceOf(SubscriberEntity::class, $subscriber);
+    $subscriber->setStatus(SubscriberEntity::STATUS_SUBSCRIBED);
+    $this->subscribersRepository->flush();
+    $this->moveUserToAnotherSite($id);
+
+    $this->wpSegment->synchronizeUsers();
+    $this->entityManager->clear();
+
+    $subscriber = $this->subscribersRepository->findOneBy(['email' => $this->getUser($id)['user_email']]);
+    $this->assertInstanceOf(SubscriberEntity::class, $subscriber);
+    verify($subscriber->getStatus())->equals(SubscriberEntity::STATUS_SUBSCRIBED);
+    if (is_multisite()) {
+      verify($subscriber->getWpUserId())->null();
+      verify($subscriber->getDeletedAt())->notNull();
+      verify($subscriber->getSource())->equals(Source::WORDPRESS_USER_DELETED);
+      verify($this->isOnWpUsersList($subscriber))->false();
+    } else {
+      verify($subscriber->getWpUserId())->equals($id);
+      verify($subscriber->getDeletedAt())->null();
+      verify($this->isOnWpUsersList($subscriber))->true();
+    }
+
+    add_user_meta($id, $wpdb->get_blog_prefix() . 'capabilities', ['subscriber' => true]);
+    $this->wpSegment->synchronizeUsers();
+    $this->entityManager->clear();
+
+    $subscriber = $this->subscribersRepository->findOneBy(['email' => $this->getUser($id)['user_email']]);
+    $this->assertInstanceOf(SubscriberEntity::class, $subscriber);
+    verify($subscriber->getWpUserId())->equals($id);
+    verify($subscriber->getDeletedAt())->null();
+    verify($subscriber->getSource())->equals(Source::WORDPRESS_USER);
+    verify($subscriber->getStatus())->equals(SubscriberEntity::STATUS_SUBSCRIBED);
+    verify($this->isOnWpUsersList($subscriber))->true();
+  }
+
+  public function testSyncMarksLinkUnconfirmedWhenReturningUserTakesEmailOfDeletedUsersSubscriber(): void {
+    global $wpdb;
+    $returningUserId = $this->insertUser();
+    $deletedUserId = $this->insertUser();
+    $this->wpSegment->synchronizeUsers();
+    $deletedUserSubscriber = $this->subscribersRepository->findOneBy(['wpUserId' => $deletedUserId]);
+    $this->assertInstanceOf(SubscriberEntity::class, $deletedUserSubscriber);
+    $takenEmail = $deletedUserSubscriber->getEmail();
+
+    $this->moveUserToAnotherSite($returningUserId);
+    $this->connection->executeStatement("DELETE FROM {$wpdb->usermeta} WHERE user_id = :id", ['id' => $deletedUserId]);
+    $this->connection->executeStatement("DELETE FROM {$wpdb->users} WHERE ID = :id", ['id' => $deletedUserId]);
+    $this->wpSegment->synchronizeUsers();
+
+    $this->updateWPUserEmail($returningUserId, $takenEmail);
+    add_user_meta($returningUserId, $wpdb->get_blog_prefix() . 'capabilities', ['subscriber' => true]);
+    $this->wpSegment->synchronizeUsers();
+    $this->entityManager->clear();
+
+    $subscriber = $this->subscribersRepository->findOneById($deletedUserSubscriber->getId());
+    $this->assertInstanceOf(SubscriberEntity::class, $subscriber);
+    if (is_multisite()) {
+      verify($subscriber->getWpUserId())->equals($returningUserId);
+      verify($this->wpUserSubscriberLink->isUnconfirmed($returningUserId))->true();
+    } else {
+      verify($subscriber->getWpUserId())->null();
+    }
+  }
+
+  public function testSynchronizeUserKeepsWooCommerceListOfUserOfAnotherSite(): void {
+    $id = $this->insertUser();
+    $this->wpSegment->synchronizeUsers();
+    $subscriber = $this->subscribersRepository->findOneBy(['wpUserId' => $id]);
+    $this->assertInstanceOf(SubscriberEntity::class, $subscriber);
+    $subscriber->setIsWoocommerceUser(true);
+    $this->subscribersRepository->flush();
+    $wooSegment = $this->segmentsRepository->getWooCommerceSegment();
+    $this->diContainer->get(SubscriberSegmentRepository::class)->subscribeToSegments($subscriber, [$wooSegment]);
+    $this->moveUserToAnotherSite($id);
+
+    $this->wpSegment->synchronizeUser($id);
+    $this->entityManager->clear();
+
+    $subscriber = $this->subscribersRepository->findOneById($subscriber->getId());
+    $this->assertInstanceOf(SubscriberEntity::class, $subscriber);
+    verify($subscriber->getIsWoocommerceUser())->true();
+    verify($subscriber->getDeletedAt())->null();
+    $isOnWooList = $this->entityManager->getRepository(SubscriberSegmentEntity::class)->findOneBy([
+      'subscriber' => $subscriber,
+      'segment' => $this->segmentsRepository->getWooCommerceSegment(),
+    ]) instanceof SubscriberSegmentEntity;
+    verify($isOnWooList)->true();
+    verify($subscriber->getWpUserId())->equals(is_multisite() ? null : $id);
+    verify($this->isOnWpUsersList($subscriber))->equals(!is_multisite());
+  }
+
+  public function testSynchronizeUserTrashesSubscriberItMadeForUserOfAnotherSite(): void {
+    $id = $this->insertUser();
+    $this->wpSegment->synchronizeUsers();
+    $subscriber = $this->subscribersRepository->findOneBy(['wpUserId' => $id]);
+    $this->assertInstanceOf(SubscriberEntity::class, $subscriber);
+    $subscriber->setStatus(SubscriberEntity::STATUS_SUBSCRIBED);
+    $this->subscribersRepository->flush();
+    $this->moveUserToAnotherSite($id);
+
+    $this->wpSegment->synchronizeUser($id);
+    $this->entityManager->clear();
+
+    $subscriber = $this->subscribersRepository->findOneById($subscriber->getId());
+    $this->assertInstanceOf(SubscriberEntity::class, $subscriber);
+    verify($subscriber->getStatus())->equals(SubscriberEntity::STATUS_SUBSCRIBED);
+    if (is_multisite()) {
+      verify($subscriber->getWpUserId())->null();
+      verify($subscriber->getDeletedAt())->notNull();
+      verify($subscriber->getSource())->equals(Source::WORDPRESS_USER_DELETED);
+      verify($this->isOnWpUsersList($subscriber))->false();
+    } else {
+      verify($subscriber->getWpUserId())->equals($id);
+      verify($subscriber->getDeletedAt())->null();
+    }
+  }
+
+  public function testSynchronizeUserLeavesTrashedSubscriberOfUserOfAnotherSiteInTheTrash(): void {
+    global $wpdb;
+    $id = $this->insertUser();
+    $this->wpSegment->synchronizeUsers();
+    $subscriber = $this->subscribersRepository->findOneBy(['wpUserId' => $id]);
+    $this->assertInstanceOf(SubscriberEntity::class, $subscriber);
+    $subscriber->setDeletedAt(Carbon::now()->subDay());
+    $this->subscribersRepository->flush();
+    $this->moveUserToAnotherSite($id);
+
+    $this->wpSegment->synchronizeUser($id);
+    $this->entityManager->clear();
+
+    $subscriber = $this->subscribersRepository->findOneById($subscriber->getId());
+    $this->assertInstanceOf(SubscriberEntity::class, $subscriber);
+    verify($subscriber->getDeletedAt())->notNull();
+    verify($subscriber->getSource())->equals(Source::WORDPRESS_USER);
+
+    add_user_meta($id, $wpdb->get_blog_prefix() . 'capabilities', ['subscriber' => true]);
+    $this->wpSegment->synchronizeUser($id);
+    $this->entityManager->clear();
+
+    $subscriber = $this->subscribersRepository->findOneById($subscriber->getId());
+    $this->assertInstanceOf(SubscriberEntity::class, $subscriber);
+    verify($subscriber->getDeletedAt())->notNull();
+    verify($subscriber->getWpUserId())->equals($id);
+  }
+
+  public function testSyncLeavesTrashedSubscriberOfUserOfAnotherSiteInTheTrash(): void {
+    global $wpdb;
+    $id = $this->insertUser();
+    $this->wpSegment->synchronizeUsers();
+    $subscriber = $this->subscribersRepository->findOneBy(['wpUserId' => $id]);
+    $this->assertInstanceOf(SubscriberEntity::class, $subscriber);
+    $subscriber->setDeletedAt(Carbon::now()->subDay());
+    $this->subscribersRepository->flush();
+    $this->moveUserToAnotherSite($id);
+
+    $this->wpSegment->synchronizeUsers();
+    $this->entityManager->clear();
+
+    $subscriber = $this->subscribersRepository->findOneById($subscriber->getId());
+    $this->assertInstanceOf(SubscriberEntity::class, $subscriber);
+    verify($subscriber->getDeletedAt())->notNull();
+    verify($subscriber->getSource())->equals(Source::WORDPRESS_USER);
+
+    add_user_meta($id, $wpdb->get_blog_prefix() . 'capabilities', ['subscriber' => true]);
+    $this->wpSegment->synchronizeUsers();
+    $this->entityManager->clear();
+
+    $subscriber = $this->subscribersRepository->findOneById($subscriber->getId());
+    $this->assertInstanceOf(SubscriberEntity::class, $subscriber);
+    verify($subscriber->getDeletedAt())->notNull();
+    verify($subscriber->getWpUserId())->equals($id);
+  }
+
+  public function testSyncKeepsSourceAndStatusOfOwnSubscriberLinkedToUserOfAnotherSite(): void {
+    $id = $this->insertUser();
+    $subscriber = $this->subscriberFactory
+      ->withEmail($this->getUser($id)['user_email'])
+      ->withSource(Source::FORM)
+      ->withStatus(SubscriberEntity::STATUS_SUBSCRIBED)
+      ->create();
+    $this->wpSegment->synchronizeUsers();
+    $this->moveUserToAnotherSite($id);
+
+    $this->wpSegment->synchronizeUsers();
+    $this->entityManager->clear();
+
+    $subscriber = $this->subscribersRepository->findOneById($subscriber->getId());
+    $this->assertInstanceOf(SubscriberEntity::class, $subscriber);
+    verify($subscriber->getSource())->equals(Source::FORM);
+    verify($subscriber->getStatus())->equals(SubscriberEntity::STATUS_SUBSCRIBED);
+    verify($subscriber->getDeletedAt())->null();
+    verify($subscriber->getWpUserId())->equals(is_multisite() ? null : $id);
+    verify($this->isOnWpUsersList($subscriber))->equals(!is_multisite());
+  }
+
+  public function testSyncKeepsOtherListsOfUserWhoNoLongerBelongsToThisSite(): void {
+    $id = $this->insertUser();
+    $this->wpSegment->synchronizeUsers();
+    $subscriber = $this->subscribersRepository->findOneBy(['wpUserId' => $id]);
+    $this->assertInstanceOf(SubscriberEntity::class, $subscriber);
+    $subscriber->setStatus(SubscriberEntity::STATUS_SUBSCRIBED);
+    $this->subscribersRepository->flush();
+    $this->diContainer->get(SubscriberSegmentRepository::class)->subscribeToSegments($subscriber, [$this->segmentFactory->withName('Form list')->create()]);
+    $this->moveUserToAnotherSite($id);
+
+    $this->wpSegment->synchronizeUsers();
+    $this->entityManager->clear();
+
+    $subscriber = $this->subscribersRepository->findOneById($subscriber->getId());
+    $this->assertInstanceOf(SubscriberEntity::class, $subscriber);
+    verify($subscriber->getDeletedAt())->null();
+    verify($subscriber->getStatus())->equals(SubscriberEntity::STATUS_SUBSCRIBED);
+    verify($subscriber->getSegments()->count())->equals(is_multisite() ? 1 : 2);
+    verify($subscriber->getWpUserId())->equals(is_multisite() ? null : $id);
+  }
+
+  public function testSynchronizeUserDoesNotAddUserOfAnotherSite(): void {
+    $id = $this->insertUser();
+    $this->moveUserToAnotherSite($id);
+
+    $this->wpSegment->synchronizeUser($id);
+    $this->entityManager->clear();
+
+    $subscriber = $this->subscribersRepository->findOneBy(['email' => $this->getUser($id)['user_email']]);
+    if (is_multisite()) {
+      verify($subscriber)->null();
+    } else {
+      $this->assertInstanceOf(SubscriberEntity::class, $subscriber);
+    }
+  }
+
+  public function testUserCreatedInNetworkAdminIsTakenOffThisSiteByTheNextSync(): void {
+    $this->setCurrentUser('admin', 0);
+    $userId = $this->createNetworkUser('network-user', 'network-user@example.com');
+    $this->wpSegment->synchronizeUsers();
+    $this->entityManager->clear();
+
+    $subscriber = $this->subscribersRepository->findOneBy(['email' => 'network-user@example.com']);
+    $this->assertInstanceOf(SubscriberEntity::class, $subscriber);
+    if (is_multisite()) {
+      verify($subscriber->getWpUserId())->null();
+      verify($subscriber->getDeletedAt())->notNull();
+      verify($this->isOnWpUsersList($subscriber))->false();
+    } else {
+      verify($subscriber->getWpUserId())->equals($userId);
+      verify($this->isOnWpUsersList($subscriber))->true();
+    }
+  }
+
+  public function testUserCreatedInNetworkAdminKeepsExistingSubscriberAsItWas(): void {
+    $this->setCurrentUser('admin', 0);
+    $subscriber = $this->subscriberFactory
+      ->withEmail('network-form@example.com')
+      ->withSource(Source::FORM)
+      ->withStatus(SubscriberEntity::STATUS_SUBSCRIBED)
+      ->create();
+
+    $userId = $this->createNetworkUser('network-form', 'network-form@example.com');
+    $this->wpSegment->synchronizeUsers();
+    $this->entityManager->clear();
+
+    $subscriber = $this->subscribersRepository->findOneById($subscriber->getId());
+    $this->assertInstanceOf(SubscriberEntity::class, $subscriber);
+    verify($subscriber->getSource())->equals(Source::FORM);
+    verify($subscriber->getStatus())->equals(SubscriberEntity::STATUS_SUBSCRIBED);
+    verify($subscriber->getDeletedAt())->null();
+    verify($subscriber->getWpUserId())->equals(is_multisite() ? null : $userId);
+  }
+
+  public function testUserCreatedAndAddedToThisSiteInOneRequestKeepsOneSubscriber(): void {
+    $this->setCurrentUser('admin', 0);
+    $userId = $this->createNetworkUser('site-user', 'site-user@example.com');
+    $this->entityManager->clear();
+    $firstSubscriber = $this->subscribersRepository->findOneBy(['email' => 'site-user@example.com']);
+    $this->assertInstanceOf(SubscriberEntity::class, $firstSubscriber);
+
+    if (is_multisite()) {
+      add_user_to_blog(get_current_blog_id(), $userId, 'subscriber');
+    }
+    $this->entityManager->clear();
+
+    $subscribers = $this->subscribersRepository->findBy(['email' => 'site-user@example.com']);
+    verify($subscribers)->arrayCount(1);
+    verify($subscribers[0]->getId())->equals($firstSubscriber->getId());
+    verify($subscribers[0]->getWpUserId())->equals($userId);
+    verify($subscribers[0]->getDeletedAt())->null();
+    verify($subscribers[0]->getSource())->equals(Source::WORDPRESS_USER);
+    verify($this->isOnWpUsersList($subscribers[0]))->true();
+  }
+
+  public function testSyncWhileSwitchedToAnotherSiteKeepsThatSitesLinkMark(): void {
+    $id = $this->insertUser();
+    $this->wpSegment->synchronizeUsers();
+    $subscriber = $this->subscribersRepository->findOneBy(['wpUserId' => $id]);
+    $this->assertInstanceOf(SubscriberEntity::class, $subscriber);
+    $this->moveUserToAnotherSite($id);
+    if (!is_multisite()) {
+      $this->wpSegment->synchronizeUser($id);
+      $this->entityManager->clear();
+      verify($this->subscribersRepository->findOneBy(['wpUserId' => $id]))->instanceOf(SubscriberEntity::class);
+      return;
+    }
+    $otherSiteId = get_current_blog_id() === 1 ? 2 : 1;
+    switch_to_blog($otherSiteId);
+    try {
+      $this->wpUserSubscriberLink->markUnconfirmed($id, $this->getUser($id)['user_email']);
+      $this->wpSegment->synchronizeUser($id);
+      $isStillMarked = $this->wpUserSubscriberLink->isUnconfirmed($id);
+    } finally {
+      restore_current_blog();
+    }
+    $this->entityManager->clear();
+
+    verify($isStillMarked)->true();
+    $subscriber = $this->subscribersRepository->findOneById($subscriber->getId());
+    $this->assertInstanceOf(SubscriberEntity::class, $subscriber);
+    verify($subscriber->getWpUserId())->null();
+    verify($this->isOnWpUsersList($subscriber))->false();
+  }
+
+  public function testUserCreatedAndUpdatedBeforeJoiningThisSiteFiresSubscribedEventsOnce(): void {
+    $this->settings->set('signup_confirmation', ['enabled' => '0']);
+    $this->setCurrentUser('admin', 0);
+    $firedBefore = did_action('mailpoet_segment_subscribed');
+
+    $userId = $this->createNetworkUser('rest-user', 'rest-user@example.com');
+    wp_update_user(['ID' => $userId, 'first_name' => 'Rest']);
+    if (is_multisite()) {
+      add_user_to_blog(get_current_blog_id(), $userId, '');
+    }
+    $this->entityManager->clear();
+
+    verify(did_action('mailpoet_segment_subscribed') - $firedBefore)->equals(2);
+    $subscribers = $this->subscribersRepository->findBy(['email' => 'rest-user@example.com']);
+    verify($subscribers)->arrayCount(1);
+    verify($subscribers[0]->getWpUserId())->equals($userId);
+    verify($subscribers[0]->getDeletedAt())->null();
+    verify($this->isOnWpUsersList($subscribers[0]))->true();
+  }
+
+  private function createNetworkUser(string $login, string $email): int {
+    $userId = is_multisite()
+      ? wpmu_create_user($login, wp_generate_password(), $email)
+      : wp_create_user($login, wp_generate_password(), $email);
+    $this->assertIsInt($userId);
+    return $userId;
+  }
+
   public function _after(): void {
     parent::_after();
     $this->cleanData();
@@ -2202,9 +2610,26 @@ class WPTest extends \MailPoetTest {
 
     $this->connection->executeStatement($sql);
     $id = $this->connection->lastInsertId();
+    add_user_meta((int)$id, $wpdb->get_blog_prefix() . 'capabilities', ['subscriber' => true]);
 
     $this->userIds[] = (int)$id;
     return (int)$id;
+  }
+
+  private function moveUserToAnotherSite(int $id): void {
+    global $wpdb;
+    delete_user_meta($id, $wpdb->get_blog_prefix() . 'capabilities');
+    if (is_multisite()) {
+      $otherSiteId = get_current_blog_id() === 1 ? 2 : 1;
+      add_user_meta($id, $wpdb->get_blog_prefix($otherSiteId) . 'capabilities', ['subscriber' => true]);
+    }
+  }
+
+  private function isOnWpUsersList(SubscriberEntity $subscriber): bool {
+    return $this->entityManager->getRepository(SubscriberSegmentEntity::class)->findOneBy([
+      'subscriber' => $subscriber,
+      'segment' => $this->segmentsRepository->getWPUsersSegment(),
+    ]) instanceof SubscriberSegmentEntity;
   }
 
   private function setCurrentUser(string $who, int $userId): void {
