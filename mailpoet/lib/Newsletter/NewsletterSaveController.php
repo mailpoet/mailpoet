@@ -290,13 +290,21 @@ class NewsletterSaveController {
       // Post meta duplication
       $originalPostMeta = $this->wp->getPostMeta($post->ID);
       foreach ($originalPostMeta as $key => $values) {
-        foreach ($values as $value) {
-          // Unserialize the value if it was serialized to avoid invalid data format
-          if (is_string($value) && is_serialized($value)) {
-            $value = unserialize($value);
-          }
-          update_post_meta($newPostId, $key, $value);
+        if (!is_array($values) || !$values) {
+          continue;
         }
+        // Each update replaces the previous one, so only the last value is kept.
+        $value = end($values);
+        // Unserialize the value if it was serialized to avoid invalid data format
+        if (is_string($value) && is_serialized($value)) {
+          $storedValue = $value;
+          $value = unserialize($storedValue, ['allowed_classes' => false]);
+          if ($this->containsObject($value)) {
+            $this->copyStoredPostMeta((int)$newPostId, (string)$key, $storedValue);
+            continue;
+          }
+        }
+        update_post_meta($newPostId, $key, $value);
       }
 
       $duplicate->setWpPost($this->entityManager->getReference(WpPostEntity::class, $newPostId));
@@ -338,6 +346,35 @@ class NewsletterSaveController {
     $this->newslettersRepository->flush();
 
     return $duplicate;
+  }
+
+  /**
+   * @param mixed $value
+   */
+  private function containsObject($value): bool {
+    $values = [$value];
+    $found = false;
+    array_walk_recursive($values, function ($item) use (&$found) {
+      $found = $found || is_object($item);
+    });
+    return $found;
+  }
+
+  /**
+   * update_post_meta() can't save objects that were not restored, so the stored value is copied as it is.
+   */
+  private function copyStoredPostMeta(int $postId, string $key, string $storedValue): void {
+    global $wpdb;
+    if (!$postId) {
+      return;
+    }
+    $this->wp->deletePostMeta($postId, $key);
+    $wpdb->insert($wpdb->postmeta, [
+      'post_id' => $postId,
+      'meta_key' => $key,
+      'meta_value' => $storedValue,
+    ]);
+    $this->wp->wpCacheDelete($postId, 'post_meta');
   }
 
   private function getNewsletter(array $data): NewsletterEntity {

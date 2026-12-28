@@ -17,7 +17,7 @@ class JsonOrSerializedType extends JsonType {
     }
 
     if (is_string($value) && is_serialized($value)) {
-      return unserialize($value);
+      return unserialize($value, ['allowed_classes' => false]);
     }
     return parent::convertToPHPValue($value, $platform);
   }

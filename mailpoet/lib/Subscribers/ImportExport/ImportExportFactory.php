@@ -107,7 +107,7 @@ class ImportExportFactory {
         'name' => $field['name'],
         'text' => $field['name'], // Required for select2 default functionality
         'type' => $field['type'],
-        'params' => unserialize($field['params']),
+        'params' => unserialize($field['params'], ['allowed_classes' => false]),
         'custom' => true,
       ];
     }, $subscriberCustomFields);

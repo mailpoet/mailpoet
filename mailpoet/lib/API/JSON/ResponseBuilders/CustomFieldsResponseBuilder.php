@@ -22,7 +22,7 @@ class CustomFieldsResponseBuilder {
       'id' => $customField->getId(),
       'name' => $customField->getName(),
       'type' => $customField->getType(),
-      'params' => $customField->getParams(),
+      'params' => $customField->getParams() ?? [],
       'created_at' => ($createdAt = $customField->getCreatedAt()) ? $createdAt->format('Y-m-d H:i:s') : null,
       'updated_at' => ($updatedAt = $customField->getUpdatedAt()) ? $updatedAt->format('Y-m-d H:i:s') : null,
     ];

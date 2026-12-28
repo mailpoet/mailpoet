@@ -24,7 +24,7 @@ class SerializedArrayType extends Type {
     if (!\is_string($value)) {
       return null;
     }
-    $val = \unserialize($value);
+    $val = \unserialize($value, ['allowed_classes' => false]);
     if ($val === \false && $value !== 'b:0;') {
       return null;
     }

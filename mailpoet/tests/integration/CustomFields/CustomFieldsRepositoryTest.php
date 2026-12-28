@@ -3,6 +3,7 @@
 namespace MailPoet\Test\CustomFields;
 
 use MailPoet\CustomFields\CustomFieldsRepository;
+use MailPoet\Entities\CustomFieldEntity;
 use MailPoet\Entities\DynamicSegmentFilterEntity;
 use MailPoet\Entities\FormEntity;
 use MailPoet\Entities\SubscriberCustomFieldEntity;
@@ -10,6 +11,7 @@ use MailPoet\Form\FormsRepository;
 use MailPoet\Test\DataFactories\CustomField as CustomFieldFactory;
 use MailPoet\Test\DataFactories\DynamicSegment as DynamicSegmentFactory;
 use MailPoet\Test\DataFactories\Form as FormFactory;
+use MailPoet\Test\DataFactories\StoredObject;
 use MailPoet\Test\DataFactories\Subscriber as SubscriberFactory;
 use MailPoetVendor\Doctrine\ORM\EntityManager;
 
@@ -291,6 +293,23 @@ class CustomFieldsRepositoryTest extends \MailPoetTest {
     $items = array_column($this->repository->listWithCounts()['items'], null, 'name');
     $this->assertTrue($items['Req']['required']);
     $this->assertFalse($items['Opt']['required']);
+  }
+
+  public function testItLoadsParamsAsPlainData(): void {
+    StoredObject::$restoredCount = 0;
+    $id = (int)(new CustomFieldFactory())->withName('Stored')->create()->getId();
+    $customFieldsTable = $this->orm->getClassMetadata(CustomFieldEntity::class)->getTableName();
+    $this->orm->getConnection()->executeStatement(
+      "UPDATE $customFieldsTable SET params = ? WHERE id = ?",
+      [serialize(['label' => 'Kept', 'item' => new StoredObject()]), $id]
+    );
+    $this->orm->clear();
+
+    $customField = $this->repository->findOneById($id);
+
+    $this->assertInstanceOf(CustomFieldEntity::class, $customField);
+    $this->assertSame('Kept', $customField->getParams()['label'] ?? null);
+    $this->assertSame(0, StoredObject::$restoredCount);
   }
 
   public function testListWithCountsSortsBySubscribersCount(): void {

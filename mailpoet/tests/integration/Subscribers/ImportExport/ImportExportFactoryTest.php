@@ -9,6 +9,7 @@ use MailPoet\Subscribers\ImportExport\ImportExportFactory;
 use MailPoet\Subscribers\SubscribersRepository;
 use MailPoet\Test\DataFactories\CustomField as CustomFieldFactory;
 use MailPoet\Test\DataFactories\Segment as SegmentFactory;
+use MailPoet\Test\DataFactories\StoredObject;
 use MailPoet\Test\DataFactories\Subscriber as SubscriberFactory;
 use MailPoetVendor\Carbon\Carbon;
 
@@ -231,6 +232,22 @@ class ImportExportFactoryTest extends \MailPoetTest {
         ->true();
     }
     verify($formattedSubscriberCustomFields[0]['custom'])->true();
+  }
+
+  public function testItFormatsCustomFieldParamsAsPlainData() {
+    StoredObject::$restoredCount = 0;
+
+    $formatted = $this->importFactory->formatSubscriberCustomFields([
+      [
+        'id' => 1,
+        'name' => 'Stored',
+        'type' => CustomFieldEntity::TYPE_TEXT,
+        'params' => serialize(['label' => 'Kept', 'item' => new StoredObject()]),
+      ],
+    ]);
+
+    verify($formatted[0]['params']['label'])->same('Kept');
+    verify(StoredObject::$restoredCount)->same(0);
   }
 
   public function testItCanFormatFieldsForSelect2Import() {

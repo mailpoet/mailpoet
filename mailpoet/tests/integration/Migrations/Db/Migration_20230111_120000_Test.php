@@ -5,6 +5,7 @@ namespace MailPoet\Migrations\Db;
 use MailPoet\Entities\SegmentEntity;
 use MailPoet\Settings\SettingsController;
 use MailPoet\Test\DataFactories\Segment;
+use MailPoet\Test\DataFactories\StoredObject;
 
 //phpcs:disable Squiz.Classes.ValidClassName.NotCamelCaps
 class Migration_20230111_120000_Test extends \MailPoetTest {
@@ -43,6 +44,17 @@ class Migration_20230111_120000_Test extends \MailPoetTest {
     verify($this->segments[1]->getDisplayInManageSubscriptionPage())->equals(false);
     verify($this->segments[2]->getDisplayInManageSubscriptionPage())->equals(true);
     verify($this->settings->fetch('subscription.segments'))->equals([]);
+  }
+
+  public function testItReadsSubscriptionSettingAsPlainData() {
+    $this->settings->set('subscription', ['segments' => [$this->segments[0]->getId()], 'item' => new StoredObject()]);
+    StoredObject::$restoredCount = 0;
+    $this->migration->run();
+    verify(StoredObject::$restoredCount)->same(0);
+    $this->entityManager->refresh($this->segments[0]);
+    $this->entityManager->refresh($this->segments[1]);
+    verify($this->segments[0]->getDisplayInManageSubscriptionPage())->equals(true);
+    verify($this->segments[1]->getDisplayInManageSubscriptionPage())->equals(false);
   }
 
   public function testItSetsAllToTrueWithoutDefinedSetting() {
