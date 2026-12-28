@@ -296,7 +296,7 @@ class NewsletterSaveController {
         // Each update replaces the previous one, so only the last value is kept.
         $value = end($values);
         // Unserialize the value if it was serialized to avoid invalid data format
-        if (is_string($value) && is_serialized($value)) {
+        if (is_string($value) && $this->wp->isSerialized($value)) {
           $storedValue = $value;
           $value = unserialize($storedValue, ['allowed_classes' => false]);
           if ($this->containsObject($value)) {
@@ -304,7 +304,7 @@ class NewsletterSaveController {
             continue;
           }
         }
-        update_post_meta($newPostId, $key, $value);
+        $this->wp->updatePostMeta((int)$newPostId, (string)$key, $value);
       }
 
       $duplicate->setWpPost($this->entityManager->getReference(WpPostEntity::class, $newPostId));
@@ -368,12 +368,17 @@ class NewsletterSaveController {
     if (!$postId) {
       return;
     }
-    $this->wp->deletePostMeta($postId, $key);
-    $wpdb->insert($wpdb->postmeta, [
-      'post_id' => $postId,
-      'meta_key' => $key,
-      'meta_value' => $storedValue,
-    ]);
+    $row = ['post_id' => $postId, 'meta_key' => $key];
+    $existingRows = (int)$wpdb->get_var($wpdb->prepare(
+      "SELECT COUNT(*) FROM {$wpdb->postmeta} WHERE post_id = %d AND meta_key = %s",
+      $postId,
+      $key
+    ));
+    if ($existingRows) {
+      $wpdb->update($wpdb->postmeta, ['meta_value' => $storedValue], $row);
+    } else {
+      $wpdb->insert($wpdb->postmeta, $row + ['meta_value' => $storedValue]);
+    }
     $this->wp->wpCacheDelete($postId, 'post_meta');
   }
 

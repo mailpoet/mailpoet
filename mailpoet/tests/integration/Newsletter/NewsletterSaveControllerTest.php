@@ -602,6 +602,29 @@ class NewsletterSaveControllerTest extends \MailPoetTest {
     ];
   }
 
+  public function testItReplacesPostMetaAddedToTheDuplicate() {
+    global $wpdb;
+    $newsletter = $this->createNewsletterWithPost('Newsletter Title');
+    $storedMeta = serialize(['item' => new StoredObject()]);
+    $wpdb->insert($wpdb->postmeta, [
+      'post_id' => $newsletter->getWpPostId(),
+      'meta_key' => 'some_meta',
+      'meta_value' => $storedMeta,
+    ]);
+    $addMeta = function ($postId) {
+      add_post_meta($postId, 'some_meta', 'initial value');
+    };
+    add_action('wp_insert_post', $addMeta);
+    add_filter('delete_post_metadata', '__return_false');
+
+    $duplicate = $this->saveController->duplicate($newsletter);
+
+    remove_action('wp_insert_post', $addMeta);
+    remove_filter('delete_post_metadata', '__return_false');
+    $duplicateMeta = $this->diContainer->get(WPFunctions::class)->getPostMeta((int)$duplicate->getWpPostId());
+    verify($duplicateMeta['some_meta'])->same([$storedMeta]);
+  }
+
   public function testItSkipsPostMetaWithoutValues() {
     $newsletter = $this->createNewsletterWithPost('Newsletter Title');
     $postId = $newsletter->getWpPostId();
