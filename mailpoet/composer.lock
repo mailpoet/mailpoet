@@ -136,24 +136,23 @@
         },
         {
             "name": "mixpanel/mixpanel-php",
-            "version": "2.11.0",
+            "version": "2.12.1",
             "source": {
                 "type": "git",
                 "url": "https://github.com/mixpanel/mixpanel-php.git",
-                "reference": "4b0fafacf2129eff5d50721e129b07f0c32687e7"
+                "reference": "aba65797ff31f9f8630c499deddcd7ea05993e14"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/mixpanel/mixpanel-php/zipball/4b0fafacf2129eff5d50721e129b07f0c32687e7",
-                "reference": "4b0fafacf2129eff5d50721e129b07f0c32687e7",
+                "url": "https://api.github.com/repos/mixpanel/mixpanel-php/zipball/aba65797ff31f9f8630c499deddcd7ea05993e14",
+                "reference": "aba65797ff31f9f8630c499deddcd7ea05993e14",
                 "shasum": ""
             },
             "require": {
                 "php": ">=5.0"
             },
             "require-dev": {
-                "phpdocumentor/phpdocumentor": "2.9.*",
-                "phpunit/phpunit": "5.6.*"
+                "phpunit/phpunit": "^8.5.52"
             },
             "type": "library",
             "autoload": {
@@ -179,9 +178,9 @@
             ],
             "support": {
                 "issues": "https://github.com/mixpanel/mixpanel-php/issues",
-                "source": "https://github.com/mixpanel/mixpanel-php/tree/2.11.0"
+                "source": "https://github.com/mixpanel/mixpanel-php/tree/2.12.1"
             },
-            "time": "2023-04-11T23:03:57+00:00"
+            "time": "2026-12-10T07:52:57+00:00"
         },
         {
             "name": "woocommerce/action-scheduler",
