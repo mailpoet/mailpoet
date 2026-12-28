@@ -92,6 +92,29 @@ class CustomFieldsTest extends \MailPoetTest {
     }
   }
 
+  public function testItReturnsEmptyParamsForADamagedCustomField() {
+    $damagedField = $this->repository->findOneBy(['type' => 'date']);
+    $this->assertInstanceOf(CustomFieldEntity::class, $damagedField);
+    $customFieldsTable = $this->entityManager->getClassMetadata(CustomFieldEntity::class)->getTableName();
+    $this->entityManager->getConnection()->executeStatement(
+      "UPDATE $customFieldsTable SET params = ? WHERE id = ?",
+      ['a:1:{broken', $damagedField->getId()]
+    );
+    $this->entityManager->clear();
+
+    set_error_handler('__return_true', E_NOTICE | E_WARNING);
+    try {
+      $response = $this->endpoint->getAll();
+    } finally {
+      restore_error_handler();
+    }
+
+    verify($response->status)->equals(APIResponse::STATUS_OK);
+    $params = array_column($response->data, 'params', 'type');
+    verify($params['date'])->same([]);
+    verify($params['text'])->same($this->customFields[0]['params']);
+  }
+
   public function testItCanDeleteACustomField() {
     $customField = $this->repository->findOneBy(['type' => 'date']);
     $this->assertInstanceOf(CustomFieldEntity::class, $customField);

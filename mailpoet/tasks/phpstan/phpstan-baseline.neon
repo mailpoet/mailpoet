@@ -439,18 +439,6 @@ parameters:
 			path: ../../lib/Newsletter/Editor/PostTransformerContentsExtractor.php
 
 		-
-			message: '#^Call is_serialized\(\) through MailPoet\\WP\\Functions, not directly\.$#'
-			identifier: mailpoet.directWordPressCall
-			count: 1
-			path: ../../lib/Newsletter/NewsletterSaveController.php
-
-		-
-			message: '#^Call update_post_meta\(\) through MailPoet\\WP\\Functions, not directly\.$#'
-			identifier: mailpoet.directWordPressCall
-			count: 1
-			path: ../../lib/Newsletter/NewsletterSaveController.php
-
-		-
 			message: '#^Call wp_trash_post\(\) through MailPoet\\WP\\Functions, not directly\.$#'
 			identifier: mailpoet.directWordPressCall
 			count: 1
