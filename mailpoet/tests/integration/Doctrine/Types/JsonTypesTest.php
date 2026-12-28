@@ -15,6 +15,7 @@ use MailPoet\Doctrine\EventListeners\SubscriberListener;
 use MailPoet\Doctrine\EventListeners\TimestampListener;
 use MailPoet\Doctrine\EventListeners\ValidationListener;
 use MailPoet\Doctrine\Validator\ValidatorFactory;
+use MailPoet\Test\DataFactories\StoredObject;
 use MailPoet\Test\Doctrine\Types\JsonEntity;
 use MailPoet\WP\Emoji;
 use MailPoet\WP\Functions as WPFunctions;
@@ -94,6 +95,22 @@ class JsonTypesTest extends \MailPoetTest {
     $this->assertInstanceOf(JsonEntity::class, $entity); // PHPStan
     verify($entity->getJsonData())->null();
     verify($entity->getJsonOrSerializedData())->same($this->testData);
+  }
+
+  public function testItLoadsSerializedDataAsPlainData() {
+    StoredObject::$restoredCount = 0;
+    $this->connection->executeStatement(
+      "INSERT INTO $this->tableName (id, json_or_serialized_data) VALUES (?, ?)",
+      [
+        1,
+        serialize(['text' => 'kept', 'item' => new StoredObject()]),
+      ]
+    );
+
+    $entity = $this->entityManager->find(JsonEntity::class, 1);
+    $this->assertInstanceOf(JsonEntity::class, $entity); // PHPStan
+    verify($entity->getJsonOrSerializedData()['text'] ?? null)->same('kept');
+    verify(StoredObject::$restoredCount)->same(0);
   }
 
   public function testItSavesNullData() {

@@ -4,6 +4,7 @@ namespace MailPoet\Settings;
 
 use MailPoet\Doctrine\Repository;
 use MailPoet\Entities\SettingEntity;
+use MailPoet\WP\Functions as WPFunctions;
 use MailPoetVendor\Carbon\Carbon;
 use MailPoetVendor\Doctrine\ORM\Query;
 
@@ -35,7 +36,8 @@ class SettingsRepository extends Repository {
       ON DUPLICATE KEY UPDATE value = :value, updated_at = :now
     ", [
       'name' => $name,
-      'value' => is_array($value) ? serialize($value) : $value,
+      // Text that looks serialized is wrapped, so that it is read back as text.
+      'value' => is_array($value) || WPFunctions::get()->isSerialized($value) ? serialize($value) : $value,
       'now' => $now,
     ]);
 

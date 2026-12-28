@@ -41,7 +41,7 @@ class CustomFieldEntity {
   private $type;
 
   /**
-   * @ORM\Column(type="array")
+   * @ORM\Column(type="serialized_array")
    * @var array
    */
   private $params;

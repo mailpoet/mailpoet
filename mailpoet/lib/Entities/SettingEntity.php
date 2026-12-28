@@ -6,6 +6,7 @@ use MailPoet\Doctrine\EntityTraits\AutoincrementedIdTrait;
 use MailPoet\Doctrine\EntityTraits\CreatedAtTrait;
 use MailPoet\Doctrine\EntityTraits\UpdatedAtTrait;
 use MailPoet\Util\Helpers;
+use MailPoet\WP\Functions as WPFunctions;
 use MailPoetVendor\Doctrine\ORM\Mapping as ORM;
 use MailPoetVendor\Symfony\Component\Validator\Constraints as Assert;
 
@@ -43,13 +44,16 @@ class SettingEntity {
 
   /** @return mixed */
   public function getValue() {
-    return $this->value !== null && is_serialized($this->value) ? unserialize($this->value) : $this->value;
+    return $this->value !== null && is_serialized($this->value)
+      ? unserialize($this->value, ['allowed_classes' => false])
+      : $this->value;
   }
 
   /** @param mixed $value */
   public function setValue($value) {
     $value = Helpers::recursiveTrim($value);
-    if (is_array($value)) {
+    // Text that looks serialized is wrapped, so that getValue() returns it as text.
+    if (is_array($value) || WPFunctions::get()->isSerialized($value)) {
       $value = serialize($value);
     }
     $this->value = $value;

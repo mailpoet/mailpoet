@@ -6,6 +6,7 @@ use MailPoet\Entities\DynamicSegmentFilterData;
 use MailPoet\Entities\DynamicSegmentFilterEntity;
 use MailPoet\Segments\DynamicSegments\Filters\EmailAction;
 use MailPoet\Settings\SettingsController;
+use MailPoet\Test\DataFactories\StoredObject;
 
 require_once __DIR__ . '/../../../../lib/Migrations/Db/Migration_20260514_120000_Db.php';
 
@@ -98,6 +99,61 @@ class Migration_20221028_105818_Test extends \MailPoetTest {
     verify($filterNoLink->getFilterData()->getData())->equals(['newsletter_id' => '1', 'operator' => 'none', 'link_ids' => []]);
     verify($filterLink->getFilterData()->getAction())->equals(EmailAction::ACTION_CLICKED);
     verify($filterLink->getFilterData()->getData())->equals(['newsletter_id' => '1', 'operator' => 'none', 'link_ids' => [2]]);
+  }
+
+  /**
+   * @dataProvider filtersMigratedFromOldVersions
+   */
+  public function testItMigratesFilterDataAsPlainData(string $action, string $type, array $data, array $expectedData) {
+    $this->settings->set('db_version', '3.73.0');
+    $id = $this->createSegmentFilter($action, $data + ['item' => new StoredObject()], $type);
+    StoredObject::$restoredCount = 0;
+    $this->migration->run();
+    verify(StoredObject::$restoredCount)->same(0);
+    $filterTable = $this->entityManager->getClassMetadata(DynamicSegmentFilterEntity::class)->getTableName();
+    $filter = $this->entityManager->getConnection()->fetchAssociative("SELECT filter_type, filter_data FROM $filterTable WHERE id = ?", [$id]);
+    $this->assertIsArray($filter);
+    verify($filter['filter_type'])->same($data['segmentType']);
+    $this->assertIsString($filter['filter_data']);
+    $filterData = unserialize($filter['filter_data'], ['allowed_classes' => false]);
+    $this->assertIsArray($filterData);
+    unset($filterData['item']);
+    verify($filterData)->equals($expectedData);
+  }
+
+  public static function filtersMigratedFromOldVersions(): array {
+    return [
+      'filter without type and action columns' => [
+        '',
+        '',
+        ['segmentType' => 'userRole', 'wordpressRole' => 'editor'],
+        ['segmentType' => 'userRole', 'wordpressRole' => 'editor'],
+      ],
+      'purchased product' => [
+        'purchasedProduct',
+        'woocommerce',
+        ['segmentType' => 'woocommerce', 'product_id' => '1'],
+        ['segmentType' => 'woocommerce', 'product_ids' => ['1'], 'operator' => 'any'],
+      ],
+      'purchased in category' => [
+        'purchasedCategory',
+        'woocommerce',
+        ['segmentType' => 'woocommerce', 'category_id' => '1'],
+        ['segmentType' => 'woocommerce', 'category_ids' => ['1'], 'operator' => 'any'],
+      ],
+      'active subscription' => [
+        'hasActiveSubscription',
+        'woocommerceSubscription',
+        ['segmentType' => 'woocommerceSubscription', 'product_id' => '1'],
+        ['segmentType' => 'woocommerceSubscription', 'product_ids' => ['1'], 'operator' => 'any'],
+      ],
+      'email action' => [
+        'opened',
+        'email',
+        ['segmentType' => 'email', 'newsletter_id' => '1'],
+        ['segmentType' => 'email', 'newsletters' => [1], 'operator' => 'any'],
+      ],
+    ];
   }
 
   private function createSegmentFilter(string $action, array $data, string $type, $segmentId = 1): int {

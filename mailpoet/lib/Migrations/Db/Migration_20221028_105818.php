@@ -742,7 +742,7 @@ class Migration_20221028_105818 extends DbMigration {
         continue;
       }
       /** @var array $filterData */
-      $filterData = unserialize($dynamicSegmentFilter['filter_data']);
+      $filterData = unserialize($dynamicSegmentFilter['filter_data'], ['allowed_classes' => false]);
       // bc compatibility fix, the filter with the segmentType userRole didn't have filled action
       if ($filterData['segmentType'] === DynamicSegmentFilterData::TYPE_USER_ROLE && empty($filterData['action'])) {
         $filterData['action'] = UserRole::TYPE;
@@ -776,7 +776,7 @@ class Migration_20221028_105818 extends DbMigration {
 
     foreach ($dynamicSegmentFilters as $dynamicSegmentFilter) {
       /** @var array $filterData */
-      $filterData = unserialize($dynamicSegmentFilter['filter_data']);
+      $filterData = unserialize($dynamicSegmentFilter['filter_data'], ['allowed_classes' => false]);
       if (!isset($filterData['product_ids'])) {
         $filterData['product_ids'] = [];
       }
@@ -818,7 +818,7 @@ class Migration_20221028_105818 extends DbMigration {
 
     foreach ($dynamicSegmentFilters as $dynamicSegmentFilter) {
       /** @var array $filterData */
-      $filterData = unserialize($dynamicSegmentFilter['filter_data']);
+      $filterData = unserialize($dynamicSegmentFilter['filter_data'], ['allowed_classes' => false]);
       if (!isset($filterData['category_ids'])) {
         $filterData['category_ids'] = [];
       }
@@ -860,7 +860,7 @@ class Migration_20221028_105818 extends DbMigration {
 
     foreach ($dynamicSegmentFilters as $dynamicSegmentFilter) {
       /** @var array $filterData */
-      $filterData = unserialize($dynamicSegmentFilter['filter_data']);
+      $filterData = unserialize($dynamicSegmentFilter['filter_data'], ['allowed_classes' => false]);
       if (!isset($filterData['product_ids'])) {
         $filterData['product_ids'] = [];
       }
@@ -902,7 +902,7 @@ class Migration_20221028_105818 extends DbMigration {
         continue;
       }
       $serialized = is_string($dynamicSegmentFilter['filter_data']) ? $dynamicSegmentFilter['filter_data'] : '';
-      $filterData = $serialized !== '' ? unserialize($serialized) : false;
+      $filterData = $serialized !== '' ? unserialize($serialized, ['allowed_classes' => false]) : false;
       if (!is_array($filterData)) {
         continue;
       }

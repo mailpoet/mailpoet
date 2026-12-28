@@ -22,6 +22,7 @@ use MailPoet\Settings\SettingsController;
 use MailPoet\Test\DataFactories\NewsletterOption;
 use MailPoet\Test\DataFactories\NewsletterOptionField;
 use MailPoet\Test\DataFactories\Segment as SegmentFactory;
+use MailPoet\Test\DataFactories\StoredObject;
 use MailPoet\WP\Functions as WPFunctions;
 use MailPoetVendor\Carbon\Carbon;
 
@@ -550,6 +551,72 @@ class NewsletterSaveControllerTest extends \MailPoetTest {
     verify($post->post_author)->equals($wp->getCurrentUserId()); // @phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
     verify($post->post_status)->equals('draft'); // @phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
     verify($postMeta)->equals(['some_meta' => 'value']);
+  }
+
+  public function testItDuplicatesPostMetaAsStored() {
+    global $wpdb;
+    $newsletter = $this->createNewsletterWithPost('Newsletter Title');
+    $storedMeta = serialize(['item' => new StoredObject()]);
+    $wpdb->insert($wpdb->postmeta, [
+      'post_id' => $newsletter->getWpPostId(),
+      'meta_key' => 'some_meta',
+      'meta_value' => $storedMeta,
+    ]);
+    StoredObject::$restoredCount = 0;
+
+    $duplicate = $this->saveController->duplicate($newsletter);
+
+    verify(StoredObject::$restoredCount)->same(0);
+    $duplicateMeta = $this->diContainer->get(WPFunctions::class)->getPostMeta((int)$duplicate->getWpPostId());
+    verify($duplicateMeta['some_meta'])->same([$storedMeta]);
+  }
+
+  /**
+   * @dataProvider repeatedPostMetaValues
+   */
+  public function testItDuplicatesLastPostMetaValue(string $firstValue, string $lastValue) {
+    global $wpdb;
+    $newsletter = $this->createNewsletterWithPost('Newsletter Title');
+    foreach ([$firstValue, $lastValue] as $value) {
+      $wpdb->insert($wpdb->postmeta, [
+        'post_id' => $newsletter->getWpPostId(),
+        'meta_key' => 'some_meta',
+        'meta_value' => $value,
+      ]);
+    }
+    StoredObject::$restoredCount = 0;
+
+    $duplicate = $this->saveController->duplicate($newsletter);
+
+    verify(StoredObject::$restoredCount)->same(0);
+    $duplicateMeta = $this->diContainer->get(WPFunctions::class)->getPostMeta((int)$duplicate->getWpPostId());
+    verify($duplicateMeta['some_meta'])->same([$lastValue]);
+  }
+
+  public function repeatedPostMetaValues(): array {
+    $stored = serialize(['item' => new StoredObject()]);
+    return [
+      'text last' => [$stored, 'last value'],
+      'stored value last' => ['first value', $stored],
+      'two stored values' => [$stored, serialize(['other' => new StoredObject()])],
+    ];
+  }
+
+  public function testItSkipsPostMetaWithoutValues() {
+    $newsletter = $this->createNewsletterWithPost('Newsletter Title');
+    $postId = $newsletter->getWpPostId();
+    $filter = function ($value, $objectId, $metaKey) use ($postId) {
+      return (int)$objectId === $postId && $metaKey === '' ? ['empty_meta' => [], 'text_meta' => 'text', 'some_meta' => ['value']] : $value;
+    };
+    add_filter('get_post_metadata', $filter, 10, 3);
+
+    $duplicate = $this->saveController->duplicate($newsletter);
+
+    remove_filter('get_post_metadata', $filter, 10);
+    $duplicateMeta = $this->diContainer->get(WPFunctions::class)->getPostMeta((int)$duplicate->getWpPostId());
+    verify($duplicateMeta)->arrayHasKey('some_meta');
+    verify($duplicateMeta)->arrayHasNotKey('empty_meta');
+    verify($duplicateMeta)->arrayHasNotKey('text_meta');
   }
 
   public function testItDuplicatesAutomationNewsletterWithPrivatePostStatus() {

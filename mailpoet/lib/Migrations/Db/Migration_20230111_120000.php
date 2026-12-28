@@ -26,7 +26,7 @@ class Migration_20230111_120000 extends DbMigration {
       SELECT value
       FROM {$settingsTable}
       WHERE name = ?", ['subscription']);
-    $subscriptionSetting = is_string($subscriptionSetting) ? unserialize($subscriptionSetting) : [];
+    $subscriptionSetting = is_string($subscriptionSetting) ? unserialize($subscriptionSetting, ['allowed_classes' => false]) : [];
     $subscriptionSetting = is_array($subscriptionSetting) ? $subscriptionSetting : [];
     $segmentIds = $subscriptionSetting['segments'] ?? [];
     if ($segmentIds) {
