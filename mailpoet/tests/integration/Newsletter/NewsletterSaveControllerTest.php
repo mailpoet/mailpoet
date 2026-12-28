@@ -553,6 +553,29 @@ class NewsletterSaveControllerTest extends \MailPoetTest {
     verify($postMeta)->equals(['some_meta' => 'value']);
   }
 
+  public function testItKeepsBackslashesWhenDuplicatingAPost() {
+    $wp = $this->diContainer->get(WPFunctions::class);
+    $title = 'C:\temp news';
+    $content = '<!-- wp:heading {"content":"\u003cstrong\u003eHi\u003c/strong\u003e"} --><h2>C:\temp</h2><!-- /wp:heading -->';
+    $textMeta = 'C:\temp';
+    $arrayMeta = ['path' => 'C:\temp', 'nested' => ['quote' => 'It\\\'s "here"']];
+    $newsletter = $this->createNewsletterWithPost($wp->wpSlash($title));
+    $postId = (int)$newsletter->getWpPostId();
+    $wp->wpUpdatePost(['ID' => $postId, 'post_content' => $wp->wpSlash($content)]);
+    $wp->updatePostMeta($postId, 'text_meta', $wp->wpSlash($textMeta));
+    $wp->updatePostMeta($postId, 'array_meta', $wp->wpSlash($arrayMeta));
+
+    $duplicate = $this->saveController->duplicate($newsletter);
+
+    $duplicateId = (int)$duplicate->getWpPostId();
+    $post = $wp->getPost($duplicateId);
+    $this->assertInstanceOf(\WP_Post::class, $post);
+    verify($post->post_title)->same('Copy of ' . $title); // @phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
+    verify($post->post_content)->same($content); // @phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
+    verify($wp->getPostMeta($duplicateId, 'text_meta', true))->same($textMeta);
+    verify($wp->getPostMeta($duplicateId, 'array_meta', true))->same($arrayMeta);
+  }
+
   public function testItDuplicatesPostMetaAsStored() {
     global $wpdb;
     $newsletter = $this->createNewsletterWithPost('Newsletter Title');

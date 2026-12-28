@@ -286,7 +286,8 @@ class NewsletterSaveController {
         $postData['meta_input'] = ['_mailpoet_is_automation_email' => '1'];
       }
 
-      $newPostId = $this->wp->wpInsertPost($postData);
+      // WordPress strips one level of slashes from post data and post meta when saving.
+      $newPostId = $this->wp->wpInsertPost($this->wp->wpSlash($postData));
       // Post meta duplication
       $originalPostMeta = $this->wp->getPostMeta($post->ID);
       foreach ($originalPostMeta as $key => $values) {
@@ -304,7 +305,7 @@ class NewsletterSaveController {
             continue;
           }
         }
-        $this->wp->updatePostMeta((int)$newPostId, (string)$key, $value);
+        $this->wp->updatePostMeta((int)$newPostId, (string)$key, $this->wp->wpSlash($value));
       }
 
       $duplicate->setWpPost($this->entityManager->getReference(WpPostEntity::class, $newPostId));

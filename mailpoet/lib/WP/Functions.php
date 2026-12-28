@@ -1150,8 +1150,8 @@ class Functions {
   }
 
   /**
-   * @param string|array $value
-   * @return ($value is array ? array : string)
+   * @param mixed $value
+   * @return ($value is array ? array : ($value is string ? string : mixed))
    */
   public function wpSlash($value) {
     return wp_slash($value);
