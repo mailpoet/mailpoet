@@ -811,12 +811,13 @@ class NewslettersRepository extends Repository {
       ->select('COUNT(n.id)')
       ->from(NewsletterEntity::class, 'n')
       ->where('n.parent = :parent')
-      ->andWhere('n.status = :status')
+      // Resending to a failed recipient changes the status back to sending, but keeps sentAt
+      ->andWhere('n.status = :status OR n.sentAt IS NOT NULL')
       ->setParameter('parent', $newsletter->getParent())
       ->setParameter('status', NewsletterEntity::STATUS_SENT);
 
     // Ordered by ID, because sentAt can be missing and is only precise to the second
-    if ($newsletter->getStatus() === NewsletterEntity::STATUS_SENT) {
+    if ($newsletter->getStatus() === NewsletterEntity::STATUS_SENT || $newsletter->getSentAt()) {
       $queryBuilder
         ->andWhere('n.id < :id')
         ->setParameter('id', $newsletter->getId());
