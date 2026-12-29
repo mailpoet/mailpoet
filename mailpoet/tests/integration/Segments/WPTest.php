@@ -3,9 +3,13 @@
 namespace MailPoet\Test\Segments;
 
 use Codeception\Stub;
+use MailPoet\Entities\NewsletterEntity;
+use MailPoet\Entities\NewsletterOptionFieldEntity;
 use MailPoet\Entities\SegmentEntity;
 use MailPoet\Entities\SubscriberEntity;
 use MailPoet\Entities\SubscriberSegmentEntity;
+use MailPoet\Newsletter\Scheduler\WelcomeScheduler;
+use MailPoet\Newsletter\Sending\SendingQueuesRepository;
 use MailPoet\Segments\SegmentsRepository;
 use MailPoet\Segments\WP;
 use MailPoet\Settings\SettingsController;
@@ -16,6 +20,7 @@ use MailPoet\Subscribers\SubscribersRepository;
 use MailPoet\Subscribers\WPUserSubscriberLink;
 use MailPoet\Subscription\Registration;
 use MailPoet\Test\DataFactories\CustomField as CustomFieldFactory;
+use MailPoet\Test\DataFactories\Newsletter as NewsletterFactory;
 use MailPoet\Test\DataFactories\Segment as SegmentFactory;
 use MailPoet\Test\DataFactories\Subscriber as SubscriberFactory;
 use MailPoet\WooCommerce\Helper;
@@ -2093,6 +2098,30 @@ class WPTest extends \MailPoetTest {
     verify($subscriber1->getDeletedAt())->null();
   }
 
+  public function testItSchedulesWelcomeEmailsOnlyForNewUsersAndNewRoles(): void {
+    $id = $this->insertUser();
+    $allRoles = $this->createWelcomeEmailForRole(WelcomeScheduler::WORDPRESS_ALL_ROLES);
+    $subscriberRole = $this->createWelcomeEmailForRole('subscriber');
+    $authorRole = $this->createWelcomeEmailForRole('author');
+    $editorRole = $this->createWelcomeEmailForRole('editor');
+    $user = get_user_by('id', $id);
+    $this->assertInstanceOf(\WP_User::class, $user);
+
+    // An existing user gets another role
+    $user->add_role('author');
+    $this->assertSame([0, 0, 1, 0], $this->countScheduledEmails([$allRoles, $subscriberRole, $authorRole, $editorRole]));
+
+    // An existing user changes to a different role
+    $user->set_role('editor');
+    $this->assertSame([0, 0, 1, 1], $this->countScheduledEmails([$allRoles, $subscriberRole, $authorRole, $editorRole]));
+
+    // A new user registers
+    $newId = wp_insert_user(['user_login' => 'user-sync-test-new', 'user_email' => 'user-sync-test-new@example.com', 'user_pass' => 'password', 'role' => 'subscriber']);
+    $this->assertIsInt($newId);
+    $this->userIds[] = $newId;
+    $this->assertSame([1, 1, 1, 1], $this->countScheduledEmails([$allRoles, $subscriberRole, $authorRole, $editorRole]));
+  }
+
   public function testItDoesNotTrashNewUsersWhoIsWooCustomerToDisabledWPSegment(): void {
     $this->disableWpSegment();
     $randomNumber = rand();
@@ -2595,6 +2624,29 @@ class WPTest extends \MailPoetTest {
    * @param int|null $number
    * @return int
    */
+  private function createWelcomeEmailForRole(string $role): NewsletterEntity {
+    return (new NewsletterFactory())
+      ->withType(NewsletterEntity::TYPE_WELCOME)
+      ->withActiveStatus()
+      ->withOptions([
+        NewsletterOptionFieldEntity::NAME_EVENT => 'user',
+        NewsletterOptionFieldEntity::NAME_ROLE => $role,
+        NewsletterOptionFieldEntity::NAME_AFTER_TIME_TYPE => 'immediate',
+      ])
+      ->create();
+  }
+
+  /**
+   * @param NewsletterEntity[] $newsletters
+   * @return int[]
+   */
+  private function countScheduledEmails(array $newsletters): array {
+    $repository = $this->diContainer->get(SendingQueuesRepository::class);
+    return array_map(function (NewsletterEntity $newsletter) use ($repository): int {
+      return $repository->countBy(['newsletter' => $newsletter]);
+    }, $newsletters);
+  }
+
   private function insertUser(?int $number = null): int {
     global $wpdb;
     $numberSql = !is_null($number) ? (int)$number : 'rand()';

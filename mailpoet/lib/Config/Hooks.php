@@ -421,15 +421,15 @@ class Hooks {
     );
     $this->wp->addAction(
       'add_user_role',
-      [$this->wpSegment, 'synchronizeUser'],
+      [$this->wpSegment, 'synchronizeUserWithAddedRole'],
       6,
-      1
+      2
     );
     $this->wp->addAction(
       'set_user_role',
-      [$this->wpSegment, 'synchronizeUser'],
+      [$this->wpSegment, 'synchronizeUserWithNewRole'],
       6,
-      1
+      3
     );
     $this->wp->addAction(
       'delete_user',
