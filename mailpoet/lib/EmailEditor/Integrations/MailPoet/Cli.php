@@ -67,11 +67,11 @@ class Cli {
         return;
       }
 
-      $this->wp->wpUpdatePost([
+      $this->wp->wpUpdatePost($this->wp->wpSlash([
         'ID' => $wpPost->getId(),
         'post_title' => $this->getTemplateName($template['name']),
         'post_content' => $content,
-      ]);
+      ]));
       WP_CLI::log("Created a new email template {$template['name']}.");
     }
     WP_CLI::log('Finished creating MailPoet email editor templates.');
