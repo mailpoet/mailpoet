@@ -14,6 +14,22 @@ globalWithDom.Element = dom.window.Element;
 import { sanitizePreviewHtml } from '../../../assets/js/src/mailpoet-custom-email-editor-blocks/latest-posts/post-content/sanitize-preview-html';
 
 describe('sanitizePreviewHtml', () => {
+  let previousWindow: unknown;
+  let previousDocument: unknown;
+
+  // Other specs replace these globals before this one runs.
+  before(() => {
+    previousWindow = globalWithDom.window;
+    previousDocument = globalWithDom.document;
+    globalWithDom.window = dom.window;
+    globalWithDom.document = dom.window.document;
+  });
+
+  after(() => {
+    globalWithDom.window = previousWindow;
+    globalWithDom.document = previousDocument;
+  });
+
   it('drops event handler attributes but keeps the element', () => {
     const result = sanitizePreviewHtml(
       '<p>before</p><img src="a.png" onerror="broken()"><p>after</p>',
