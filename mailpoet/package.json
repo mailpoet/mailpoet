@@ -64,7 +64,6 @@
     "@wordpress/data-controls": "^5.1.0",
     "@wordpress/dataviews": "^22.0.0",
     "@wordpress/date": "^6.1.0",
-    "@wordpress/dom": "^5.1.0",
     "@wordpress/edit-post": "^9.1.0",
     "@wordpress/edit-site": "^8.1.0",
     "@wordpress/editor": "^16.1.0",
