@@ -181,6 +181,23 @@ class WP {
     }
   }
 
+  /**
+   * Runs on add_user_role, which doesn't say if the user is new. Passing the other roles
+   * marks them as an existing user; for a new one, set_user_role and user_register follow.
+   */
+  public function synchronizeUserWithAddedRole(int $wpUserId, string $role): void {
+    $wpUser = $this->wp->getUserdata($wpUserId);
+    $roles = $wpUser instanceof \WP_User ? $wpUser->roles : [];
+    $this->synchronizeUser($wpUserId, ['roles' => array_diff($roles, [$role])]);
+  }
+
+  /**
+   * Runs on set_user_role. A user without previous roles is new to the site.
+   */
+  public function synchronizeUserWithNewRole(int $wpUserId, string $role, array $oldRoles = []): void {
+    $this->synchronizeUser($wpUserId, $oldRoles ? ['roles' => $oldRoles] : false);
+  }
+
   public function synchronizeUser(int $wpUserId, $oldWpUserData = false): void {
     $wpUser = $this->wp->getUserdata($wpUserId);
     if ($wpUser === false) return;
