@@ -437,9 +437,9 @@ class ShortcodesTest extends \MailPoetTest {
   public function testPostNotificationNumberStaysTheSameAfterSending(): void {
     $parent = (new NewsletterFactory())->withPostNotificationsType()->create();
     $first = (new NewsletterFactory())->withPostNotificationHistoryType()->withParent($parent)
-      ->withSentStatus()->withSentAt(new \DateTimeImmutable('2026-12-01 10:00:00'))->create();
+      ->withSentStatus()->create();
     $second = (new NewsletterFactory())->withPostNotificationHistoryType()->withParent($parent)
-      ->withSentStatus()->withSentAt(new \DateTimeImmutable('2026-12-02 10:00:00'))->create();
+      ->withSentStatus()->create();
     $sending = (new NewsletterFactory())->withPostNotificationHistoryType()->withParent($parent)
       ->withStatus(NewsletterEntity::STATUS_SENDING)->create();
 

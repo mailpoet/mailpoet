@@ -815,10 +815,11 @@ class NewslettersRepository extends Repository {
       ->setParameter('parent', $newsletter->getParent())
       ->setParameter('status', NewsletterEntity::STATUS_SENT);
 
-    if ($newsletter->getStatus() === NewsletterEntity::STATUS_SENT && $newsletter->getSentAt()) {
+    // Ordered by ID, because sentAt can be missing and is only precise to the second
+    if ($newsletter->getStatus() === NewsletterEntity::STATUS_SENT) {
       $queryBuilder
-        ->andWhere('n.sentAt < :sentAt')
-        ->setParameter('sentAt', $newsletter->getSentAt());
+        ->andWhere('n.id < :id')
+        ->setParameter('id', $newsletter->getId());
     }
     return (int)$queryBuilder->getQuery()->getSingleScalarResult();
   }
