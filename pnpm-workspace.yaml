@@ -87,6 +87,13 @@ allowBuilds:
 autoInstallPeers: false
 pmOnFail: download
 
+# pnpm 11 turns this on by default. An install with nothing to change then
+# stops early and skips lifecycle scripts, so the root postinstall does not run
+# composer install. After a pull that leaves Node dependencies unchanged,
+# vendor/ and the Composer classmap stay stale. Keep it off so every
+# `pnpm install` runs the postinstall, as pnpm 10 did.
+optimisticRepeatInstall: false
+
 # Supply chain security: block packages published less than 24 hours ago.
 # Excludes @wordpress, @woocommerce, @automattic — these are first-party
 # packages we trust and need to install promptly.
