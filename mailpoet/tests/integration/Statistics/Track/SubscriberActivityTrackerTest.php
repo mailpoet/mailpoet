@@ -8,7 +8,6 @@ use MailPoet\Settings\TrackingConfig;
 use MailPoet\Subscribers\SubscribersRepository;
 use MailPoet\Test\DataFactories\Subscriber;
 use MailPoet\Test\DataFactories\User;
-use MailPoet\WooCommerce\Helper as WooCommerceHelper;
 use MailPoet\WP\Functions as WPFunctions;
 use MailPoetVendor\Carbon\Carbon;
 use PHPUnit\Framework\MockObject\MockObject;
@@ -39,7 +38,6 @@ class SubscriberActivityTrackerTest extends \MailPoetTest {
       $this->subscriberCookie,
       $this->diContainer->get(SubscribersRepository::class),
       $this->wp,
-      $this->diContainer->get(WooCommerceHelper::class),
       $this->diContainer->get(TrackingConfig::class)
     );
     $this->cleanUp();
@@ -113,40 +111,36 @@ class SubscriberActivityTrackerTest extends \MailPoetTest {
   /**
    * @group woo
    */
-  public function testItUpdatesPageViewCookieAndSubscriberEngagementForSubscriberDetectedFromWooSession() {
-    $subscriber = $this->createSubscriber();
-    $customer = ['email' => $subscriber->getEmail()];
-    $sessionMock = $this->createMock(\WC_Session::class);
-    $sessionMock
-      ->expects($this->once())
-      ->method('get')
-      ->willReturn($customer);
-
-    $wooMock = new \stdClass();
-    $wooMock->session = $sessionMock;
-    $wooHelperMock = $this->createMock(WooCommerceHelper::class);
-    $wooHelperMock->method('WC')->willReturn($wooMock);
-    $wooHelperMock->method('isWooCommerceActive')->willReturn(true);
-
-    $tracker = new SubscriberActivityTracker(
-      $this->pageViewCookie,
-      $this->subscriberCookie,
-      $this->diContainer->get(SubscribersRepository::class),
-      $this->wp,
-      $wooHelperMock,
-      $this->diContainer->get(TrackingConfig::class)
-    );
-
+  public function testItDoesntTrackGuestKnownOnlyByCheckoutEmail() {
     $this->diContainer->get(SettingsController::class)->set('tracking.level', TrackingConfig::LEVEL_FULL);
+    wp_set_current_user(0);
+    $subscriber = $this->createSubscriber();
+    $oldEngagementTime = Carbon::now()->subDays(30)->millisecond(0);
+    $subscriber->setLastEngagementAt($oldEngagementTime);
+    $this->entityManager->flush();
+    WC()->initialize_session();
+    WC()->session->set('customer', ['email' => $subscriber->getEmail()]);
+    $this->setPageViewCookieTimestamp(null);
     $this->setSubscriberCookieSubscriber(null);
     $this->pageViewCookie
-      ->expects($this->once())
+      ->expects($this->never())
       ->method('setPageViewTimestamp');
-    $result = $tracker->trackActivity();
-    verify($result)->true();
+    $trackedSubscribers = [];
+    $this->tracker->registerCallback('mailpoet_test', function (SubscriberEntity $subscriber) use (&$trackedSubscribers) {
+      $trackedSubscribers[] = $subscriber;
+    });
+
+    try {
+      $result = $this->tracker->trackActivity();
+    } finally {
+      WC()->session->set('customer', null);
+    }
+
+    verify($result)->false();
+    verify($trackedSubscribers)->empty();
     $this->entityManager->refresh($subscriber);
-    verify($subscriber->getLastEngagementAt())->greaterThan(Carbon::now()->subMinute());
-    verify($subscriber->getLastEngagementAt())->lessThan(Carbon::now()->addMinute());
+    verify($subscriber->getLastEngagementAt())->equals($oldEngagementTime);
+    verify($subscriber->getLastPageViewAt())->null();
   }
 
   public function testItSkipsTrackingWhenTrackingConsentColumnIsMissing() {
