@@ -451,6 +451,22 @@ class ShortcodesTest extends \MailPoetTest {
     verify($this->shortcodesObject->process(['[newsletter:number]'])[0])->same('3');
   }
 
+  public function testPostNotificationNumbersStayTheSameWhileResendingAnEarlierOne(): void {
+    $parent = (new NewsletterFactory())->withPostNotificationsType()->create();
+    $resent = (new NewsletterFactory())->withPostNotificationHistoryType()->withParent($parent)
+      ->withSentStatus()->create();
+    $later = (new NewsletterFactory())->withPostNotificationHistoryType()->withParent($parent)
+      ->withSentStatus()->create();
+    $resent->setSentAt(new \DateTime('2026-01-01 10:00:00'));
+    $resent->setStatus(NewsletterEntity::STATUS_SENDING);
+    $this->entityManager->flush();
+
+    $this->shortcodesObject->setNewsletter($resent);
+    verify($this->shortcodesObject->process(['[newsletter:number]'])[0])->same('1');
+    $this->shortcodesObject->setNewsletter($later);
+    verify($this->shortcodesObject->process(['[newsletter:number]'])[0])->same('2');
+  }
+
   public function testSubscriberShortcodesRequireSubscriberObjectOrFalseValue() {
     // when subscriber is empty, original value is returned
     $this->shortcodesObject->setSubscriber(null);
