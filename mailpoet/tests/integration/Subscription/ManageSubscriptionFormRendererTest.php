@@ -149,6 +149,75 @@ class ManageSubscriptionFormRendererTest extends \MailPoetTest {
     verify($form)->stringNotContainsString('Your subscription settings have been saved.');
   }
 
+  /**
+   * @dataProvider unusableUrls
+   * @param mixed $url
+   */
+  public function testItShowsTheLoginMessageWithoutALinkWhenTheUrlIsUnusable($url): void {
+    $this->subscriber->setIsWoocommerceUser(true);
+    $this->filterUrl('login_url', $url);
+
+    $form = $this->formRenderer->renderForm($this->subscriber);
+
+    verify($this->getEditEmailInfo($form))->same('Log in to your account to update your email.');
+  }
+
+  /**
+   * @dataProvider unusableUrls
+   * @param mixed $url
+   */
+  public function testItShowsTheProfileMessageWithoutALinkWhenTheUrlIsUnusable($url): void {
+    $this->logInAsSubscriber();
+    $this->filterUrl('edit_profile_url', $url);
+
+    $form = $this->formRenderer->renderForm($this->subscriber);
+
+    verify($this->getEditEmailInfo($form))->same('Edit your profile to update your email.');
+  }
+
+  public static function unusableUrls(): array {
+    return [
+      'not a string' => [false],
+      'empty string' => [''],
+    ];
+  }
+
+  public function testItLinksToTheFilteredLoginUrl(): void {
+    $this->subscriber->setIsWoocommerceUser(true);
+    $this->filterUrl('login_url', 'https://example.com/custom-login');
+
+    $form = $this->formRenderer->renderForm($this->subscriber);
+
+    $this->assertSameHtml('<a href="https://example.com/custom-login" target="_blank">Log in to your account</a> to update your email.', $this->getEditEmailInfo($form));
+  }
+
+  public function testItLinksToTheFilteredProfileUrl(): void {
+    $this->logInAsSubscriber();
+    $this->filterUrl('edit_profile_url', 'https://example.com/custom-profile');
+
+    $form = $this->formRenderer->renderForm($this->subscriber);
+
+    $this->assertSameHtml('<a href="https://example.com/custom-profile" target="_blank">Edit your profile</a> to update your email.', $this->getEditEmailInfo($form));
+  }
+
+  /** @param mixed $url */
+  private function filterUrl(string $hook, $url): void {
+    $this->diContainer->get(WPFunctions::class)->addFilter($hook, function() use ($url) {
+      return $url;
+    });
+  }
+
+  private function logInAsSubscriber(): void {
+    $this->subscriber->setIsWoocommerceUser(true);
+    wp_set_current_user($this->tester->createWordPressUser('subscriber@test.com', 'subscriber'));
+  }
+
+  private function getEditEmailInfo(string $form): string {
+    $parts = explode('<span class="mailpoet-change-email-info">', $form);
+    verify($parts)->arrayCount(2);
+    return trim(explode('</span>', $parts[1])[0]);
+  }
+
   public function testItEscapesManageSubscriptionListNamesAndPublicDescriptions(): void {
     $this->segment->setName('List <strong>name</strong>');
     $this->segment->setPublicDescription('Public <script>alert(1)</script> description');

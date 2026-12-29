@@ -129,21 +129,29 @@ class ManageSubscriptionFormRenderer {
     if ($subscriber->isWPUser() || $subscriber->getIsWoocommerceUser()) {
       $wpCurrentUser = $this->wp->wpGetCurrentUser();
       if ($wpCurrentUser->user_email === $subscriber->getEmail()) { // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
-        $templateData['editEmailInfo'] = Helpers::replaceLinkTags(
+        $templateData['editEmailInfo'] = $this->getEditEmailInfo(
           __('[link]Edit your profile[/link] to update your email.', 'mailpoet'),
-          $this->wp->getEditProfileUrl(),
-          ['target' => '_blank']
+          $this->wp->getEditProfileUrl()
         );
       } else {
-        $templateData['editEmailInfo'] = Helpers::replaceLinkTags(
+        $templateData['editEmailInfo'] = $this->getEditEmailInfo(
           __('[link]Log in to your account[/link] to update your email.', 'mailpoet'),
-          $this->wp->wpLoginUrl(),
-          ['target' => '_blank']
+          $this->wp->wpLoginUrl()
         );
       }
     }
 
     return $this->templateRenderer->render('subscription/manage_subscription.html', $templateData);
+  }
+
+  /**
+   * @param mixed $url A URL from a WordPress filter, so it may not be a string.
+   */
+  private function getEditEmailInfo(string $text, $url): string {
+    if (!is_string($url) || $url === '') {
+      return str_replace(['[link]', '[/link]'], '', $text);
+    }
+    return Helpers::replaceLinkTags($text, $url, ['target' => '_blank']);
   }
 
   private function isModernStyle(): bool {
