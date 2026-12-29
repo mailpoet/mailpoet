@@ -35,6 +35,12 @@ class ImportExportRepository {
     ],
   ];
 
+  private const COLUMNS_KEPT_WHEN_NULL_IN_BULK_UPDATE = [
+    SubscriberEntity::class => [
+      'confirmed_at',
+    ],
+  ];
+
   private const KEY_COLUMNS_FOR_BULK_UPDATE = [
     SubscriberEntity::class => [
       'email',
@@ -170,7 +176,8 @@ class ImportExportRepository {
       : [];
 
     $ignoredColumns = self::IGNORED_COLUMNS_FOR_BULK_UPDATE[$className] ?? ['created_at'];
-    $updateColumns = array_map(function($columnName) use ($keyColumns, $columns, $data, &$parameters): string {
+    $keptWhenNullColumns = self::COLUMNS_KEPT_WHEN_NULL_IN_BULK_UPDATE[$className] ?? [];
+    $updateColumns = array_map(function($columnName) use ($keyColumns, $columns, $data, $keptWhenNullColumns, &$parameters): string {
       $values = [];
       foreach ($data as $index => $row) {
         $keyCondition = array_map(function($keyColumn) use ($index, $row, $columns, &$parameters): string {
@@ -180,7 +187,11 @@ class ImportExportRepository {
         $values[] = "WHEN " . implode(' AND ', $keyCondition) . " THEN :{$columnName}_{$index}";
         $parameters["{$columnName}_{$index}"] = $row[array_search($columnName, $columns)];
       }
-      return "{$columnName} = (CASE " . implode("\n", $values) . " END)";
+      $newValue = "(CASE " . implode("\n", $values) . " END)";
+      if (in_array($columnName, $keptWhenNullColumns, true)) {
+        $newValue = "COALESCE({$newValue}, {$columnName})";
+      }
+      return "{$columnName} = {$newValue}";
     }, array_diff($columns, $ignoredColumns));
 
     if ($updatedAt && in_array('updated_at', $entityColumns, true)) {
