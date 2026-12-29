@@ -2280,6 +2280,30 @@ class SendingQueueTest extends \MailPoetTest {
     verify($this->entityManager->find(NewsletterEntity::class, $newsletter->getId()))->null();
   }
 
+  public function testItMarksPostNotificationAsSentWhenSendingStoppedAfterTheLastSubscriber(): void {
+    $processedAt = Carbon::now()->millisecond(0)->subDay();
+    $this->completeTaskOfUnfinishedPostNotification($processedAt);
+
+    $this->getWorkerExpectingSends(0)->process();
+
+    $this->entityManager->refresh($this->newsletter);
+    $this->entityManager->refresh($this->sendingQueue);
+    verify($this->newsletter->getStatus())->same(NewsletterEntity::STATUS_SENT);
+    verify($this->newsletter->getSentAt())->equals($processedAt);
+    verify($this->sendingQueue->getCountProcessed())->same(3);
+    verify($this->sendingQueue->getCountToProcess())->same(0);
+    verify($this->sendingQueue->getCountTotal())->same(3);
+  }
+
+  public function testItDoesNotTouchPostNotificationThatAnotherWorkerMayBeFinishing(): void {
+    $this->completeTaskOfUnfinishedPostNotification(Carbon::now()->millisecond(0)->subSeconds(10));
+
+    $this->getWorkerExpectingSends(0)->process();
+
+    $this->entityManager->refresh($this->newsletter);
+    verify($this->newsletter->getStatus())->same(NewsletterEntity::STATUS_SENDING);
+  }
+
   public function testItTriggersAutomationEmailSentHook(): void {
     $hookTriggered = false;
     $hook = function() use (&$hookTriggered) {
@@ -2698,6 +2722,21 @@ class SendingQueueTest extends \MailPoetTest {
         })]
       )
     );
+  }
+
+  private function completeTaskOfUnfinishedPostNotification(\DateTimeInterface $processedAt): void {
+    $parent = $this->createNewsletter(NewsletterEntity::TYPE_NOTIFICATION, 'Post Notification', NewsletterEntity::STATUS_ACTIVE);
+    $this->newsletter->setType(NewsletterEntity::TYPE_NOTIFICATION_HISTORY);
+    $this->newsletter->setParent($parent);
+    $this->newsletter->setStatus(NewsletterEntity::STATUS_SENDING);
+    $this->sendingQueue->setCountProcessed(2);
+    $this->sendingQueue->setCountToProcess(1);
+    $this->sendingQueue->setCountTotal(3);
+    $this->scheduledTask->setStatus(ScheduledTaskEntity::STATUS_COMPLETED);
+    $this->scheduledTask->setInProgress(true);
+    $this->scheduledTask->setProcessedAt($processedAt);
+    $this->entityManager->flush();
+    $this->setTaskUpdatedAt($this->scheduledTask, $processedAt);
   }
 
   private function makeTaskDueHoursAgo(int $hours): void {

@@ -529,6 +529,33 @@ class ScheduledTasksRepository extends Repository {
   }
 
   /**
+   * Finds completed sending tasks whose post notification email was never marked as sent.
+   *
+   * @return ScheduledTaskEntity[]
+   */
+  public function findCompletedTasksOfSendingNotificationHistory(\DateTimeInterface $updatedBefore, int $limit): array {
+    return $this->doctrineRepository->createQueryBuilder('st')
+      ->select('st')
+      ->join('st.sendingQueue', 'sq')
+      ->join('sq.newsletter', 'n')
+      ->where('n.type = :newsletterType')
+      ->andWhere('n.status = :newsletterStatus')
+      ->andWhere('n.deletedAt IS NULL')
+      ->andWhere('st.type = :type')
+      ->andWhere('st.status = :status')
+      ->andWhere('st.deletedAt IS NULL')
+      ->andWhere('st.updatedAt < :updatedBefore')
+      ->setMaxResults($limit)
+      ->setParameter('newsletterType', NewsletterEntity::TYPE_NOTIFICATION_HISTORY)
+      ->setParameter('newsletterStatus', NewsletterEntity::STATUS_SENDING)
+      ->setParameter('type', SendingQueue::TASK_TYPE)
+      ->setParameter('status', ScheduledTaskEntity::STATUS_COMPLETED)
+      ->setParameter('updatedBefore', $updatedBefore)
+      ->getQuery()
+      ->getResult();
+  }
+
+  /**
    * @param string $type
    * @param SubscriberEntity $subscriber
    * @return ScheduledTaskEntity[]

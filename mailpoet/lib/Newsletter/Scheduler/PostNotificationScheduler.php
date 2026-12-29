@@ -111,7 +111,7 @@ class PostNotificationScheduler {
   }
 
   public function createPostNotificationSendingTask(NewsletterEntity $newsletter): ?ScheduledTaskEntity {
-    $notificationHistory = $this->newslettersRepository->findSendingNotificationHistoryWithoutPausedOrInvalidTask($newsletter);
+    $notificationHistory = $this->newslettersRepository->findSendingNotificationHistoryWithScheduledTask($newsletter);
     if (count($notificationHistory) > 0) {
       return null;
     }

@@ -786,7 +786,7 @@ class NewslettersRepository extends Repository {
   /**
    * @return NewsletterEntity[]
    */
-  public function findSendingNotificationHistoryWithoutPausedOrInvalidTask(NewsletterEntity $newsletter): array {
+  public function findSendingNotificationHistoryWithScheduledTask(NewsletterEntity $newsletter): array {
     return $this->entityManager->createQueryBuilder()
       ->select('n')
       ->from(NewsletterEntity::class, 'n')
@@ -796,13 +796,11 @@ class NewslettersRepository extends Repository {
       ->andWhere('n.type = :type')
       ->andWhere('n.status = :status')
       ->andWhere('n.deletedAt IS NULL')
-      ->andWhere('t.status != :taskStatusPaused')
-      ->andWhere('t.status != :taskStatusInvalid')
+      ->andWhere('t.status = :taskStatus')
       ->setParameter('parent', $newsletter)
       ->setParameter('type', NewsletterEntity::TYPE_NOTIFICATION_HISTORY)
       ->setParameter('status', NewsletterEntity::STATUS_SENDING)
-      ->setParameter('taskStatusPaused', ScheduledTaskEntity::STATUS_PAUSED)
-      ->setParameter('taskStatusInvalid', ScheduledTaskEntity::STATUS_INVALID)
+      ->setParameter('taskStatus', ScheduledTaskEntity::STATUS_SCHEDULED)
       ->getQuery()->getResult();
   }
 
