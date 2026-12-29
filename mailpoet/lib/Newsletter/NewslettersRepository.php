@@ -806,6 +806,23 @@ class NewslettersRepository extends Repository {
       ->getQuery()->getResult();
   }
 
+  public function countNotificationHistoriesSentBefore(NewsletterEntity $newsletter): int {
+    $queryBuilder = $this->entityManager->createQueryBuilder()
+      ->select('COUNT(n.id)')
+      ->from(NewsletterEntity::class, 'n')
+      ->where('n.parent = :parent')
+      ->andWhere('n.status = :status')
+      ->setParameter('parent', $newsletter->getParent())
+      ->setParameter('status', NewsletterEntity::STATUS_SENT);
+
+    if ($newsletter->getStatus() === NewsletterEntity::STATUS_SENT && $newsletter->getSentAt()) {
+      $queryBuilder
+        ->andWhere('n.sentAt < :sentAt')
+        ->setParameter('sentAt', $newsletter->getSentAt());
+    }
+    return (int)$queryBuilder->getQuery()->getSingleScalarResult();
+  }
+
   /**
    * Returns standard newsletters ordered by sentAt
    * @return NewsletterEntity[]
