@@ -264,6 +264,11 @@ class Import {
       }
       if (in_array($column, ['created_at', 'confirmed_at'], true)) {
         $data = $this->validateDateTime($data, $invalidRecords);
+        // MySQL stores an empty string in a datetime column as 0000-00-00 00:00:00
+        $blankValue = $column === 'created_at' ? $this->createdAt : null;
+        $data = array_map(function($date) use ($blankValue) {
+          return $date ?: $blankValue;
+        }, $data);
       }
       if (in_array($column, ['confirmed_ip', 'subscribed_ip'], true)) {
         $data = array_map(

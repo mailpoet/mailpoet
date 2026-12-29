@@ -1164,6 +1164,40 @@ class ImportTest extends \MailPoetTest {
     }
   }
 
+  public function testItImportsNewSubscribersWithBlankDates(): void {
+    $data = $this->testData;
+    $data['subscribers'][0][4] = '';
+    $data['subscribers'][0][6] = '';
+    $import = $this->createImportInstance($data);
+    $import->process();
+
+    $subscriber = $this->subscriberRepository->findOneBy(['email' => 'adam@smith.com']);
+    $this->assertInstanceOf(SubscriberEntity::class, $subscriber);
+    $this->assertInstanceOf(\DateTimeInterface::class, $subscriber->getCreatedAt());
+    verify($subscriber->getCreatedAt()->format('Y-m-d H:i:s'))->same($import->createdAt->format('Y-m-d H:i:s'));
+    verify($subscriber->getConfirmedAt())->null();
+  }
+
+  public function testItKeepsStoredConfirmationTimeWhenTheImportedCellIsBlank(): void {
+    $confirmedAt = Carbon::createFromFormat('Y-m-d H:i:s', '2020-12-31 16:32:48') ?: null;
+    $this->createSubscriber('Adam', 'Smith', 'adam@smith.com', null, null, null, null, null, $confirmedAt);
+    $this->createSubscriber('Mary', 'Jane', 'mary@jane.com', null, null, null, null, null, $confirmedAt);
+    $data = $this->testData;
+    $data['subscribers'][0][6] = '';
+    $data['subscribers'][1][6] = '2021-01-02 03:04:05';
+    $this->createImportInstance($data)->process();
+
+    $this->entityManager->clear();
+    $adam = $this->subscriberRepository->findOneBy(['email' => 'adam@smith.com']);
+    $mary = $this->subscriberRepository->findOneBy(['email' => 'mary@jane.com']);
+    $this->assertInstanceOf(SubscriberEntity::class, $adam);
+    $this->assertInstanceOf(SubscriberEntity::class, $mary);
+    $this->assertInstanceOf(\DateTimeInterface::class, $adam->getConfirmedAt());
+    $this->assertInstanceOf(\DateTimeInterface::class, $mary->getConfirmedAt());
+    verify($adam->getConfirmedAt()->format('Y-m-d H:i:s'))->same('2020-12-31 16:32:48');
+    verify($mary->getConfirmedAt()->format('Y-m-d H:i:s'))->same('2021-01-02 03:04:05');
+  }
+
   public function testItImportsSubscribersWithCustomFormat(): void {
     WPFunctions::set(Stub::make(new WPFunctions, [
       'getOption' => 'd/m/Y',
