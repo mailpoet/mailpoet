@@ -194,7 +194,7 @@ class NewsletterResendController {
     if ($wpPostId) {
       $this->wp->wpUpdatePost([
         'ID' => $wpPostId,
-        'post_title' => $subject,
+        'post_title' => $this->wp->wpSlash($subject),
       ]);
     }
 
