@@ -62,7 +62,6 @@ class TextareaTest extends \MailPoetUnitTest {
     $this->rendererHelperMock->expects($this->once())->method('getInputValidation')->willReturn(' validation="1" ');
     $this->rendererHelperMock->expects($this->once())->method('getInputModifiers')->willReturn(' modifiers="mod" ');
     $this->rendererHelperMock->expects($this->once())->method('getFieldValue')->willReturn('val');
-    $this->rendererHelperMock->expects($this->once())->method('escapeShortCodes')->will($this->returnArgument(0));
     $this->stylesRendererMock->expects($this->once())->method('renderForTextInput')->willReturn('border-radius: 10px;');
 
     $html = $this->textarea->render($this->block, []);
@@ -78,5 +77,13 @@ class TextareaTest extends \MailPoetUnitTest {
     verify($class->value)->equals('mailpoet_textarea');
     verify($modifiers->value)->equals('mod');
     verify($style->value)->equals('border-radius: 10px;');
+  }
+
+  public function testItPrintsSquareBracketsAsPlainText(): void {
+    $this->rendererHelperMock->method('getFieldValue')->willReturn('Call after [5pm] or [');
+
+    $html = $this->textarea->render($this->block, []);
+
+    verify($html)->stringContainsString('>Call after &#91;5pm&#93; or &#91;</textarea>');
   }
 }

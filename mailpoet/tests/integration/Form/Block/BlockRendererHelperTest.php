@@ -7,13 +7,6 @@ namespace MailPoet\Form\Block;
  * The integration test method that need WordPress to be loaded.
  */
 class BlockRendererHelperTest extends \MailPoetTest {
-  public function testItEscapesKnownShortCodes() {
-    $text = '[mailpoet_subscribers_count] [gallery attr="attr"]inside[/gallery][unknown]';
-    $rendererHelper = $this->diContainer->get(BlockRendererHelper::class);
-    $escaped = $rendererHelper->escapeShortCodes($text);
-    verify($escaped)->equals('&#91;mailpoet_subscribers_count&#93; &#91;gallery attr="attr"&#93;inside&#91;/gallery&#93;[unknown]');
-  }
-
   public function testItKeepsTheTextOfTranslatedNameValidationMessages() {
     $translations = [
       'Please specify a valid name.' => "Merci d'indiquer un nom valide.",

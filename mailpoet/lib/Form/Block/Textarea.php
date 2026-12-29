@@ -4,6 +4,7 @@ namespace MailPoet\Form\Block;
 
 use MailPoet\Form\BlockStylesRenderer;
 use MailPoet\Form\BlockWrapperRenderer;
+use MailPoet\Util\Helpers;
 use MailPoet\WP\Functions as WPFunctions;
 
 class Textarea {
@@ -55,7 +56,7 @@ class Textarea {
       $html .= 'style="' . $this->wp->escAttr($styles) . '" ';
     }
 
-    $html .= '>' . $this->rendererHelper->escapeShortCodes($this->rendererHelper->getFieldValue($block)) . '</textarea>';
+    $html .= '>' . Helpers::encodeSquareBrackets($this->rendererHelper->getFieldValue($block)) . '</textarea>';
 
     $html .= $this->rendererHelper->renderErrorsContainer($block, $formId);
 
