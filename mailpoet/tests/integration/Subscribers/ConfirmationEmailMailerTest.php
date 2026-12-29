@@ -168,6 +168,84 @@ class ConfirmationEmailMailerTest extends \MailPoetTest {
     verify($html)->stringContainsString('Lists: <strong></strong>');
   }
 
+  /**
+   * @dataProvider dataForUseMailPoetEditor
+   */
+  public function testItSendsConfirmationEmailChangedByFilter(bool $useMailPoetEditor): void {
+    $this->diContainer->get(SettingsController::class)->set(ConfirmationEmailCustomizer::SETTING_ENABLE_EMAIL_CUSTOMIZER, $useMailPoetEditor);
+    $this->subscriberSegmentRepository->subscribeToSegments($this->subscriber, [$this->segmentFactory->withName('Events')->create()]);
+
+    $filterArguments = [];
+    $sentEmail = $this->sendWithConfirmationEmailFilter(function ($email, $subscriber, $segmentNames) use (&$filterArguments) {
+      $filterArguments = [$subscriber, $segmentNames];
+      return [
+        'subject' => 'DE: ' . $email['subject'],
+        'body' => [
+          'html' => $email['body']['html'] . '<p>Hallo</p>',
+          'text' => $email['body']['text'] . ' Hallo',
+        ],
+      ];
+    });
+
+    verify($filterArguments)->equals([$this->subscriber, ['Events']]);
+    verify($sentEmail['subject'])->stringStartsWith('DE: Confirm your subscription');
+    verify($sentEmail['body']['html'])->stringEndsWith('<p>Hallo</p>');
+    verify($sentEmail['body']['text'])->stringEndsWith(' Hallo');
+  }
+
+  public function dataForUseMailPoetEditor(): array {
+    return [
+      'plain email' => [false],
+      'MailPoet editor email' => [true],
+    ];
+  }
+
+  /**
+   * @dataProvider dataForInvalidFilteredEmails
+   * @param mixed $filteredEmail
+   */
+  public function testItSendsOriginalConfirmationEmailWhenFilterReturnsInvalidEmail($filteredEmail): void {
+    $originalEmail = null;
+    $sentEmail = $this->sendWithConfirmationEmailFilter(function ($email) use (&$originalEmail, $filteredEmail) {
+      $originalEmail = $email;
+      return $filteredEmail;
+    });
+
+    verify($sentEmail)->notEmpty();
+    verify($sentEmail)->equals($originalEmail);
+  }
+
+  public function dataForInvalidFilteredEmails(): array {
+    return [
+      'nothing returned' => [null],
+      'body is a string' => [['subject' => 'Hallo', 'body' => 'Hallo']],
+      'text is missing' => [['subject' => 'Hallo', 'body' => ['html' => '<p>Hallo</p>']]],
+      'subject is not a string' => [['subject' => ['Hallo'], 'body' => ['html' => '<p>Hallo</p>', 'text' => 'Hallo']]],
+      'HTML is empty' => [['subject' => 'Hallo', 'body' => ['html' => '', 'text' => 'Hallo']]],
+    ];
+  }
+
+  private function sendWithConfirmationEmailFilter(callable $filter): array {
+    $sentEmail = [];
+    $mailer = Stub::makeEmpty(Mailer::class, [
+      'send' => Stub\Expected::once(function($email) use (&$sentEmail) {
+        $sentEmail = $email;
+        return ['response' => true];
+      }),
+    ], $this);
+    $mailerFactory = $this->createMock(MailerFactory::class);
+    $mailerFactory->method('getDefaultMailer')->willReturn($mailer);
+    $sender = $this->getServiceWithOverrides(ConfirmationEmailMailer::class, ['mailerFactory' => $mailerFactory]);
+
+    add_filter('mailpoet_confirmation_email', $filter, 10, 3);
+    try {
+      $sender->sendConfirmationEmail($this->subscriber);
+    } finally {
+      remove_filter('mailpoet_confirmation_email', $filter);
+    }
+    return $sentEmail;
+  }
+
   public function testItThrowsExceptionWhenConfirmationEmailCannotBeSent() {
     $this->subscriber->setStatus(SubscriberEntity::STATUS_UNCONFIRMED);
     $this->subscribersRepository->flush();
