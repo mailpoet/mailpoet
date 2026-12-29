@@ -35,49 +35,85 @@ export const isAllowedHref = (href: string): boolean => {
   }
 };
 
-const filterAttributes = (element: Element, allowed: string[]): void => {
-  Array.from(element.attributes).forEach(({ name, value }) => {
-    const isAllowed =
-      allowed.includes(name) ||
-      (element.nodeName.toLowerCase() === 'a' && name.startsWith('data-'));
-    const isUrl = name === 'href' || name === 'src';
-    if (!isAllowed || (isUrl && !isAllowedHref(value))) {
-      element.removeAttribute(name);
-    }
-  });
+type CopyRules = {
+  allowedTags: string[];
+  removedTags?: string[];
+  isAllowedAttribute: (tag: string, attribute: Attr) => boolean;
 };
 
-const filterChildren = (parent: Element, allowedHtml: AllowedHtml): void => {
-  Array.from(parent.childNodes).forEach((node) => {
+const copyChildren = (
+  source: Element,
+  target: Element,
+  rules: CopyRules,
+): void => {
+  source.childNodes.forEach((node) => {
     if (node.nodeType === TEXT_NODE) {
+      target.append(node.textContent ?? '');
       return;
     }
     if (node.nodeType !== ELEMENT_NODE) {
-      parent.removeChild(node);
       return;
     }
     const element = node as Element;
-    const tag = element.nodeName.toLowerCase();
-    if (removedTags.includes(tag)) {
-      parent.removeChild(element);
+    const tag = element.localName;
+    if (rules.removedTags?.includes(tag)) {
       return;
     }
-    filterChildren(element, allowedHtml);
-    if (!Object.prototype.hasOwnProperty.call(allowedHtml, tag)) {
-      element.replaceWith(...Array.from(element.childNodes));
+    if (!rules.allowedTags.includes(tag)) {
+      copyChildren(element, target, rules);
       return;
     }
-    filterAttributes(element, allowedHtml[tag]);
+    const copy = target.ownerDocument.createElement(tag);
+    // In older browsers, setAttribute() throws on some names that the HTML parser accepts.
+    Array.from(element.attributes)
+      .filter((attribute) => rules.isAllowedAttribute(tag, attribute))
+      .forEach((attribute) =>
+        copy.setAttributeNode(attribute.cloneNode() as Attr),
+      );
+    copyChildren(element, copy, rules);
+    target.append(copy);
   });
+};
+
+/**
+ * Parses HTML in a separate document, so nothing in it is loaded or run. Names and ids are
+ * removed, because a form's fields can stand in for the form's own properties.
+ */
+const parseHtml = (html: string): HTMLElement => {
+  const { body } = document.implementation.createHTMLDocument('');
+  body.innerHTML = html;
+  // Forms are skipped: until their fields are done, their own methods may be replaced.
+  body
+    .querySelectorAll('[name]:not(form), [id]:not(form)')
+    .forEach((element) => {
+      element.removeAttribute('name');
+      element.removeAttribute('id');
+    });
+  return body;
+};
+
+/**
+ * Builds new HTML from the parts of `html` that the rules allow. The parsed content is only
+ * read, because a browser can add elements to content that is being changed.
+ */
+export const copyAllowedHtml = (html: string, rules: CopyRules): string => {
+  const { body } = document.implementation.createHTMLDocument('');
+  copyChildren(parseHtml(html), body, rules);
+  return body.innerHTML;
 };
 
 /**
  * Keeps the tags and attributes listed in `allowedHtml` and turns everything else into plain text.
  */
-export const filterHtml = (html: string, allowedHtml: AllowedHtml): string => {
-  // The HTML is parsed in a separate document, so nothing in it is loaded or run.
-  const { body } = document.implementation.createHTMLDocument('');
-  body.innerHTML = html;
-  filterChildren(body, allowedHtml);
-  return body.innerHTML;
-};
+export const filterHtml = (html: string, allowedHtml: AllowedHtml): string =>
+  copyAllowedHtml(html, {
+    allowedTags: Object.keys(allowedHtml),
+    removedTags,
+    isAllowedAttribute: (tag, { name, value }) => {
+      const isAllowed =
+        allowedHtml[tag].includes(name) ||
+        (tag === 'a' && name.startsWith('data-'));
+      const isUrl = name === 'href' || name === 'src';
+      return isAllowed && (!isUrl || isAllowedHref(value));
+    },
+  });

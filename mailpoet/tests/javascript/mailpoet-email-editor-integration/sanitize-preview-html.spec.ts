@@ -1,6 +1,9 @@
 import { JSDOM } from 'jsdom';
+import { exposeFormFieldsByName } from '../utilities/form-field-names';
 
 const dom = new JSDOM('<!doctype html><html><body></body></html>');
+const formProperties = ['childNodes', 'nodeType'];
+exposeFormFieldsByName(dom, formProperties);
 const globalWithDom = global as unknown as Record<string, unknown>;
 globalWithDom.window = dom.window;
 globalWithDom.document = dom.window.document;
@@ -187,6 +190,29 @@ describe('sanitizePreviewHtml', () => {
     expect(sanitizePreviewHtml('<p class="x" id="y">t</p>')).to.equal(
       '<p class="x">t</p>',
     );
+  });
+
+  formProperties.forEach((fieldName) => {
+    it(`filters the content of a form with fields called ${fieldName}`, () => {
+      const field = `<input name="${fieldName}">`;
+      expect(
+        sanitizePreviewHtml(
+          `<form>${field}${field}<p style="color:red">a</p><img src="a.png" id="y"><button name="b">c</button></form>`,
+        ),
+      ).to.equal('<p>a</p><img src="a.png">c');
+    });
+  });
+
+  it('filters content with an element called body', () => {
+    expect(
+      sanitizePreviewHtml('<img name="body"><p style="color:red">a</p>'),
+    ).to.equal('<img><p>a</p>');
+  });
+
+  it('keeps an allowed element inside any other allowed element', () => {
+    expect(
+      sanitizePreviewHtml('<a href="/page"><h2>title</h2><div>text</div></a>'),
+    ).to.equal('<a href="/page"><h2>title</h2>text</a>');
   });
 
   it('returns an empty string for empty input', () => {

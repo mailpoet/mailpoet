@@ -1,7 +1,15 @@
 import { JSDOM } from 'jsdom';
 import { filterMessageHtml } from '../../../../assets/js/src/common/functions/filter-message-html';
+import { exposeFormFieldsByName } from '../../utilities/form-field-names';
 
 let dom: JSDOM;
+
+const formProperties = [
+  'childNodes',
+  'nodeName',
+  'nodeType',
+  'removeAttribute',
+];
 
 const parse = (html: string): HTMLElement => {
   const container = document.createElement('div');
@@ -16,6 +24,7 @@ describe('filterMessageHtml', () => {
     });
     global.window = dom.window as unknown as Window & typeof globalThis;
     global.document = dom.window.document;
+    exposeFormFieldsByName(dom, formProperties);
   });
 
   after(() => {
@@ -155,5 +164,24 @@ describe('filterMessageHtml', () => {
     expect(
       filterMessageHtml('<p><strong>a<img src="x.png">b</strong></p>'),
     ).to.equal('<p><strong>ab</strong></p>');
+  });
+
+  formProperties.forEach((fieldName) => {
+    it(`filters the content of a form with one field called ${fieldName}`, () => {
+      expect(
+        filterMessageHtml(
+          `<span><form id="f"><input id="${fieldName}"><strong title="x">a</strong><img src="x.png">b</form></span>`,
+        ),
+      ).to.equal('<span><strong>a</strong>b</span>');
+    });
+  });
+
+  it('filters the content of a form with two fields called childNodes', () => {
+    const field = '<input name="childNodes">';
+    expect(
+      filterMessageHtml(
+        `<span><form>${field}${field}<strong title="x">a</strong><img src="x.png">b</form></span>`,
+      ),
+    ).to.equal('<span><strong>a</strong>b</span>');
   });
 });

@@ -1,10 +1,4 @@
-import { removeInvalidHTML } from '@wordpress/dom';
-
-// Taken from the function's own signature: @wordpress/dom does not export these
-// types from its package root, and a deep import into build-types would break the
-// build the first time the package moves a file.
-type Schema = Parameters<typeof removeInvalidHTML>[1];
-type SchemaItem = Schema[string];
+import { copyAllowedHtml } from '../../../common/functions/filter-html';
 
 /**
  * Mirrors CLASSIC_CONTENT_ALLOWED_HTML in
@@ -64,41 +58,6 @@ const ALLOWED_ATTRIBUTES: Record<string, string[]> = {
   ul: [],
 };
 
-/**
- * wp_kses filters tags and attributes without enforcing nesting rules, so every
- * allowed element may contain any other allowed element and text. An element outside
- * the list is unwrapped rather than deleted: the tag and its attributes go and the
- * text inside it stays, which is what wp_kses does with the same content.
- */
-function buildSchema(): Schema {
-  const schema: Schema = {};
-  // allowEmpty keeps void elements such as br, hr and img, and the empty
-  // paragraphs wp_kses would leave in place.
-  const children: Record<string, SchemaItem> = {
-    '#text': { allowEmpty: true },
-  };
-
-  Object.keys(ALLOWED_ATTRIBUTES).forEach((tag) => {
-    schema[tag] = {
-      attributes: ALLOWED_ATTRIBUTES[tag],
-      // The schema keeps classes under their own key. Block markup leans on them
-      // for alignment and the email keeps them, so the preview does too.
-      classes: ['*'],
-      children,
-      allowEmpty: true,
-    };
-    children[tag] = schema[tag];
-  });
-
-  // Without this, text sitting directly in the content, rather than inside an
-  // element, is dropped along with the text of any top-level inline element.
-  schema['#text'] = { allowEmpty: true };
-
-  return schema;
-}
-
-const SCHEMA = buildSchema();
-
 // The URI attributes wp_kses_uri_attributes() covers that this allow-list permits.
 const URL_ATTRIBUTES = ['href', 'src', 'cite'];
 
@@ -146,30 +105,30 @@ function hasSafeProtocol(value: string): boolean {
   }
 }
 
-/** The schema keeps an allowed attribute whatever its value, so URLs need their own pass. */
-function stripUnsafeUrls(doc: Document): void {
-  URL_ATTRIBUTES.forEach((attribute) => {
-    doc.body.querySelectorAll(`[${attribute}]`).forEach((element) => {
-      if (!hasSafeProtocol(element.getAttribute(attribute) ?? '')) {
-        element.removeAttribute(attribute);
-      }
-    });
-  });
+/** Classes stay: block markup leans on them for alignment and the email keeps them. */
+function isAllowedAttribute(tag: string, { name, value }: Attr): boolean {
+  if (name !== 'class' && !ALLOWED_ATTRIBUTES[tag].includes(name)) {
+    return false;
+  }
+  return !URL_ATTRIBUTES.includes(name) || hasSafeProtocol(value);
 }
 
 /**
  * Returns markup that is safe to place in the editor canvas: the allow-list above,
  * with URL attributes limited to the protocols wp_kses() allows.
+ *
+ * wp_kses filters tags and attributes without enforcing nesting rules, so every
+ * allowed element may contain any other allowed element and text. An element outside
+ * the list is unwrapped rather than deleted: the tag and its attributes go and the
+ * text inside it stays, which is what wp_kses does with the same content.
  */
 export function sanitizePreviewHtml(html: string): string {
   if (!html) {
     return '';
   }
 
-  const doc = document.implementation.createHTMLDocument('');
-  // The third argument keeps block-level elements; the content is not inline.
-  doc.body.innerHTML = removeInvalidHTML(html, SCHEMA, false);
-  stripUnsafeUrls(doc);
-
-  return doc.body.innerHTML;
+  return copyAllowedHtml(html, {
+    allowedTags: Object.keys(ALLOWED_ATTRIBUTES),
+    isAllowedAttribute,
+  });
 }
