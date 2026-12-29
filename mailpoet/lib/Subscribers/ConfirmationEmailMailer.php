@@ -309,6 +309,7 @@ class ConfirmationEmailMailer {
     }, $segments);
 
     $email = $this->getConfirmationEmailBody($signupConfirmation, $subscriber, $segmentNames, $confirmationEmailId, $confirmationPageId);
+    $email = $this->filterEmail($email, $subscriber, $segmentNames);
 
     // send email
     $extraParams = [
@@ -340,6 +341,33 @@ class ConfirmationEmailMailer {
     MailerLog::incrementSentCount();
 
     return true;
+  }
+
+  private function filterEmail(array $email, SubscriberEntity $subscriber, array $segmentNames): array {
+    /**
+     * Filters the sign-up confirmation email just before it is sent.
+     *
+     * The shortcodes are already replaced. Keep the confirmation link in both the HTML
+     * and the text, or the subscriber can't confirm. MailPoet sends the original email
+     * when the subject or HTML is missing or empty, or the text is missing.
+     *
+     * @param array{subject: string, body: array{html: string, text: string}} $email
+     * @param SubscriberEntity $subscriber The subscriber who gets the email.
+     * @param string[] $segmentNames Names of the lists to confirm.
+     */
+    $filtered = $this->wp->applyFilters('mailpoet_confirmation_email', $email, $subscriber, $segmentNames);
+
+    if (!is_array($filtered) || !is_array($filtered['body'] ?? null)) {
+      return $email;
+    }
+
+    $subject = $filtered['subject'] ?? null;
+    $html = $filtered['body']['html'] ?? null;
+    $text = $filtered['body']['text'] ?? null;
+    if (!is_string($subject) || !is_string($html) || !is_string($text) || trim($subject) === '' || trim($html) === '') {
+      return $email;
+    }
+    return $this->buildEmailData($subject, $html, $text);
   }
 
   /**
