@@ -480,6 +480,35 @@ class PostNotificationTest extends \MailPoetTest {
     verify($queue)->null();
   }
 
+  /**
+   * @dataProvider dataForTestItSchedulesNextPostNotificationWhenPreviousOneIsOver
+   */
+  public function testItSchedulesNextPostNotificationWhenPreviousOneIsOver(string $previousTaskStatus): void {
+    $newsletter = $this->createNewsletter();
+    $this->newsletterOptionsFactory->createMultipleOptions($newsletter, [
+      NewsletterOptionFieldEntity::NAME_SCHEDULE => '* 5 * * *',
+    ]);
+    $notificationHistory = (new NewsletterFactory())
+      ->withType(NewsletterEntity::TYPE_NOTIFICATION_HISTORY)
+      ->withStatus(NewsletterEntity::STATUS_SENDING)
+      ->withParent($newsletter)
+      ->create();
+    $previousTask = (new ScheduledTask())->create(SendingQueue::TASK_TYPE, $previousTaskStatus, Carbon::now()->subDay());
+    (new SendingQueueFactory())->create($previousTask, $notificationHistory);
+
+    $sendingTask = $this->postNotificationScheduler->createPostNotificationSendingTask($newsletter);
+
+    $this->assertInstanceOf(ScheduledTaskEntity::class, $sendingTask);
+    verify($sendingTask->getStatus())->same(ScheduledTaskEntity::STATUS_SCHEDULED);
+  }
+
+  public function dataForTestItSchedulesNextPostNotificationWhenPreviousOneIsOver(): array {
+    return [
+      'completed, but the email was left as sending' => [ScheduledTaskEntity::STATUS_COMPLETED],
+      'cancelled' => [ScheduledTaskEntity::STATUS_CANCELLED],
+    ];
+  }
+
   public function _removePostNotificationHooks() {
     foreach (WPPosts::getTypes() as $postType) {
       remove_filter(
