@@ -62,11 +62,7 @@ class Newsletter implements CategoryInterface {
         if ($newsletter->getType() !== NewsletterEntity::TYPE_NOTIFICATION_HISTORY) {
           return null;
         }
-        $sentNewsletters = $this->newslettersRepository->countBy([
-          'parent' => $newsletter->getParent(),
-          'status' => NewsletterEntity::STATUS_SENT,
-        ]);
-        return (string)++$sentNewsletters;
+        return (string)($this->newslettersRepository->countNotificationHistoriesSentBefore($newsletter) + 1);
 
       default:
         return null;

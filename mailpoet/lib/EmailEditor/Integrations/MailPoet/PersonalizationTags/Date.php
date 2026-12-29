@@ -54,7 +54,8 @@ class Date {
       && $newsletter->getSentAt() instanceof \DateTimeInterface
       && $newsletter->getStatus() === NewsletterEntity::STATUS_SENT
     ) {
-      return $newsletter->getSentAt()->getTimestamp();
+      // date_i18n() expects a timestamp shifted to the site's timezone
+      return $newsletter->getSentAt()->getTimestamp() + $this->wp->wpTimezone()->getOffset($newsletter->getSentAt());
     }
 
     return (int)$this->wp->currentTime('timestamp');

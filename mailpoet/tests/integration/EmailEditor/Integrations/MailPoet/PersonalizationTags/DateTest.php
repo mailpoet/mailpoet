@@ -36,6 +36,21 @@ class DateTest extends \MailPoetTest {
     $this->assertSame($this->wp->dateI18n('Y', $timestamp), $this->date->getYear($context));
   }
 
+  public function testItReturnsTheSentDateInTheSiteTimezone(): void {
+    $newsletter = (new NewsletterFactory())
+      ->withStatus(NewsletterEntity::STATUS_SENT)
+      ->withSentAt(new \DateTimeImmutable('2026-12-01 01:30:00', new \DateTimeZone('UTC')))
+      ->create();
+    $previousTimezone = get_option('timezone_string');
+    update_option('timezone_string', 'America/New_York');
+    $day = $this->date->getDay(['newsletter_id' => $newsletter->getId()]);
+    $month = $this->date->getMonth(['newsletter_id' => $newsletter->getId()]);
+    update_option('timezone_string', $previousTimezone);
+
+    $this->assertSame('30', $day);
+    $this->assertSame('11', $month);
+  }
+
   public function testItFallsBackToCurrentDateWhenNewsletterIsNotSent(): void {
     $timestamp = $this->wp->currentTime('timestamp');
 

@@ -17,6 +17,7 @@ use MailPoet\Settings\TrackingConfig;
 use MailPoet\Subscribers\LinkTokens;
 use MailPoet\Subscribers\SubscribersRepository;
 use MailPoet\Subscription\SubscriptionUrlFactory;
+use MailPoet\Test\DataFactories\Newsletter as NewsletterFactory;
 use MailPoet\Util\Security;
 use MailPoet\WP\Functions as WPFunctions;
 use WP_Post;
@@ -153,6 +154,17 @@ class ShortcodesTest extends \MailPoetTest {
     $newsletter->setSentAt(new \DateTimeImmutable('2017-12-31'));
     $shortcodeDetails = ['action' => 'd'];
     verify($date->process($shortcodeDetails, $newsletter))->equals('31');
+  }
+
+  public function testItUsesTheSiteTimezoneForTheDateWhenNewsletterIsSent(): void {
+    $newsletter = $this->_createNewsletter();
+    $newsletter->setSentAt(new \DateTimeImmutable('2026-12-01 01:30:00', new \DateTimeZone('UTC')));
+    $previousTimezone = get_option('timezone_string');
+    update_option('timezone_string', 'America/New_York');
+    $day = $this->diContainer->get(Date::class)->process(['action' => 'd'], $newsletter);
+    update_option('timezone_string', $previousTimezone);
+
+    verify($day)->same('30');
   }
 
   public function testItCanProcessNewsletterShortcodes() {
@@ -422,24 +434,21 @@ class ShortcodesTest extends \MailPoetTest {
     verify($out)->equals('<img alt="Tom &amp; &quot;Jerry&quot;" />');
   }
 
-  public function itCanProcessPostNotificationNewsletterNumberShortcode() {
-    // create first post notification
-    $postNotificationHistory = $this->_createNewsletter(
-      $this->newsletter,
-      $type = NewsletterEntity::TYPE_NOTIFICATION_HISTORY
-    );
-    $this->shortcodesObject->setNewsletter($postNotificationHistory);
-    $result = $this->shortcodesObject->process(['[newsletter:number]']);
-    verify($result['0'])->equals(1);
+  public function testPostNotificationNumberStaysTheSameAfterSending(): void {
+    $parent = (new NewsletterFactory())->withPostNotificationsType()->create();
+    $first = (new NewsletterFactory())->withPostNotificationHistoryType()->withParent($parent)
+      ->withSentStatus()->withSentAt(new \DateTimeImmutable('2026-12-01 10:00:00'))->create();
+    $second = (new NewsletterFactory())->withPostNotificationHistoryType()->withParent($parent)
+      ->withSentStatus()->withSentAt(new \DateTimeImmutable('2026-12-02 10:00:00'))->create();
+    $sending = (new NewsletterFactory())->withPostNotificationHistoryType()->withParent($parent)
+      ->withStatus(NewsletterEntity::STATUS_SENDING)->create();
 
-    // create another post notification
-    $postNotificationHistory = $this->_createNewsletter(
-      $this->newsletter,
-      $type = NewsletterEntity::TYPE_NOTIFICATION_HISTORY
-    );
-    $this->shortcodesObject->setNewsletter($postNotificationHistory);
-    $result = $this->shortcodesObject->process(['[newsletter:number]']);
-    verify($result['0'])->equals(2);
+    $this->shortcodesObject->setNewsletter($first);
+    verify($this->shortcodesObject->process(['[newsletter:number]'])[0])->same('1');
+    $this->shortcodesObject->setNewsletter($second);
+    verify($this->shortcodesObject->process(['[newsletter:number]'])[0])->same('2');
+    $this->shortcodesObject->setNewsletter($sending);
+    verify($this->shortcodesObject->process(['[newsletter:number]'])[0])->same('3');
   }
 
   public function testSubscriberShortcodesRequireSubscriberObjectOrFalseValue() {

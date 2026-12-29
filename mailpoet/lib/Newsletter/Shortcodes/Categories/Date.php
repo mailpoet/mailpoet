@@ -31,7 +31,8 @@ class Date implements CategoryInterface {
       && ($newsletter->getSentAt() instanceof \DateTimeInterface)
       && ($newsletter->getStatus() === NewsletterEntity::STATUS_SENT)
     ) {
-      $date = $newsletter->getSentAt()->getTimestamp();
+      // date_i18n() expects a timestamp shifted to the site's timezone
+      $date = $newsletter->getSentAt()->getTimestamp() + $wp->wpTimezone()->getOffset($newsletter->getSentAt());
     }
     if (!empty($actionMapping[$shortcodeDetails['action']])) {
       return $wp->dateI18n($actionMapping[$shortcodeDetails['action']], $date);
