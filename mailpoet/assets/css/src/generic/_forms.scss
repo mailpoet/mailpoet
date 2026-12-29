@@ -1,12 +1,15 @@
+@use '../mixins/page-content' as *;
 @use '../settings/grid' as *;
 
-input,
-select {
-  outline: none;
-}
+@include page-content {
+  input,
+  select {
+    outline: none;
+  }
 
-label[for] {
-  cursor: pointer;
+  label[for] {
+    cursor: pointer;
+  }
 }
 
 .mailpoet-form-tooltip-holder {

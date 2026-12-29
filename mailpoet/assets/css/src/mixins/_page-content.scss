@@ -1,0 +1,7 @@
+// Keeps element selectors away from the WordPress menu, toolbar and footer.
+// `:where()` adds no specificity, so MailPoet's own classes still win.
+@mixin page-content {
+  :where(#wpbody, .mailpoet_modal_overlay, .mailpoet_panel, .components-modal__screen-overlay, .components-popover) {
+    @content;
+  }
+}

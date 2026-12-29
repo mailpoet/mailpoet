@@ -1,3 +1,4 @@
+@use '../mixins/page-content' as *;
 @use '../settings/colors' as *;
 @use '../settings/grid' as *;
 @use '../settings/typography' as *;
@@ -8,32 +9,42 @@
   line-height: $line-height;
 }
 
-h1,
-h2,
-h3,
-h4,
-h5,
-h6,
-caption,
-figcaption {
-  // https://developer.chrome.com/docs/css-ui/css-text-wrap-balance
-  text-wrap: balance;
+@include page-content {
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6,
+  caption,
+  figcaption {
+    // https://developer.chrome.com/docs/css-ui/css-text-wrap-balance
+    text-wrap: balance;
+  }
 
-  // Skip in email editor to preserve WYSIWYG functionality
-  .mailpoet_newsletter_wrapper & {
-    text-wrap: wrap;
+  p,
+  ul,
+  ol,
+  blockquote {
+    // https://developer.chrome.com/blog/css-text-wrap-pretty/
+    text-wrap: pretty;
   }
 }
 
-p,
-ul,
-ol,
-blockquote {
-  // https://developer.chrome.com/blog/css-text-wrap-pretty/
-  text-wrap: pretty;
-
-  // Skip in email editor to preserve WYSIWYG functionality
-  .mailpoet_newsletter_wrapper & {
+// Skip in email editor to preserve WYSIWYG functionality
+.mailpoet_newsletter_wrapper {
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6,
+  caption,
+  figcaption,
+  p,
+  ul,
+  ol,
+  blockquote {
     text-wrap: wrap;
   }
 }
@@ -42,12 +53,14 @@ blockquote {
   color: inherit;
 }
 
-a {
-  text-decoration: underline;
+@include page-content {
+  a {
+    text-decoration: underline;
 
-  &:hover,
-  &:focus {
-    text-decoration: none;
+    &:hover,
+    &:focus {
+      text-decoration: none;
+    }
   }
 }
 

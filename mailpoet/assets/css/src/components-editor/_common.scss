@@ -1,9 +1,12 @@
+@use '../mixins/page-content' as *;
 @use '../settings/colors' as *;
 @use '../settings/typography' as *;
 
-a {
-  color: $color-primary-button;
-  text-decoration: none;
+@include page-content {
+  a {
+    color: $color-primary-button;
+    text-decoration: none;
+  }
 }
 
 .mailpoet_hidden {

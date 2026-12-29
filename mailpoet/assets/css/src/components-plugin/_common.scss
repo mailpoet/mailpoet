@@ -1,5 +1,6 @@
 @use '../mixins/breakpoints' as *;
 @use '../mixins/clearfix' as *;
+@use '../mixins/page-content' as *;
 @use '../settings/colors' as *;
 @use '../settings/grid' as *;
 @use 'premium-modal';
@@ -12,8 +13,10 @@
   position: relative;
 }
 
-a:focus {
-  outline: 0 none !important;
+@include page-content {
+  a:focus {
+    outline: 0 none !important;
+  }
 }
 
 .nav-tab:focus {
