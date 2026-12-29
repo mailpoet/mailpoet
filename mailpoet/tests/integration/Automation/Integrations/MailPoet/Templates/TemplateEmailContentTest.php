@@ -53,6 +53,35 @@ class TemplateEmailContentTest extends MailPoetTest {
     $this->assertNull($newsletter->getBody());
   }
 
+  public function testItKeepsBackslashesInBlockContent(): void {
+    $newsletter = $this->createAutomationEmail();
+    $wpPostId = wp_insert_post([
+      'post_type' => 'mailpoet_email',
+      'post_status' => 'private',
+      'post_content' => '',
+    ]);
+    $this->assertIsInt($wpPostId);
+    $newsletter->setWpPost($this->entityManager->getReference(WpPostEntity::class, $wpPostId));
+    $this->newslettersRepository->flush();
+
+    $content = '<!-- wp:paragraph --><p>Path C:\temp here</p><!-- /wp:paragraph -->';
+    $filter = function (array $patternData) use ($content): array {
+      $patternData['email_content'] = $content;
+      return $patternData;
+    };
+    add_filter('mailpoet_email_editor_integration_register_pattern', $filter);
+
+    try {
+      $this->templateEmailContent->apply($newsletter, 'welcome-email-content');
+    } finally {
+      remove_filter('mailpoet_email_editor_integration_register_pattern', $filter);
+    }
+
+    $wpPost = get_post($wpPostId);
+    $this->assertInstanceOf(\WP_Post::class, $wpPost);
+    $this->assertSame($content, $wpPost->post_content); // @phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
+  }
+
   public function testItThrowsForUnknownPattern(): void {
     $newsletter = $this->createAutomationEmail();
 

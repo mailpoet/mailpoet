@@ -54,10 +54,10 @@ class TemplateEmailContent {
       throw new NotFoundException('Email pattern not found: ' . $pattern);
     }
 
-    $result = $this->wp->wpUpdatePost([
+    $result = $this->wp->wpUpdatePost($this->wp->wpSlash([
       'ID' => $wpPostId,
       'post_content' => $patternContent,
-    ], true);
+    ]), true);
     if ($result instanceof \WP_Error) {
       throw InvalidStateException::create()->withMessage('Could not save the email pattern: ' . $result->get_error_message());
     }

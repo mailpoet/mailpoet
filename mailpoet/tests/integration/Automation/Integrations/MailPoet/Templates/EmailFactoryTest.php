@@ -551,6 +551,30 @@ class EmailFactoryTest extends MailPoetTest {
     $this->assertEquals('newsletter', $templateSlug);
   }
 
+  public function testItKeepsBackslashesInBlockEditorEmail(): void {
+    $content = '<!-- wp:paragraph --><p>Path C:\temp here</p><!-- /wp:paragraph -->';
+    $filter = function (array $patternData) use ($content): array {
+      $patternData['email_content'] = $content;
+      return $patternData;
+    };
+    add_filter('mailpoet_email_editor_integration_register_pattern', $filter);
+
+    try {
+      $result = $this->emailFactory->createBlockEditorEmail([
+        'pattern' => 'welcome-email-content',
+        'subject' => 'C:\temp news',
+      ]);
+    } finally {
+      remove_filter('mailpoet_email_editor_integration_register_pattern', $filter);
+    }
+
+    $this->assertIsArray($result);
+    $wpPost = get_post($result['email_wp_post_id']);
+    $this->assertInstanceOf(\WP_Post::class, $wpPost);
+    $this->assertSame('C:\temp news', $wpPost->post_title); // @phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
+    $this->assertSame($content, $wpPost->post_content); // @phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
+  }
+
   public function testItReturnsNullForMissingPatternName(): void {
     $result = $this->emailFactory->createBlockEditorEmail([
       'subject' => 'Test',
