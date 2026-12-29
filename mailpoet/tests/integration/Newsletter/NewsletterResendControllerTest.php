@@ -7,6 +7,7 @@ use MailPoet\Entities\ScheduledTaskEntity;
 use MailPoet\Entities\ScheduledTaskSubscriberEntity;
 use MailPoet\Entities\SendingQueueEntity;
 use MailPoet\Entities\SubscriberEntity;
+use MailPoet\Entities\WpPostEntity;
 use MailPoet\Settings\SettingsController;
 use MailPoet\Subscribers\TrackingConsentController;
 use MailPoet\Test\DataFactories\Newsletter as NewsletterFactory;
@@ -250,6 +251,19 @@ class NewsletterResendControllerTest extends \MailPoetTest {
     $wpPost = get_post($duplicateWpPostId);
     $this->assertInstanceOf(\WP_Post::class, $wpPost);
     verify($wpPost->post_title)->equals('Re: Original Subject'); // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
+  }
+
+  public function testItKeepsBackslashesInTheWpPostTitle() {
+    $newsletter = $this->createSentNewsletter('Original Subject');
+    $postId = wp_insert_post(['post_title' => 'Original Subject', 'post_type' => 'mailpoet_page']);
+    $newsletter->setWpPost($this->entityManager->getReference(WpPostEntity::class, $postId));
+    $this->entityManager->flush();
+    $this->createStatisticsNewsletters($newsletter, $this->createSubscribers(1));
+
+    $duplicate = $this->controller->resendToNonOpeners($newsletter, 'C:\temp news');
+
+    verify($duplicate->getSubject())->same('C:\temp news');
+    verify(get_post_field('post_title', (int)$duplicate->getWpPostId(), 'raw'))->same('C:\temp news');
   }
 
   public function testTaskAndQueueCreated() {
