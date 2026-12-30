@@ -131,7 +131,7 @@ class MailPoetCustomFieldsTest extends \MailPoetTest {
     $customField = $this->createCustomField(CustomFieldEntity::TYPE_TEXT);
     $this->entityManager->persist($customField);
     $emailsByValue = [];
-    foreach (['9', '10', '100', '-5', '10.5', '', 'n/a'] as $index => $storedValue) {
+    foreach (['9', '10', '100', '-5', '10.5', '10.500000000001', '', 'n/a'] as $index => $storedValue) {
       $subscriber = $this->createSubscriber("number$index@example.com");
       $this->entityManager->persist(new SubscriberCustomFieldEntity($subscriber, $customField, $storedValue));
       $emailsByValue[$storedValue] = $subscriber->getEmail();
@@ -152,11 +152,13 @@ class MailPoetCustomFieldsTest extends \MailPoetTest {
 
   public function dataForNumberComparison(): array {
     return [
-      'more than' => ['more_than', '10', ['100', '10.5']],
+      'more than' => ['more_than', '10', ['100', '10.5', '10.500000000001']],
+      'more than, with many decimals' => ['more_than', '10.5', ['100', '10.500000000001']],
       'less than' => ['less_than', '10', ['9', '-5']],
-      'more than a decimal' => ['more_than', '9.5', ['10', '100', '10.5']],
+      'more than a decimal' => ['more_than', '9.5', ['10', '100', '10.5', '10.500000000001']],
       'less than a negative number' => ['less_than', '-4', ['-5']],
       'text is still compared as text' => ['more_than', 'm', ['n/a']],
+      'spaces count when comparing text' => ['less_than', ' m', ['']],
     ];
   }
 

@@ -182,16 +182,17 @@ class MailPoetCustomFields implements Filter {
    */
   private function applyComparison(QueryBuilder $queryBuilder, string $comparison, string $value, string $valueParam): void {
     $column = 'subscribers_custom_field.value';
-    $value = trim($value);
-    if (preg_match('/' . self::NUMBER_PATTERN . '/D', $value)) {
+    $number = trim($value);
+    if (preg_match('/' . self::NUMBER_PATTERN . '/D', $number)) {
       $patternParam = $valueParam . 'Pattern';
       $queryBuilder->andWhere("TRIM($column) REGEXP :$patternParam");
-      $queryBuilder->andWhere("CAST($column AS DECIMAL(65,10)) $comparison CAST(:$valueParam AS DECIMAL(65,10))");
+      $queryBuilder->andWhere("CAST($column AS DECIMAL(65,30)) $comparison CAST(:$valueParam AS DECIMAL(65,30))");
       $queryBuilder->setParameter($patternParam, self::NUMBER_PATTERN);
+      $queryBuilder->setParameter($valueParam, $number);
     } else {
       $queryBuilder->andWhere("$column $comparison :$valueParam");
+      $queryBuilder->setParameter($valueParam, $value);
     }
-    $queryBuilder->setParameter($valueParam, $value);
   }
 
   public function getLookupData(DynamicSegmentFilterData $filterData): array {
