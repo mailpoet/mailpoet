@@ -556,6 +556,53 @@ class ScheduledTasksRepository extends Repository {
   }
 
   /**
+   * Marks the email of a completed task as sent, unless a recipient was retried in the meantime.
+   * The conditions sit in the UPDATE, so a retry can't slip in between the check and the write.
+   */
+  public function finishInterruptedNotificationHistory(ScheduledTaskEntity $task): bool {
+    $queue = $task->getSendingQueue();
+    $newsletter = $queue ? $queue->getNewsletter() : null;
+    $sentAt = $task->getProcessedAt() ?? $task->getUpdatedAt();
+    if (!$queue || !$newsletter) {
+      return false;
+    }
+
+    $tasksTable = $this->entityManager->getClassMetadata(ScheduledTaskEntity::class)->getTableName();
+    $queuesTable = $this->entityManager->getClassMetadata(SendingQueueEntity::class)->getTableName();
+    $newslettersTable = $this->entityManager->getClassMetadata(NewsletterEntity::class)->getTableName();
+    // The task keeps its updated_at because bounces are matched to emails by that date.
+    $affectedRows = $this->entityManager->getConnection()->executeStatement(
+      "UPDATE `{$tasksTable}` t
+       INNER JOIN `{$queuesTable}` q ON q.`task_id` = t.`id`
+       INNER JOIN `{$newslettersTable}` n ON n.`id` = q.`newsletter_id`
+       SET n.`status` = :sent, n.`sent_at` = :sentAt, n.`updated_at` = :now,
+         q.`count_processed` = :countProcessed, q.`count_to_process` = 0,
+         t.`in_progress` = 0, t.`updated_at` = t.`updated_at`
+       WHERE t.`id` = :id
+         AND t.`status` = :completed
+         AND n.`status` = :sending",
+      [
+        'sent' => NewsletterEntity::STATUS_SENT,
+        'sentAt' => $sentAt->format('Y-m-d H:i:s'),
+        'now' => Carbon::now()->millisecond(0)->format('Y-m-d H:i:s'),
+        // Recipient rows of old tasks get purged, so the counts can't be recalculated from them.
+        'countProcessed' => min($queue->getCountProcessed() + $queue->getCountToProcess(), $queue->getCountTotal()),
+        'id' => $task->getId(),
+        'completed' => ScheduledTaskEntity::STATUS_COMPLETED,
+        'sending' => NewsletterEntity::STATUS_SENDING,
+      ]
+    );
+    if ($affectedRows === 0) {
+      return false;
+    }
+
+    $this->entityManager->refresh($task);
+    $this->entityManager->refresh($queue);
+    $this->entityManager->refresh($newsletter);
+    return true;
+  }
+
+  /**
    * @param string $type
    * @param SubscriberEntity $subscriber
    * @return ScheduledTaskEntity[]
