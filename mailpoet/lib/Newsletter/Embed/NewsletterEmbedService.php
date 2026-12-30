@@ -282,7 +282,7 @@ class NewsletterEmbedService {
 
     $dateFormat = (string)$this->wp->getOption('date_format', 'F j, Y');
     $timeFormat = (string)$this->wp->getOption('time_format', 'g:i a');
-    return $this->wp->dateI18n(trim($dateFormat . ' ' . $timeFormat), $timestamp);
+    return (string)$this->wp->wpDate(trim($dateFormat . ' ' . $timeFormat), $timestamp);
   }
 
   private function sanitizeSelectorLimit(?int $limit): int {

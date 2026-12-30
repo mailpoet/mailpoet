@@ -278,7 +278,7 @@ class Shortcodes {
       $timestamp = $processedAt->getTimestamp();
     }
 
-    return $this->wp->dateI18n(
+    return $this->wp->wpDate(
       $this->wp->getOption('date_format'),
       $timestamp
     );

@@ -98,6 +98,26 @@ class ShortcodesTest extends \MailPoetTest {
     verify($result)->stringNotContainsString('Private newsletter');
   }
 
+  public function testItRendersArchiveDateInTheSiteTimezone(): void {
+    $newsletter = (new NewsletterFactory())
+      ->withSentStatus()
+      ->withSendingQueue(['processed_at' => new Carbon('2026-12-01 01:30:00', 'UTC')])
+      ->create();
+    $wp = WPFunctions::get();
+    $previousTimezone = $wp->getOption('timezone_string');
+    $previousDateFormat = $wp->getOption('date_format');
+    $wp->updateOption('timezone_string', 'America/New_York');
+    $wp->updateOption('date_format', 'Y-m-d');
+    try {
+      $date = $this->diContainer->get(Shortcodes::class)->renderArchiveDate($newsletter);
+    } finally {
+      $wp->updateOption('timezone_string', $previousTimezone);
+      $wp->updateOption('date_format', $previousDateFormat);
+    }
+
+    $this->assertSame('2026-11-30', $date);
+  }
+
   public function testRenderArchiveSubjectLinksNotificationHistoryToViewInBrowser(): void {
     $newsletter = (new NewsletterFactory())
       ->withSubject('Post notification subject')
