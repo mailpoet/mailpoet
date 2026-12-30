@@ -516,6 +516,20 @@ class ShortcodesTest extends \MailPoetTest {
     verify($result[0])->equals('x &amp; y');
   }
 
+  public function testItKeepsTagsInSubscriberValuesAsText() {
+    $customField = new CustomFieldEntity();
+    $customField->setName('nickname');
+    $customField->setType(CustomFieldEntity::TYPE_TEXT);
+    $this->entityManager->persist($customField);
+    $this->entityManager->persist(new SubscriberCustomFieldEntity($this->subscriber, $customField, '[date:d]'));
+    $this->entityManager->flush();
+    wp_update_user(['ID' => $this->wPUser->ID, 'display_name' => '[date:m]']); // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
+    $this->subscriber->setWpUserId((int)$this->wPUser->ID); // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
+    $this->subscriber->setLastName('[date:y]');
+    $result = $this->shortcodesObject->process(['[subscriber:lastname]', '[subscriber:displayname]', '[subscriber:cf_' . $customField->getId() . ']']);
+    verify($result)->same(["[\u{2060}date:y]", "[\u{2060}date:m]", "[\u{2060}date:d]"]);
+  }
+
   public function testItCanProcessSubscriberShortcodes() {
     $shortcodesObject = $this->shortcodesObject;
     $result =

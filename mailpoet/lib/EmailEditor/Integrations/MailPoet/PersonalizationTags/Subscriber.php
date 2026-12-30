@@ -5,6 +5,7 @@ namespace MailPoet\EmailEditor\Integrations\MailPoet\PersonalizationTags;
 use MailPoet\Entities\CustomFieldEntity;
 use MailPoet\Entities\SubscriberCustomFieldEntity;
 use MailPoet\Entities\SubscriberEntity;
+use MailPoet\Newsletter\Shortcodes\ShortcodesDisabler;
 use MailPoet\Subscribers\SubscriberCustomFieldRepository;
 use MailPoet\Subscribers\SubscribersRepository;
 use MailPoet\Subscription\SubscriptionUrlFactory;
@@ -16,28 +17,31 @@ class Subscriber {
   private SubscriberCustomFieldRepository $subscriberCustomFieldRepository;
   private WPFunctions $wp;
   private SubscriptionUrlFactory $subscriptionUrlFactory;
+  private ShortcodesDisabler $shortcodesDisabler;
 
   public function __construct(
     SubscribersRepository $subscribersRepository,
     SubscriberCustomFieldRepository $subscriberCustomFieldRepository,
-    WPFunctions $wp
+    WPFunctions $wp,
+    ShortcodesDisabler $shortcodesDisabler
   ) {
     $this->subscribersRepository = $subscribersRepository;
     $this->subscriberCustomFieldRepository = $subscriberCustomFieldRepository;
     $this->wp = $wp;
     $this->subscriptionUrlFactory = SubscriptionUrlFactory::getInstance();
+    $this->shortcodesDisabler = $shortcodesDisabler;
   }
 
   public function getFirstName(array $context, array $args = []): string {
     $subscriber = $this->getSubscriber($context);
 
-    return ($subscriber && $subscriber->getFirstName()) ? $subscriber->getFirstName() : ($args['default'] ?? '');
+    return ($subscriber && $subscriber->getFirstName()) ? $this->shortcodesDisabler->disableInText($subscriber->getFirstName()) : ($args['default'] ?? '');
   }
 
   public function getLastName(array $context, array $args = []): string {
     $subscriber = $this->getSubscriber($context);
 
-    return ($subscriber && $subscriber->getLastName()) ? $subscriber->getLastName() : ($args['default'] ?? '');
+    return ($subscriber && $subscriber->getLastName()) ? $this->shortcodesDisabler->disableInText($subscriber->getLastName()) : ($args['default'] ?? '');
   }
 
   public function getEmail(array $context, array $args = []): string {
@@ -65,6 +69,7 @@ class Subscriber {
           (string)$wpUser->display_name, // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
           ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML401
         );
+        $value = $this->shortcodesDisabler->disableInText($value);
       }
     }
 
@@ -110,7 +115,7 @@ class Subscriber {
       return $label !== '' ? $label : $default;
     }
 
-    return $value;
+    return $this->shortcodesDisabler->disableInText($value);
   }
 
   private function getSubscriber(array $context): ?SubscriberEntity {

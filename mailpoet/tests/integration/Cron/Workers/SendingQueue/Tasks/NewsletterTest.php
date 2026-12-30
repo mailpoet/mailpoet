@@ -451,6 +451,44 @@ class NewsletterTest extends \MailPoetTest {
     verify($result['subject'])->equals("Hi O'Brien / Friend's & co");
   }
 
+  /**
+   * @testWith [true, "granted"]
+   *           [true, "denied"]
+   *           [false, "granted"]
+   */
+  public function testItKeepsBracketsInSubscriberNames(bool $trackingEnabled, string $consent) {
+    $this->newsletterTask->trackingEnabled = $trackingEnabled;
+    $this->subscriber->setFirstName('Ann [mailpoet_click_data]-abcdef [date:y]');
+    $this->subscriber->setTrackingConsent($consent);
+    $this->entityManager->persist(new NewsletterLinkEntity($this->newsletter, $this->sendingQueueEntity, 'https://example.com/rye', 'abcdef'));
+    $this->entityManager->flush();
+    $this->sendingQueueEntity->setNewsletterRenderedSubject('Hi [subscriber:firstname]');
+    $this->sendingQueueEntity->setNewsletterRenderedBody([
+      'html' => '<p>Hi [subscriber:firstname]</p><p>[date:y]</p>',
+      'text' => 'Hi [subscriber:firstname], [date:y]',
+    ]);
+    $result = $this->newsletterTask->prepareNewsletterForSending($this->newsletter, $this->subscriber, $this->sendingQueueEntity);
+    $name = "Ann [\u{2060}mailpoet_click_data]-abcdef [\u{2060}date:y]";
+    verify($result['subject'])->same("Hi $name");
+    verify($result['body']['html'])->stringStartsWith("<p>Hi $name</p>");
+    verify($result['body']['text'])->stringStartsWith("Hi $name, ");
+  }
+
+  public function testItKeepsBracketsInPersonalizationTagValues() {
+    [$newsletter, , $sendingQueue] = $this->createBlockEmailQueueWithTrackedLink('https://example.com/rye', 'Rye');
+    $sendingQueue->setNewsletterRenderedBody(['html' => '<p>Hi</p>', 'text' => 'Hi <!--[acme/name]--> [Gone]([acme/gone])']);
+    $registry = Email_Editor_Container::container()->get(Personalization_Tags_Registry::class);
+    try {
+      $registry->register(new Personalization_Tag('Name', 'acme/name', 'Test', function (): string {
+        return '[Ann]([mailpoet/date-year])';
+      }));
+      $result = $this->newsletterTask->prepareNewsletterForSending($newsletter, $this->subscriber, $sendingQueue);
+    } finally {
+      $registry->unregister('[acme/name]');
+    }
+    verify($result['body']['text'])->same('Hi [Ann]([mailpoet/date-year]) [Gone]');
+  }
+
   public function testItKeepsSubjectAndBodyWholeForAnySubscriberName() {
     $this->newsletterTask->trackingEnabled = true;
     $this->subscriber->setFirstName(Helpers::DIVIDER);
@@ -482,9 +520,9 @@ class NewsletterTest extends \MailPoetTest {
       'text' => 'Hi [subscriber:firstname] [Rye](https://example.com/rye)',
     ]);
     $result = $this->newsletterTask->prepareNewsletterForSending($this->newsletter, $this->subscriber, $this->sendingQueueEntity);
-    verify($result['subject'])->equals('Hello [link:x, fresh bread');
-    verify($result['body']['html'])->equals('<!--[if mso]><![endif]--><p>Hi [link:x</p><!--[if mso]><br><![endif]--><p><a href="https://example.com/rye">Rye</a></p>');
-    verify($result['body']['text'])->equals('Hi [link:x [Rye](https://example.com/rye)');
+    verify($result['subject'])->equals("Hello [\u{2060}link:x, fresh bread");
+    verify($result['body']['html'])->equals("<!--[if mso]><![endif]--><p>Hi [\u{2060}link:x</p><!--[if mso]><br><![endif]--><p><a href=\"https://example.com/rye\">Rye</a></p>");
+    verify($result['body']['text'])->equals("Hi [\u{2060}link:x [Rye](https://example.com/rye)");
   }
 
   public function testItKeepsShortcodeValuesInTextBodyAsTheyAre() {

@@ -299,6 +299,20 @@ class ViewInBrowserRendererTest extends \MailPoetTest {
     verify($renderedBody)->stringContainsString(Router::NAME . '&endpoint=track');
   }
 
+  public function testItKeepsBracketsInSubscriberNames() {
+    $this->settings->set('tracking.level', TrackingConfig::LEVEL_PARTIAL);
+    $this->subscriber->setFirstName('Ann [mailpoet_click_data]-i1893');
+    $this->subscribersRepository->flush();
+    $this->sendingQueue->setNewsletterRenderedBody($this->queueRenderedNewsletterWithTracking);
+    $renderedBody = $this->viewInBrowserRenderer->render(
+      $preview = false,
+      $this->newsletter,
+      $this->subscriber,
+      $this->sendingQueue
+    );
+    verify($renderedBody)->stringContainsString("Hello, Ann [\u{2060}mailpoet_click_data]-i1893.");
+  }
+
   public function testItConvertsHashedLinksToUrlsWhenPreviewIsEnabledAndNewsletterWasSent() {
     $queue = $this->sendingQueue;
     $this->assertInstanceOf(SendingQueueEntity::class, $queue);

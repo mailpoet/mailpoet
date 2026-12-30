@@ -5,8 +5,9 @@ namespace MailPoet\Newsletter\Shortcodes;
 use Automattic\WooCommerce\EmailEditor\Engine\PersonalizationTags\HTML_Tag_Processor;
 
 /**
- * Keeps MailPoet shortcodes ([subscriber:email]) and personalization tags ([mailpoet/subscriber-email])
- * in post and product content from being replaced when the email is sent.
+ * Keeps MailPoet shortcodes ([subscriber:email]), personalization tags ([mailpoet/subscriber-email])
+ * and link data tags ([mailpoet_click_data]) in post and product content and in subscriber values
+ * from being replaced when the email is sent.
  *
  * Rendering, CSS inlining and link handling decode HTML entities and URL encoding again,
  * so encoding the brackets is not enough. A word joiner (U+2060) is added after "[" instead.
@@ -24,13 +25,23 @@ class ShortcodesDisabler {
   private const LINK_NAME_BYTE = '(?:' . self::NAME_BYTE
     . '|%(?:0[0-8BCEF]|1[0-9A-F]|2D|3[0-9]|4[1-9A-F]|5[0-9AF]|6[1-9A-F]|7[0-9AF]|[89A-F][0-9A-F]))';
 
-  // "[" with no word joiner after it, then a name and ":" (shortcode) or "/" (personalization tag).
+  // Bytes later steps may drop, as in NAME_BYTE
+  private const DROPPED = '[\x00-\x08\x0B\x0C\x0E-\x1F\x7F-\xFF]*+';
+
+  // "mailpoet_", the start of a link data tag, with any dropped bytes in it
+  private const DATA_TAG_START = self::DROPPED . 'm' . self::DROPPED . 'a' . self::DROPPED . 'i' . self::DROPPED . 'l'
+    . self::DROPPED . 'p' . self::DROPPED . 'o' . self::DROPPED . 'e' . self::DROPPED . 't' . self::DROPPED . '_';
+
+  // A name and ":" (shortcode) or "/" (personalization tag), or the start of a link data tag.
   // "++" and "*+" keep a long name from reaching the backtrack limit.
-  private const TAG_START_PATTERN = '/\[(?!\xE2\x81\xA0)' . self::NAME_BYTE . '++[:\/]/';
+  private const TAG_NAME = self::NAME_BYTE . '++[:\/]|' . self::DATA_TAG_START;
+
+  // "[" with no word joiner after it, then a tag name
+  private const TAG_START_PATTERN = '/\[(?!\xE2\x81\xA0)(?:' . self::TAG_NAME . ')/';
 
   // The same "[", or "[" followed by an optional name up to the end of the text.
   // Bytes, not /u, so invalid UTF-8 cannot make it fail.
-  private const TEXT_TAG_START_PATTERN = '/\[(?!\xE2\x81\xA0)(?=' . self::NAME_BYTE . '++[:\/]|' . self::NAME_BYTE . '*+\z)/';
+  private const TEXT_TAG_START_PATTERN = '/\[(?!\xE2\x81\xA0)(?=' . self::TAG_NAME . '|' . self::NAME_BYTE . '*+\z)/';
 
   public function disable(string $html): string {
     if ($html === '' || strpbrk($html, '[&%') === false) {
@@ -101,9 +112,9 @@ class ShortcodesDisabler {
   }
 
   private function breakBrackets(string $value): string {
-    // "[" or "%5B" followed by a tag name and ":" or "/", as in TAG_START_PATTERN, where the name and
-    // the ":" or "/" can be percent-encoded. One that already has the word joiner is skipped.
-    $name = self::LINK_NAME_BYTE . '++(?:[:\/]|%3A|%2F)';
+    // "[" or "%5B" followed by a tag name, as in TAG_START_PATTERN, where the name and the character
+    // after it can be percent-encoded. One that already has the word joiner is skipped.
+    $name = '(?:' . self::LINK_NAME_BYTE . '++(?:[:\/]|%3A|%2F)|' . self::DATA_TAG_START . ')';
     $broken = preg_replace(
       ['/\[(?!\xE2\x81\xA0)(?=' . $name . ')/i', '/%5B(?!%E2%81%A0|\xE2\x81\xA0)(?=' . $name . ')/i'],
       ['[' . self::WORD_JOINER, '$0' . self::ENCODED_WORD_JOINER],
