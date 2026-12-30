@@ -6,6 +6,7 @@ use MailPoet\Cron\Workers\Bounce;
 use MailPoet\Cron\Workers\SendingQueue\SendingQueue as SendingQueueWorker;
 use MailPoet\Entities\NewsletterEntity;
 use MailPoet\Entities\ScheduledTaskEntity;
+use MailPoet\Entities\SendingQueueEntity;
 use MailPoet\Test\DataFactories\Newsletter as NewsletterFactory;
 use MailPoet\Test\DataFactories\ScheduledTask as ScheduledTaskFactory;
 use MailPoet\Test\DataFactories\SendingQueue;
@@ -387,6 +388,54 @@ class ScheduledTasksRepositoryTest extends \MailPoetTest {
     $this->assertSame($expected, $ids);
   }
 
+  public function testItFindsCompletedTasksOfSendingNotificationHistory(): void {
+    $expected = $this->createTaskOfNotificationHistory();
+    $this->createTaskOfNotificationHistory(ScheduledTaskEntity::STATUS_CANCELLED);
+    $this->createTaskOfNotificationHistory(null);
+    $this->createTaskOfNotificationHistory(ScheduledTaskEntity::STATUS_COMPLETED, NewsletterEntity::STATUS_SENT);
+    $this->createTaskOfNotificationHistory(ScheduledTaskEntity::STATUS_COMPLETED, NewsletterEntity::STATUS_SENDING, NewsletterEntity::TYPE_STANDARD);
+    $otherTaskType = $this->createTaskOfNotificationHistory();
+    $otherTaskType->setType('other');
+    $deletedTask = $this->createTaskOfNotificationHistory();
+    $deletedTask->setDeletedAt(Carbon::now());
+    $trashed = $this->createTaskOfNotificationHistory();
+    $queue = $trashed->getSendingQueue();
+    $this->assertInstanceOf(SendingQueueEntity::class, $queue);
+    $newsletter = $queue->getNewsletter();
+    $this->assertInstanceOf(NewsletterEntity::class, $newsletter);
+    $newsletter->setDeletedAt(Carbon::now());
+    $this->entityManager->flush();
+
+    $tasks = $this->repository->findCompletedTasksOfSendingNotificationHistory(Carbon::now()->addMinute(), 10);
+
+    $this->assertSame([$expected], $tasks);
+    $this->assertSame([], $this->repository->findCompletedTasksOfSendingNotificationHistory(Carbon::now()->subMinute(), 10));
+  }
+
+  public function testItLimitsCompletedTasksOfSendingNotificationHistory(): void {
+    $this->createTaskOfNotificationHistory();
+    $this->createTaskOfNotificationHistory();
+    $this->createTaskOfNotificationHistory();
+
+    $this->assertCount(2, $this->repository->findCompletedTasksOfSendingNotificationHistory(Carbon::now()->addMinute(), 2));
+  }
+
+  public function testItDoesNotFinishNotificationHistoryWhenRecipientIsRetried(): void {
+    $task = $this->createTaskOfNotificationHistory();
+    $table = $this->entityManager->getClassMetadata(ScheduledTaskEntity::class)->getTableName();
+    $this->entityManager->getConnection()->executeStatement("UPDATE $table SET status = NULL WHERE id = :id", ['id' => $task->getId()]);
+
+    $this->assertFalse($this->repository->finishInterruptedNotificationHistory($task));
+
+    $this->entityManager->refresh($task);
+    $queue = $task->getSendingQueue();
+    $newsletter = $queue ? $queue->getNewsletter() : null;
+    $this->assertInstanceOf(NewsletterEntity::class, $newsletter);
+    $this->entityManager->refresh($newsletter);
+    $this->assertNull($task->getStatus());
+    $this->assertSame(NewsletterEntity::STATUS_SENDING, $newsletter->getStatus());
+  }
+
   public function testClaimForOverdueHoldPausesTaskWithFreshSchedulerState(): void {
     $task = $this->createRunningCampaignTask(Carbon::now()->subDays(2), null, ['keep' => 'me']);
     $task->setInProgress(null);
@@ -460,6 +509,18 @@ class ScheduledTasksRepositoryTest extends \MailPoetTest {
     $queue->setMeta($queueMeta);
     $task->setMeta($meta ?: null);
     $this->entityManager->flush();
+    return $task;
+  }
+
+  private function createTaskOfNotificationHistory(
+    ?string $taskStatus = ScheduledTaskEntity::STATUS_COMPLETED,
+    string $newsletterStatus = NewsletterEntity::STATUS_SENDING,
+    string $newsletterType = NewsletterEntity::TYPE_NOTIFICATION_HISTORY
+  ): ScheduledTaskEntity {
+    $newsletter = (new NewsletterFactory())->withType($newsletterType)->withStatus($newsletterStatus)->create();
+    $task = $this->scheduledTaskFactory->create(SendingQueueWorker::TASK_TYPE, $taskStatus);
+    $this->sendingQueueFactory->create($task, $newsletter);
+    $this->entityManager->refresh($task);
     return $task;
   }
 

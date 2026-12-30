@@ -771,14 +771,14 @@ class Newsletter {
     $this->sendingQueuesRepository->pause($queue);
   }
 
-  public function markNewsletterAsSent(NewsletterEntity $newsletter, ?\DateTimeInterface $sentAt = null) {
+  public function markNewsletterAsSent(NewsletterEntity $newsletter) {
     // if it's a standard or notification history newsletter, update its status
     if (
       $newsletter->getType() === NewsletterEntity::TYPE_STANDARD ||
        $newsletter->getType() === NewsletterEntity::TYPE_NOTIFICATION_HISTORY
     ) {
       $newsletter->setStatus(NewsletterEntity::STATUS_SENT);
-      $newsletter->setSentAt($sentAt ?? Carbon::now()->millisecond(0));
+      $newsletter->setSentAt(Carbon::now()->millisecond(0));
       $this->newslettersRepository->persist($newsletter);
       $this->newslettersRepository->flush();
     }

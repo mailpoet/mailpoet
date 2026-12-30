@@ -225,24 +225,13 @@ class SendingQueue {
     $updatedBefore = Carbon::now()->millisecond(0)->subMinutes(self::INTERRUPTED_AFTER_MINUTES);
     $tasks = $this->scheduledTasksRepository->findCompletedTasksOfSendingNotificationHistory($updatedBefore, self::TASK_BATCH_SIZE);
     foreach ($tasks as $task) {
-      $queue = $task->getSendingQueue();
-      $newsletter = $queue ? $queue->getNewsletter() : null;
-      if (!$queue || !$newsletter) {
+      if (!$this->scheduledTasksRepository->finishInterruptedNotificationHistory($task)) {
         continue;
       }
 
-      $sentAt = $task->getProcessedAt() ?? $task->getUpdatedAt();
-      // Recipient rows of old tasks get purged, so the counts can't be recalculated from them.
-      $remainingCount = $queue->getCountToProcess();
-      if ($remainingCount > 0) {
-        $this->sendingQueuesRepository->updateCounts($queue, $remainingCount);
-      }
-      $this->newsletterTask->markNewsletterAsSent($newsletter, $sentAt);
-      $this->stopProgress($task);
-
       $this->loggerFactory->getLogger(LoggerFactory::TOPIC_NEWSLETTERS)->info(
         'A post notification was left as sending after its last email went out, so MailPoet marked it as sent.',
-        ['newsletter_id' => $newsletter->getId(), 'task_id' => $task->getId()]
+        ['task_id' => $task->getId()]
       );
     }
   }

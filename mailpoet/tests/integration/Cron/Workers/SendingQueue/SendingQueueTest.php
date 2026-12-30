@@ -28,6 +28,7 @@ use MailPoet\Entities\SendingQueueEntity;
 use MailPoet\Entities\StatisticsNewsletterEntity;
 use MailPoet\Entities\SubscriberEntity;
 use MailPoet\Entities\SubscriberSegmentEntity;
+use MailPoet\Entities\WpPostEntity;
 use MailPoet\InvalidStateException;
 use MailPoet\Logging\LoggerFactory;
 use MailPoet\Mailer\Mailer;
@@ -2295,6 +2296,40 @@ class SendingQueueTest extends \MailPoetTest {
     verify($this->sendingQueue->getCountTotal())->same(3);
   }
 
+  public function testItKeepsTheDatesOfAnInterruptedPostNotification(): void {
+    $processedAt = Carbon::now()->millisecond(0)->subDays(2);
+    $updatedAt = Carbon::now()->millisecond(0)->subDay();
+    $this->completeTaskOfUnfinishedPostNotification($processedAt, $updatedAt);
+
+    $this->getWorkerExpectingSends(0)->process();
+
+    $this->entityManager->refresh($this->newsletter);
+    $this->entityManager->refresh($this->scheduledTask);
+    verify($this->newsletter->getSentAt())->equals($processedAt);
+    verify($this->scheduledTask->getUpdatedAt())->equals($updatedAt);
+    verify($this->scheduledTask->getInProgress())->false();
+  }
+
+  public function testItMarksInterruptedPostNotificationAsSentWhenAnotherPluginFailsOnPostUpdates(): void {
+    $this->completeTaskOfUnfinishedPostNotification(Carbon::now()->millisecond(0)->subDay());
+    $postId = $this->wp->wpInsertPost(['post_title' => 'Email', 'post_type' => 'mailpoet_email']);
+    $this->newsletter->setWpPost($this->entityManager->getReference(WpPostEntity::class, $postId));
+    $this->entityManager->flush();
+    $fail = function() {
+      throw new \Exception('Another plugin failed');
+    };
+
+    $this->wp->addAction('save_post', $fail);
+    try {
+      $this->getWorkerExpectingSends(0)->process();
+    } finally {
+      $this->wp->removeAction('save_post', $fail);
+    }
+
+    $this->entityManager->refresh($this->newsletter);
+    verify($this->newsletter->getStatus())->same(NewsletterEntity::STATUS_SENT);
+  }
+
   public function testItDoesNotTouchPostNotificationThatAnotherWorkerMayBeFinishing(): void {
     $this->completeTaskOfUnfinishedPostNotification(Carbon::now()->millisecond(0)->subSeconds(10));
 
@@ -2724,7 +2759,7 @@ class SendingQueueTest extends \MailPoetTest {
     );
   }
 
-  private function completeTaskOfUnfinishedPostNotification(\DateTimeInterface $processedAt): void {
+  private function completeTaskOfUnfinishedPostNotification(\DateTimeInterface $processedAt, ?\DateTimeInterface $updatedAt = null): void {
     $parent = $this->createNewsletter(NewsletterEntity::TYPE_NOTIFICATION, 'Post Notification', NewsletterEntity::STATUS_ACTIVE);
     $this->newsletter->setType(NewsletterEntity::TYPE_NOTIFICATION_HISTORY);
     $this->newsletter->setParent($parent);
@@ -2736,7 +2771,7 @@ class SendingQueueTest extends \MailPoetTest {
     $this->scheduledTask->setInProgress(true);
     $this->scheduledTask->setProcessedAt($processedAt);
     $this->entityManager->flush();
-    $this->setTaskUpdatedAt($this->scheduledTask, $processedAt);
+    $this->setTaskUpdatedAt($this->scheduledTask, $updatedAt ?? $processedAt);
   }
 
   private function makeTaskDueHoursAgo(int $hours): void {
