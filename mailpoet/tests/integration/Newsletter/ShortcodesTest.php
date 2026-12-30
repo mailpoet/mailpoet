@@ -1089,8 +1089,11 @@ class ShortcodesTest extends \MailPoetTest {
 
   public function cleanup() {
     require_once ABSPATH . 'wp-admin/includes/user.php';
+    require_once ABSPATH . 'wp-admin/includes/ms.php';
     if ($this->wPPost) wp_delete_post($this->wPPost, true);
-    if ($this->wPUser) wp_delete_user($this->wPUser->ID);
+    if ($this->wPUser) {
+      is_multisite() ? wpmu_delete_user($this->wPUser->ID) : wp_delete_user($this->wPUser->ID);
+    }
     foreach ($this->additionalPostIds as $postId) {
       wp_delete_post($postId, true);
     }
