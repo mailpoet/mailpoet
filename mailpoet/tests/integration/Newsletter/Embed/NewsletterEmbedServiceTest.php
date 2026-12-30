@@ -9,6 +9,7 @@ use MailPoet\Newsletter\Sharing\ShareVisibility;
 use MailPoet\Newsletter\Url as NewsletterUrl;
 use MailPoet\Router\Router;
 use MailPoet\Test\DataFactories\Newsletter as NewsletterFactory;
+use MailPoet\WP\Functions as WPFunctions;
 use MailPoetVendor\Carbon\Carbon;
 
 class NewsletterEmbedServiceTest extends \MailPoetTest {
@@ -199,6 +200,30 @@ class NewsletterEmbedServiceTest extends \MailPoetTest {
     $searched = $this->service->getSelectorItems('New', 10);
     $this->assertCount(1, $searched);
     $this->assertSame($new->getId(), $searched[0]['id']);
+  }
+
+  public function testItShowsSelectorDatesInTheSiteTimezone(): void {
+    (new NewsletterFactory())
+      ->withSubject('Timezone campaign')
+      ->withSentStatus()
+      ->withSentAt(new Carbon('2026-12-01 01:30:00', 'UTC'))
+      ->withSendingQueue(['processed_at' => new Carbon('2026-12-01 01:30:00', 'UTC')])
+      ->create();
+    $wp = WPFunctions::get();
+    $options = ['timezone_string' => 'America/New_York', 'date_format' => 'Y-m-d', 'time_format' => 'H:i'];
+    $previousOptions = array_map([$wp, 'getOption'], array_combine(array_keys($options), array_keys($options)));
+    foreach ($options as $name => $value) {
+      $wp->updateOption($name, $value);
+    }
+    try {
+      $items = $this->service->getSelectorItems('Timezone campaign', 10);
+    } finally {
+      foreach ($previousOptions as $name => $value) {
+        $wp->updateOption($name, $value);
+      }
+    }
+
+    $this->assertSame(['2026-11-30 20:30'], array_column($items, 'sentAt'));
   }
 
   public function testItEscapesSelectorSearchWildcards(): void {
