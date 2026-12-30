@@ -438,12 +438,12 @@ class AcceptanceTester extends \Codeception\Actor {
 
   public function clickToggleYes($yesNoCSSSelector) {
     $i = $this;
-    $i->click($yesNoCSSSelector . ' .mailpoet-form-yesno-yes');
+    $i->click(Locator::contains($yesNoCSSSelector . ' label', 'Yes'));
   }
 
   public function clickToggleNo($yesNoCSSSelector) {
     $i = $this;
-    $i->click($yesNoCSSSelector . ' .mailpoet-form-yesno-no');
+    $i->click(Locator::contains($yesNoCSSSelector . ' label', 'No'));
   }
 
   public function assertAttributeContains($selector, $attribute, $contains) {

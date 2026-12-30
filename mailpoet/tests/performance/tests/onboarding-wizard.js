@@ -53,22 +53,20 @@ export async function onboardingWizard() {
     await page.waitForLoadState('networkidle');
 
     await page
-      .locator(
-        '#mailpoet-wizard-3rd-party-libs > div > div > label:nth-child(1) > span',
-      )
+      .locator('//*[@id="mailpoet-wizard-3rd-party-libs"]//label[text()="Yes"]')
       .click();
     await page
-      .locator(
-        '#mailpoet-wizard-tracking > div.mailpoet-wizard-woocommerce-toggle > div > label:nth-child(1) > span',
-      )
+      .locator('//*[@id="mailpoet-wizard-tracking"]//label[text()="Yes"]')
       .click();
     await page.locator('button[type="submit"]').click();
 
     await sleep(randomIntBetween(thinkTimeMin, thinkTimeMax));
     sleep(randomIntBetween(thinkTimeMin, thinkTimeMax));
 
-    await page.waitForSelector('span.mailpoet-form-yesno-yes');
-    await page.locator('span.mailpoet-form-yesno-yes').click();
+    const cookieTrackingYes =
+      '//*[@data-automation-id="woocommerce_tracking"]//label[text()="Yes"]';
+    await page.waitForSelector(cookieTrackingYes);
+    await page.locator(cookieTrackingYes).click();
     await page.locator('button[type="submit"]').click();
 
     await page.locator('.mailpoet-wizard-step-content > p > a').click();

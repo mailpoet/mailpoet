@@ -84,6 +84,7 @@ class WooCommerceSetupPageCest {
     $trackingToggle = '[data-automation-id="woocommerce_tracking"]';
     $submitButton = '[data-automation-id="submit_woocommerce_setup"]';
     $errorClass = '.mailpoet-form-yesno-error';
+    $i->see('Choose whether to enable cookie tracking for your store.');
     $i->dontSeeElement($importTypeToggle);
     $i->seeElement($trackingToggle);
   }

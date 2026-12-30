@@ -49,13 +49,13 @@ class WelcomeWizardCest {
 
     // Second step of the wizard
     $i->waitForText('Confirm privacy and data settings');
-    $i->click('#mailpoet-wizard-3rd-party-libs .mailpoet-form-yesno-yes');
-    $i->click('#mailpoet-wizard-tracking .mailpoet-form-yesno-yes');
+    $i->clickToggleYes('#mailpoet-wizard-3rd-party-libs');
+    $i->clickToggleYes('#mailpoet-wizard-tracking');
     $i->click('.mailpoet-wizard-continue-button');
 
     // Third step of the wizard
     $i->waitForText('Power up your WooCommerce store');
-    $i->click('.mailpoet-form-yesno-yes');
+    $i->clickToggleYes('[data-automation-id="woocommerce_tracking"]');
     $i->click('.mailpoet-wizard-continue-button');
 
     // Fourth step of the wizard
@@ -103,13 +103,13 @@ class WelcomeWizardCest {
 
     // Second step of the wizard
     $i->waitForText('Confirm privacy and data settings');
-    $i->click('#mailpoet-wizard-3rd-party-libs .mailpoet-form-yesno-yes');
-    $i->click('#mailpoet-wizard-tracking .mailpoet-form-yesno-yes');
+    $i->clickToggleYes('#mailpoet-wizard-3rd-party-libs');
+    $i->clickToggleYes('#mailpoet-wizard-tracking');
     $i->click('.mailpoet-wizard-continue-button');
 
     // Third step of the wizard
     $i->waitForText('Power up your WooCommerce store');
-    $i->click('.mailpoet-form-yesno-yes');
+    $i->clickToggleYes('[data-automation-id="woocommerce_tracking"]');
     $i->click('.mailpoet-wizard-continue-button');
 
     // wizard finished and the user was redirect to the home page

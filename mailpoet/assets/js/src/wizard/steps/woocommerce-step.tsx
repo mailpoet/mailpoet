@@ -58,10 +58,15 @@ function WizardWooCommerceStep({
 
       <div className="mailpoet-gap" />
       <p>
-        {__(
-          'MailPoet comes with powerful features for WooCommerce. Select features that you would like to use with your store.',
-          'mailpoet',
-        )}
+        {showCustomersImportSetting
+          ? __(
+              'MailPoet comes with powerful features for WooCommerce. Select features that you would like to use with your store.',
+              'mailpoet',
+            )
+          : __(
+              'Choose whether to enable cookie tracking for your store.',
+              'mailpoet',
+            )}
       </p>
       <div className="mailpoet-gap" />
       <form onSubmit={submit}>
@@ -100,6 +105,7 @@ function WizardWooCommerceStep({
 
               <div className="mailpoet-wizard-woocommerce-toggle">
                 <YesNo
+                  label={__('Subscribe past WooCommerce customers', 'mailpoet')}
                   showError={submitted && importType === null}
                   checked={importTypeChecked}
                   onCheck={(value) =>
@@ -144,6 +150,7 @@ function WizardWooCommerceStep({
 
             <div className="mailpoet-wizard-woocommerce-toggle">
               <YesNo
+                label={__('Cookie tracking', 'mailpoet')}
                 showError={submitted && allowed === null}
                 checked={allowed}
                 onCheck={(value) => setAllowed(value)}

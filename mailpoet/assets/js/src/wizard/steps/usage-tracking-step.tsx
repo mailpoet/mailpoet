@@ -73,6 +73,10 @@ function WelcomeWizardUsageTrackingStep({ loading, submitForm }) {
 
             <div className="mailpoet-wizard-woocommerce-toggle">
               <YesNo
+                label={__(
+                  'Enable modern text fonts in emails and show contextual help articles in MailPoet',
+                  'mailpoet',
+                )}
                 showError={submitted && isNullOrUndefined(state.libs3rdParty)}
                 onCheck={(value) => {
                   const newState = {
@@ -117,6 +121,7 @@ function WelcomeWizardUsageTrackingStep({ loading, submitForm }) {
 
             <div className="mailpoet-wizard-woocommerce-toggle">
               <YesNo
+                label={__('Help improve MailPoet', 'mailpoet')}
                 showError={submitted && isNullOrUndefined(state.tracking)}
                 onCheck={(value) => {
                   const newState = {
