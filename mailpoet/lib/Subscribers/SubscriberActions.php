@@ -73,6 +73,7 @@ class SubscriberActions {
    * @param array $subscriberData Subscriber data (email, first_name, last_name, etc.)
    * @param array $segmentIds IDs of segments to subscribe to
    * @return array{0: SubscriberEntity, 1: array{confirmationEmailResult: bool|\Exception, error?: string}}
+   * @throws UnexpectedValueException When the email address can't be used to sign up
    */
   public function subscribe($subscriberData = [], $segmentIds = []): array {
     if (isset($subscriberData['email']) && !is_string($subscriberData['email'])) {
@@ -91,6 +92,9 @@ class SubscriberActions {
     $subscriberData['subscribed_ip'] = Helpers::getIP();
 
     $subscriber = $this->subscribersRepository->findOneBy(['email' => $subscriberData['email']]);
+    if ($subscriber instanceof SubscriberEntity && !$this->subscribersRepository->hasEmail($subscriber, $subscriberData['email'])) {
+      throw new UnexpectedValueException(__('This email address can’t be used to sign up. Please use a different one.', 'mailpoet'));
+    }
     $previousStatus = $subscriber instanceof SubscriberEntity ? $subscriber->getStatus() : null;
     $wasAlreadySubscribed = $previousStatus === SubscriberEntity::STATUS_SUBSCRIBED;
     $isUnconfirmedResubscription = (

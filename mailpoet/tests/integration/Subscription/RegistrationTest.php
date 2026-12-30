@@ -5,6 +5,7 @@ namespace MailPoet\Subscription;
 use MailPoet\Entities\SubscriberEntity;
 use MailPoet\Settings\SettingsController;
 use MailPoet\Subscribers\SubscribersRepository;
+use MailPoet\Test\DataFactories\Subscriber as SubscriberFactory;
 
 class RegistrationTest extends \MailPoetTest {
   private Registration $registration;
@@ -75,6 +76,24 @@ class RegistrationTest extends \MailPoetTest {
     $initialCount = count($this->subscribersRepository->findAll());
     $this->registration->onMultiSiteRegister($result);
     verify($initialCount)->equals(count($this->subscribersRepository->findAll()));
+  }
+
+  public function testItKeepsRegistrationWorkingWhenTheEmailDiffersFromTheFoundSubscriber() {
+    $subscriber = (new SubscriberFactory())
+      ->withEmail('tester@exämple.com')
+      ->withFirstName('First')
+      ->withStatus(SubscriberEntity::STATUS_UNCONFIRMED)
+      ->create();
+    $_POST['mailpoet'] = ['subscribe_on_register' => true];
+    $errors = new \WP_Error();
+
+    $result = $this->registration->onRegister($errors, 'login', 'tester@example.com');
+
+    $this->entityManager->refresh($subscriber);
+    verify($result)->same($errors);
+    verify($subscriber->getEmail())->same('tester@exämple.com');
+    verify($subscriber->getFirstName())->same('First');
+    verify($subscriber->getUnconfirmedData())->null();
   }
 
   private function renderForm(): string {

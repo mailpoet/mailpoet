@@ -144,6 +144,17 @@ class CommentTrackingConsentTest extends \MailPoetTest {
       ->equals(SubscriberEntity::TRACKING_CONSENT_GRANTED);
   }
 
+  public function testItRecordsNothingWhenTheEmailDiffersFromTheFoundSubscriber(): void {
+    $this->askEveryone();
+    $subscriber = (new SubscriberFactory())->withEmail('commenter-consent@exämple.com')->create();
+
+    $_POST['mailpoet'] = ['tracking_consent' => true];
+    $this->comment->onSubmit($this->commentId, Comment::APPROVED);
+
+    $this->entityManager->refresh($subscriber);
+    verify($subscriber->getTrackingConsent())->same(SubscriberEntity::TRACKING_CONSENT_UNKNOWN);
+  }
+
   public function testAConsentOnlyCommenterWithNoExistingRowCreatesNothing() {
     // A comment is not a signup. Answering a tracking question must never put
     // somebody on a list they did not ask to join.

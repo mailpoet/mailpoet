@@ -106,7 +106,11 @@ class Manage {
     if (!empty($subscriberData['email']) && is_string($subscriberData['email'])) {
       $subscriber = $this->subscribersRepository->findOneBy(['email' => $subscriberData['email']]);
 
-      if ($subscriber && $this->linkTokens->verifyToken($subscriber, $token)) {
+      if (
+        $subscriber
+        && $this->subscribersRepository->hasEmail($subscriber, $subscriberData['email'])
+        && $this->linkTokens->verifyToken($subscriber, $token)
+      ) {
         if ($subscriberData['email'] !== Pages::DEMO_EMAIL) {
           $previousStatus = $subscriber->getStatus();
           $shouldTrackUnsubscribe = (

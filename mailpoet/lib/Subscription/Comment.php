@@ -7,6 +7,7 @@ use MailPoet\Settings\SettingsController;
 use MailPoet\Subscribers\SubscriberActions;
 use MailPoet\Subscribers\SubscribersRepository;
 use MailPoet\Subscribers\TrackingConsentCapture;
+use MailPoet\UnexpectedValueException;
 use MailPoet\WP\Functions as WPFunctions;
 
 class Comment {
@@ -168,7 +169,7 @@ class Comment {
       return;
     }
     $subscriber = $this->subscribersRepository->findOneBy(['email' => $email]);
-    if (!$subscriber instanceof SubscriberEntity) {
+    if (!$subscriber instanceof SubscriberEntity || !$this->subscribersRepository->hasEmail($subscriber, $email)) {
       return;
     }
     $method = SubscriberEntity::TRACKING_CONSENT_METHOD_COMMENT;
@@ -221,13 +222,18 @@ class Comment {
         $email
       );
 
-      $this->subscriberActions->subscribe(
-        array_merge([
-          'email' => $email,
-          'first_name' => $comment->comment_author, // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
-        ], $consentData),
-        $segmentIds
-      );
+      try {
+        $this->subscriberActions->subscribe(
+          array_merge([
+            'email' => $email,
+            'first_name' => $comment->comment_author, // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
+          ], $consentData),
+          $segmentIds
+        );
+      } catch (UnexpectedValueException $e) {
+        // A refused sign-up must not break the comment.
+        return;
+      }
     }
   }
 }

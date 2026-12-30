@@ -546,6 +546,55 @@ class SubscriberActionsTest extends \MailPoetTest {
     verify($subscriber->getStatus())->equals(SubscriberEntity::STATUS_UNSUBSCRIBED);
   }
 
+  /**
+   * @dataProvider dataForDifferentEmails
+   */
+  public function testItLeavesTheFoundSubscriberAloneWhenTheEmailIsDifferent(bool $confirmationEnabled, string $storedEmail, string $submittedEmail): void {
+    $this->settings->set('signup_confirmation.enabled', $confirmationEnabled);
+    $segment = $this->segmentsRepository->createOrUpdate('List #1');
+    $subscriber = (new SubscriberFactory())
+      ->withEmail($storedEmail)
+      ->withFirstName('First')
+      ->withStatus(SubscriberEntity::STATUS_UNCONFIRMED)
+      ->create();
+    $confirmationEmailMailer = $this->createMock(ConfirmationEmailMailer::class);
+    $confirmationEmailMailer->expects($this->never())->method('sendConfirmationEmailOnce');
+    $subscriberActions = $this->getServiceWithOverrides(SubscriberActions::class, [
+      'confirmationEmailMailer' => $confirmationEmailMailer,
+    ]);
+
+    try {
+      $subscriberActions->subscribe(['email' => $submittedEmail, 'first_name' => 'Second'], [$segment->getId()]);
+      $this->fail('Expected UnexpectedValueException was not thrown.');
+    } catch (UnexpectedValueException $e) {
+      verify($e->getMessage())->stringContainsString('can’t be used to sign up');
+    }
+
+    $this->entityManager->refresh($subscriber);
+    verify($subscriber->getEmail())->same($storedEmail);
+    verify($subscriber->getFirstName())->same('First');
+    verify($subscriber->getStatus())->same(SubscriberEntity::STATUS_UNCONFIRMED);
+    verify($subscriber->getUnconfirmedData())->null();
+    verify($subscriber->getSegments()->count())->same(0);
+  }
+
+  public static function dataForDifferentEmails(): array {
+    return [
+      'confirmation on' => [true, 'bob@exämple.com', 'bob@example.com'],
+      'confirmation off' => [false, 'bob@example.com', 'bob@exämple.com'],
+    ];
+  }
+
+  public function testItFindsTheSubscriberWhenOnlyCapitalLettersDiffer(): void {
+    $this->settings->set('signup_confirmation.enabled', false);
+    $existing = (new SubscriberFactory())->withEmail('Bob@Exämple.com')->withFirstName('First')->create();
+
+    [$subscriber] = $this->subscriberActions->subscribe(['email' => 'bob@EXÄMPLE.com', 'first_name' => 'Second']);
+
+    verify($subscriber->getId())->same($existing->getId());
+    verify($subscriber->getFirstName())->same('Second');
+  }
+
   private function createNewsletter(): NewsletterEntity {
     $newsletter = new NewsletterEntity();
     $newsletter->setType(NewsletterEntity::TYPE_WELCOME);
