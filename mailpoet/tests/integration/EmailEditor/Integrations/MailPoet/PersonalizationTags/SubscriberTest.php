@@ -91,6 +91,26 @@ class SubscriberTest extends \MailPoetTest {
     $this->assertSame('Custom value', $result);
   }
 
+  public function testItKeepsTagsInSubscriberValuesAsText(): void {
+    $wpUserId = wp_insert_user(['user_login' => 'mailpoet_tag_display', 'user_pass' => 'pass', 'user_email' => 'tag-display@example.com', 'display_name' => '[link:four]']);
+    $this->assertIsInt($wpUserId);
+    $subscriber = (new SubscriberFactory())
+      ->withFirstName('[link:one]')
+      ->withLastName('[mailpoet/two]')
+      ->withWpUserId($wpUserId)
+      ->create();
+    $customField = (new CustomFieldFactory())
+      ->withType(CustomFieldEntity::TYPE_TEXT)
+      ->withSubscriber($subscriber->getId(), '[link:three]')
+      ->create();
+    $context = ['recipient_email' => $subscriber->getEmail()];
+
+    $this->assertSame("[\u{2060}link:one]", $this->subscriber->getFirstName($context));
+    $this->assertSame("[\u{2060}mailpoet/two]", $this->subscriber->getLastName($context));
+    $this->assertSame("[\u{2060}link:three]", $this->subscriber->getCustomField((int)$customField->getId(), $context));
+    $this->assertSame("[\u{2060}link:four]", $this->subscriber->getDisplayName($context));
+  }
+
   public function testItReturnsDefaultWhenCustomFieldValueIsEmpty(): void {
     $subscriber = (new SubscriberFactory())->create();
     $customField = (new CustomFieldFactory())

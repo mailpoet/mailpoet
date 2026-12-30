@@ -53,6 +53,9 @@ class ShortcodesDisablerTest extends \MailPoetTest {
       'in an attribute' => ['<img src="https://example.com/a.png" alt="[&#5;mailpoet/subscriber-email]">'],
       'split by markup' => ['<p>Hello [&#5;sub<span>scriber:email]</span></p>'],
       'in a textarea' => ['<textarea>[&#5;subscriber:email]</textarea>'],
+      'link data tag' => ['<p>Hello [mailpoet_open_data]</p>'],
+      'inside a link data tag' => ['<p>Hello [mailpoet&#5;_click_data]-abc12</p>'],
+      'link data tag in an attribute' => ['<img src="https://example.com/a.png" alt="[mailpoet_open_data]">'],
     ];
   }
 
@@ -95,7 +98,8 @@ class ShortcodesDisablerTest extends \MailPoetTest {
 
   public function testItKeepsContentWithoutTags(): void {
     $html = '<p>Rated [Score 3 = good], see [1] &amp; [[builder_box]Box[/builder_box]] &nbsp;</p>'
-      . '<a href="https://example.com/?tag[]=draft&amp;a=%20">Link</a>';
+      . '<a href="https://example.com/?tag[]=draft&amp;a=%20">Link</a>'
+      . '<a href="https://example.com/?filter[product_category_slug]=bread&amp;f%5Bproduct_category_slug%5D=rye">Link</a>';
     verify($this->disabler->disable($html))->same($html);
   }
 
