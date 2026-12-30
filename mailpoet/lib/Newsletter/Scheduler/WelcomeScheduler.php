@@ -78,7 +78,7 @@ class WelcomeScheduler {
         continue;
       }
       $newsletterRole = $newsletter->getOptionValue(NewsletterOptionFieldEntity::NAME_ROLE);
-      if (is_array($oldUserData) && isset($oldUserData['roles'])) {
+      if (is_array($oldUserData) && is_array($oldUserData['roles'] ?? null)) {
         // an existing user gets only the welcome newsletter of a role they didn't have before
         if (
           $newsletterRole === self::WORDPRESS_ALL_ROLES ||

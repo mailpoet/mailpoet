@@ -2122,6 +2122,19 @@ class WPTest extends \MailPoetTest {
     $this->assertSame([1, 1, 1, 1], $this->countScheduledEmails([$allRoles, $subscriberRole, $authorRole, $editorRole]));
   }
 
+  public function testItSchedulesWelcomeEmailsForExistingUserWithoutRole(): void {
+    $id = $this->insertUser();
+    $user = get_user_by('id', $id);
+    $this->assertInstanceOf(\WP_User::class, $user);
+    $user->set_role('');
+    $allRoles = $this->createWelcomeEmailForRole(WelcomeScheduler::WORDPRESS_ALL_ROLES);
+    $authorRole = $this->createWelcomeEmailForRole('author');
+    $editorRole = $this->createWelcomeEmailForRole('editor');
+
+    $user->set_role('author');
+    $this->assertSame([1, 1, 0], $this->countScheduledEmails([$allRoles, $authorRole, $editorRole]));
+  }
+
   public function testItDoesNotTrashNewUsersWhoIsWooCustomerToDisabledWPSegment(): void {
     $this->disableWpSegment();
     $randomNumber = rand();

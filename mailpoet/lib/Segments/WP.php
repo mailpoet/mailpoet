@@ -194,7 +194,7 @@ class WP {
   /**
    * Runs on set_user_role. A user without previous roles is new to the site.
    */
-  public function synchronizeUserWithNewRole(int $wpUserId, string $role, array $oldRoles = []): void {
+  public function synchronizeUserWithNewRole(int $wpUserId, $role, array $oldRoles = []): void {
     $this->synchronizeUser($wpUserId, $oldRoles ? ['roles' => $oldRoles] : false);
   }
 
