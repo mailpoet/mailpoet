@@ -49,7 +49,7 @@ class PendingApprovalNotice {
   public function getReviewStatusMessage(ReviewStatus $review): string {
     $since = $review->getSince();
     $date = $since ? $this->wp->wpDate($this->wp->getOption('date_format'), $since->getTimestamp()) : null;
-    $actionRequired = $this->isActionRequired($review);
+    $actionRequired = $review->isActionRequired();
 
     if ($review->getStatus() === ReviewStatus::STATUS_FIX) {
       $text = sprintf(
@@ -90,10 +90,6 @@ class PendingApprovalNotice {
     );
   }
 
-  private function isActionRequired(ReviewStatus $review): bool {
-    return in_array($review->getStatus(), [ReviewStatus::STATUS_FIX, ReviewStatus::STATUS_QUESTION], true);
-  }
-
   private function getFixReasonText(string $reason): string {
     switch ($reason) {
       case 'generic_content':
@@ -110,7 +106,7 @@ class PendingApprovalNotice {
 
   private function displayReviewStatus(ReviewStatus $review): string {
     $message = $this->getReviewStatusMessage($review);
-    if ($this->isActionRequired($review)) {
+    if ($review->isActionRequired()) {
       WPNotice::displayError($message, '', self::OPTION_NAME, true, false);
     } else {
       WPNotice::displayWarning($message, '', self::OPTION_NAME);

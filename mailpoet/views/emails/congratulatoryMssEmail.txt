@@ -1,5 +1,15 @@
+<% if isPendingApproval %>
+<%= __('Almost ready to send') %>
+
+<% if isActionRequired %>
+<%= __('You can now send test emails to yourself. Before you can send to your subscribers, please reply to our email about your subscription.') %>
+<% else %>
+<%= __('You can now send test emails to yourself. We’re reviewing your subscription, and we’ll email you once you can send to your subscribers.') %>
+<% endif %>
+<% else %>
 <%= __('Congrats!') %>
 
 <%= __('MailPoet is now sending your emails') %>
+<% endif %>
 
 <%= __('This email was sent automatically with the MailPoet Sending Service after you activated your key in your MailPoet settings.') %>

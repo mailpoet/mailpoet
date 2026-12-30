@@ -93,6 +93,13 @@ class ReviewStatus {
   }
 
   /**
+   * Whether we wait for the customer to reply to our email.
+   */
+  public function isActionRequired(): bool {
+    return in_array($this->status, [self::STATUS_FIX, self::STATUS_QUESTION], true);
+  }
+
+  /**
    * @param mixed $value
    */
   private static function parseDate($value): ?\DateTimeImmutable {
