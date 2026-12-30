@@ -2,6 +2,8 @@
 
 namespace MailPoet\Automation\Integrations\WordPress\Fields;
 
+use DateTimeImmutable;
+use DateTimeZone;
 use MailPoet\Automation\Engine\Data\Field;
 use MailPoet\Automation\Engine\WordPress;
 use MailPoet\Automation\Integrations\WordPress\Payloads\CommentPayload;
@@ -77,7 +79,7 @@ class CommentFieldsFactory {
         function (CommentPayload $payload) {
           $comment = $payload->getComment();
           //phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
-          return $comment ? $comment->comment_date_gmt : null;
+          return $comment ? $this->getDateFromGmt((string)$comment->comment_date_gmt) : null;
         }
       ),
       new Field(
@@ -181,5 +183,12 @@ class CommentFieldsFactory {
       $statuses,
       array_keys($statuses)
     ));
+  }
+
+  private function getDateFromGmt(string $date): ?DateTimeImmutable {
+    if (!$date || $date === '0000-00-00 00:00:00') {
+      return null;
+    }
+    return new DateTimeImmutable($date, new DateTimeZone('UTC'));
   }
 }

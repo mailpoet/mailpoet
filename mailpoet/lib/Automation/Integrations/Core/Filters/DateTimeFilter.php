@@ -186,10 +186,7 @@ class DateTimeFilter implements Filter {
   }
 
   private function convertToLocalTimezone(DateTimeInterface $datetime): DateTimeImmutable {
-    $value = DateTimeImmutable::createFromFormat('U', (string)$datetime->getTimestamp(), $this->localTimezone);
-    if (!$value) {
-      throw new InvalidStateException('Failed to convert datetime to WP timezone');
-    }
-    return $value;
+    // The "@timestamp" format is always in UTC and ignores any timezone passed to it.
+    return (new DateTimeImmutable('@' . $datetime->getTimestamp()))->setTimezone($this->localTimezone);
   }
 }

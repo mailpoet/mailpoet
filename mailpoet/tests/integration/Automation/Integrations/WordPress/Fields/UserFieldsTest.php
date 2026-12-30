@@ -3,12 +3,26 @@
 namespace integration\Automation\Integrations\WordPress\Fields;
 
 use DateTimeImmutable;
+use DateTimeZone;
 use MailPoet\Automation\Engine\Data\Field;
 use MailPoet\Automation\Integrations\WordPress\Payloads\UserPayload;
 use MailPoet\Automation\Integrations\WordPress\Subjects\UserSubject;
 use WP_User;
 
 class UserFieldsTest extends \MailPoetTest {
+  /** @var mixed */
+  private $originalTimezone;
+
+  public function _before(): void {
+    parent::_before();
+    $this->originalTimezone = get_option('timezone_string');
+  }
+
+  public function _after(): void {
+    update_option('timezone_string', $this->originalTimezone);
+    parent::_after();
+  }
+
   public function testEmailField(): void {
     $fields = $this->getFieldsMap();
 
@@ -65,10 +79,11 @@ class UserFieldsTest extends \MailPoetTest {
     $this->assertNull($field->getValue(new UserPayload($user)));
 
     // check values (registered)
+    update_option('timezone_string', 'America/New_York');
     $user = new WP_User();
     $user->ID = 1;
     $user->user_registered = '2023-06-01 14:03:27'; // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
-    $this->assertEquals(new DateTimeImmutable('2023-06-01 14:03:27'), $field->getValue(new UserPayload($user)));
+    $this->assertEquals(new DateTimeImmutable('2023-06-01 14:03:27', new DateTimeZone('UTC')), $field->getValue(new UserPayload($user)));
   }
 
   public function testRolesField(): void {

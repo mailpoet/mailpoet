@@ -2,6 +2,8 @@
 
 namespace integration\Automation\Integrations\WordPress\Fields;
 
+use DateTimeImmutable;
+use DateTimeZone;
 use MailPoet\Automation\Engine\Data\Field;
 use MailPoet\Automation\Engine\WordPress;
 use MailPoet\Automation\Integrations\WordPress\Payloads\PostPayload;
@@ -167,12 +169,53 @@ class PostFieldsTest extends \MailPoetTest {
 
   }
 
-  public function _testPostDateField() {
+  public function testPostDateField() {
+    $fields = $this->getFieldsMap();
 
+    $field = $fields['wordpress:post:date'];
+    $this->assertSame('Post date', $field->getName());
+    $this->assertSame('datetime', $field->getType());
+    $this->assertSame([], $field->getArgs());
+    $this->assertNull($field->getValue(new PostPayload(0, $this->wp)));
+
+    $postId = wp_insert_post([
+      'post_title' => 'title',
+      'post_status' => 'publish',
+      'post_date' => '2023-06-01 14:03:27',
+      'post_date_gmt' => '2023-06-01 14:03:27',
+    ]);
+    $this->assertIsInt($postId);
+    $this->assertEquals(
+      new DateTimeImmutable('2023-06-01 14:03:27', new DateTimeZone('UTC')),
+      $field->getValue(new PostPayload($postId, $this->wp))
+    );
+
+    // drafts have no publish date yet
+    $draftId = wp_insert_post(['post_title' => 'title', 'post_status' => 'draft']);
+    $this->assertIsInt($draftId);
+    $this->assertNull($field->getValue(new PostPayload($draftId, $this->wp)));
   }
 
-  public function _testPostModifiedField() {
+  public function testPostModifiedField() {
+    $fields = $this->getFieldsMap();
 
+    $field = $fields['wordpress:post:modified'];
+    $this->assertSame('Post last modified', $field->getName());
+    $this->assertSame('datetime', $field->getType());
+    $this->assertSame([], $field->getArgs());
+    $this->assertNull($field->getValue(new PostPayload(0, $this->wp)));
+
+    $postId = wp_insert_post([
+      'post_title' => 'title',
+      'post_status' => 'publish',
+      'post_date' => '2023-06-01 14:03:27',
+      'post_date_gmt' => '2023-06-01 14:03:27',
+    ]);
+    $this->assertIsInt($postId);
+    $this->assertEquals(
+      new DateTimeImmutable('2023-06-01 14:03:27', new DateTimeZone('UTC')),
+      $field->getValue(new PostPayload($postId, $this->wp))
+    );
   }
 
   public function _testPostCommentStatusField() {

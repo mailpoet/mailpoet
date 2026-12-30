@@ -137,18 +137,21 @@ class DateTimeFilterTest extends MailPoetUnitTest {
     $filterValue = '2023-04-26';
 
     $this->assertMatches('on', $filterValue, $this->getDateTime('2023-04-26'));
-    $this->assertMatches('on', $filterValue, $this->getDateTime('2023-04-26', '00:00:00'));
-    $this->assertMatches('on', $filterValue, $this->getDateTime('2023-04-26', '23:59:59'));
+    $this->assertMatches('on', $filterValue, $this->getDateTime('2023-04-26', '00:00:00', '-07:00'));
+    $this->assertMatches('on', $filterValue, $this->getDateTime('2023-04-26', '23:59:59', '-07:00'));
+    $this->assertMatches('on', $filterValue, $this->getDateTime('2023-04-26', '07:00:00', '+00:00'));
+    $this->assertMatches('on', $filterValue, $this->getDateTime('2023-04-27', '06:59:59', '+00:00'));
     $this->assertMatches('on', $filterValue, $this->getDateTime('2023-04-26', '16:42:01', '+02:00'));
-    $this->assertMatches('on', $filterValue, $this->getDateTime('2023-04-26', '00:00:00', '-05:00'));
     $this->assertMatches('on', $filterValue, $this->getDateTime('2023-04-26', '23:59:59', '+05:00'));
 
     $this->assertNotMatches('on', $filterValue, $this->getDateTime('1900-01-01'));
     $this->assertNotMatches('on', $filterValue, $this->getDateTime('2023-04-25'));
     $this->assertNotMatches('on', $filterValue, $this->getDateTime('2023-04-27'));
     $this->assertNotMatches('on', $filterValue, $this->getDateTime('2100-01-01'));
+    $this->assertNotMatches('on', $filterValue, $this->getDateTime('2023-04-26', '06:59:59', '+00:00'));
+    $this->assertNotMatches('on', $filterValue, $this->getDateTime('2023-04-27', '07:00:00', '+00:00'));
     $this->assertNotMatches('on', $filterValue, $this->getDateTime('2023-04-26', '00:00:00', '+05:00'));
-    $this->assertNotMatches('on', $filterValue, $this->getDateTime('2023-04-26', '23:59:59', '-05:00'));
+    $this->assertNotMatches('on', $filterValue, $this->getDateTime('2023-04-26', '00:00:00', '-05:00'));
   }
 
   public function testNotOnCondition(): void {
@@ -158,15 +161,30 @@ class DateTimeFilterTest extends MailPoetUnitTest {
     $this->assertMatches('not-on', $filterValue, $this->getDateTime('2023-04-25'));
     $this->assertMatches('not-on', $filterValue, $this->getDateTime('2023-04-27'));
     $this->assertMatches('not-on', $filterValue, $this->getDateTime('2100-01-01'));
+    $this->assertMatches('not-on', $filterValue, $this->getDateTime('2023-04-26', '06:59:59', '+00:00'));
+    $this->assertMatches('not-on', $filterValue, $this->getDateTime('2023-04-27', '07:00:00', '+00:00'));
     $this->assertMatches('not-on', $filterValue, $this->getDateTime('2023-04-26', '00:00:00', '+05:00'));
-    $this->assertMatches('not-on', $filterValue, $this->getDateTime('2023-04-26', '23:59:59', '-05:00'));
+    $this->assertMatches('not-on', $filterValue, $this->getDateTime('2023-04-26', '00:00:00', '-05:00'));
 
     $this->assertNotMatches('not-on', $filterValue, $this->getDateTime('2023-04-26'));
-    $this->assertNotMatches('not-on', $filterValue, $this->getDateTime('2023-04-26', '00:00:00'));
-    $this->assertNotMatches('not-on', $filterValue, $this->getDateTime('2023-04-26', '23:59:59'));
+    $this->assertNotMatches('not-on', $filterValue, $this->getDateTime('2023-04-26', '00:00:00', '-07:00'));
+    $this->assertNotMatches('not-on', $filterValue, $this->getDateTime('2023-04-26', '23:59:59', '-07:00'));
+    $this->assertNotMatches('not-on', $filterValue, $this->getDateTime('2023-04-26', '07:00:00', '+00:00'));
+    $this->assertNotMatches('not-on', $filterValue, $this->getDateTime('2023-04-27', '06:59:59', '+00:00'));
     $this->assertNotMatches('not-on', $filterValue, $this->getDateTime('2023-04-26', '16:42:01', '+02:00'));
-    $this->assertNotMatches('not-on', $filterValue, $this->getDateTime('2023-04-26', '00:00:00', '-05:00'));
     $this->assertNotMatches('not-on', $filterValue, $this->getDateTime('2023-04-26', '23:59:59', '+05:00'));
+  }
+
+  public function testItMatchesTheLocalDayInTimezoneAheadOfUtc(): void {
+    $this->timezone = new DateTimeZone('Europe/Berlin');
+
+    // date without time, e.g. a custom field with a birthday, starts at local midnight
+    $value = new DateTimeImmutable('2023-05-02 00:00:00', $this->timezone);
+    $this->assertMatches('on', '2023-05-02', $value);
+    $this->assertNotMatches('on', '2023-05-01', $value);
+    $this->assertNotMatches('not-on', '2023-05-02', $value);
+    $this->assertMatches('on-the-days-of-the-week', [2], $value); // Tuesday
+    $this->assertNotMatches('on-the-days-of-the-week', [1], $value); // Monday
   }
 
   public function testInTheLast(): void {
@@ -237,7 +255,8 @@ class DateTimeFilterTest extends MailPoetUnitTest {
     $this->assertMatches('on-the-days-of-the-week', $filterValue, $this->getDateTime('2023-04-24')); // Monday
     $this->assertMatches('on-the-days-of-the-week', $filterValue, $this->getDateTime('2023-04-26')); // Wednesday
     $this->assertMatches('on-the-days-of-the-week', $filterValue, $this->getDateTime('2023-04-28')); // Friday
-    $this->assertMatches('on-the-days-of-the-week', $filterValue, $this->getDateTime('2023-04-24', '00:00:00', '-05:00'));
+    $this->assertMatches('on-the-days-of-the-week', $filterValue, $this->getDateTime('2023-04-24', '00:00:00', '-07:00'));
+    $this->assertMatches('on-the-days-of-the-week', $filterValue, $this->getDateTime('2023-04-25', '06:59:59', '+00:00'));
     $this->assertMatches('on-the-days-of-the-week', $filterValue, $this->getDateTime('2023-04-24', '23:59:59', '+05:00'));
 
     $this->assertNotMatches('on-the-days-of-the-week', $filterValue, $this->getDateTime('2023-04-23')); // Sunday
@@ -246,7 +265,8 @@ class DateTimeFilterTest extends MailPoetUnitTest {
     $this->assertNotMatches('on-the-days-of-the-week', $filterValue, $this->getDateTime('2023-04-29')); // Saturday
     $this->assertNotMatches('on-the-days-of-the-week', $filterValue, $this->getDateTime('2023-04-30')); // Sunday
     $this->assertNotMatches('on-the-days-of-the-week', $filterValue, $this->getDateTime('2023-04-24', '00:00:00', '+05:00'));
-    $this->assertNotMatches('on-the-days-of-the-week', $filterValue, $this->getDateTime('2023-04-24', '23:59:59', '-05:00'));
+    $this->assertNotMatches('on-the-days-of-the-week', $filterValue, $this->getDateTime('2023-04-24', '06:59:59', '+00:00'));
+    $this->assertNotMatches('on-the-days-of-the-week', $filterValue, $this->getDateTime('2023-04-25', '07:00:00', '+00:00'));
   }
 
   public function testUnknownCondition(): void {
