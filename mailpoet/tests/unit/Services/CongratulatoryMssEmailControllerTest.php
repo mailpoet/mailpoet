@@ -3,9 +3,11 @@
 namespace MailPoet\Services;
 
 use MailPoet\Config\Renderer;
+use MailPoet\Config\ServicesChecker;
 use MailPoet\Mailer\Mailer;
 use MailPoet\Mailer\MailerFactory;
 use MailPoet\Mailer\MetaInfo;
+use MailPoet\WP\Functions as WPFunctions;
 
 class CongratulatoryMssEmailControllerTest extends \MailPoetUnitTest {
   /** @var Mailer&\PHPUnit\Framework\MockObject\MockObject */
@@ -26,7 +28,9 @@ class CongratulatoryMssEmailControllerTest extends \MailPoetUnitTest {
     return new CongratulatoryMssEmailController(
       $mailerFactory,
       new MetaInfo(),
-      $this->renderer
+      $this->renderer,
+      $this->createMock(ServicesChecker::class),
+      $this->createMock(WPFunctions::class)
     );
   }
 
