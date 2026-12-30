@@ -10,6 +10,7 @@ use MailPoet\Subscribers\SubscriberActions;
 use MailPoet\Subscribers\SubscribersRepository;
 use MailPoet\Subscribers\TrackingConsentCapture;
 use MailPoet\Subscribers\WPUserSubscriberLink;
+use MailPoet\UnexpectedValueException;
 use MailPoet\WP\Functions as WPFunctions;
 
 class Registration {
@@ -156,10 +157,9 @@ class Registration {
     if (!$wpUser || empty($wpUser->user_email)) { // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
       return;
     }
-    $subscriber = $this->subscribersRepository->findOneBy(
-      ['email' => $wpUser->user_email] // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
-    );
-    if (!$subscriber instanceof SubscriberEntity) {
+    $email = $wpUser->user_email; // phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
+    $subscriber = $this->subscribersRepository->findOneBy(['email' => $email]);
+    if (!$subscriber instanceof SubscriberEntity || !$this->subscribersRepository->hasEmail($subscriber, $email)) {
       return;
     }
     $method = SubscriberEntity::TRACKING_CONSENT_METHOD_REGISTRATION;
@@ -207,13 +207,18 @@ class Registration {
     );
 
     $isNewSubscriber = $this->subscribersRepository->findOneBy(['email' => $email]) === null;
-    $this->subscriberActions->subscribe(
-      array_merge([
-        'email' => $email,
-        'first_name' => $name,
-      ], $consentData),
-      $segmentIds
-    );
+    try {
+      $this->subscriberActions->subscribe(
+        array_merge([
+          'email' => $email,
+          'first_name' => $name,
+        ], $consentData),
+        $segmentIds
+      );
+    } catch (UnexpectedValueException $e) {
+      // A refused sign-up must not break the registration.
+      return;
+    }
     $subscriber = $isNewSubscriber ? $this->subscribersRepository->findOneBy(['email' => $email]) : null;
     if ($subscriber) {
       // On a single site WordPress creates the account right after this, in the same request.

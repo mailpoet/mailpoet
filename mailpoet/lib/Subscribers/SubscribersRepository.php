@@ -80,6 +80,14 @@ class SubscribersRepository extends Repository {
     return SubscriberEntity::class;
   }
 
+  /**
+   * The database can match an email that isn't written the same way.
+   * Letter case doesn't matter here.
+   */
+  public function hasEmail(SubscriberEntity $subscriber, string $email): bool {
+    return mb_strtolower(trim($subscriber->getEmail()), 'UTF-8') === mb_strtolower(trim($email), 'UTF-8');
+  }
+
   public function getTotalSubscribers(): int {
     return $this->getCountOfSubscribersForStates([
       SubscriberEntity::STATUS_SUBSCRIBED,

@@ -90,6 +90,17 @@ class RegistrationTrackingConsentTest extends \MailPoetTest {
     verify($subscriber->getTrackingConsent())->equals(SubscriberEntity::TRACKING_CONSENT_UNKNOWN);
   }
 
+  public function testItRecordsNothingWhenTheEmailDiffersFromTheFoundSubscriber(): void {
+    $this->askEveryone();
+    $subscriber = (new SubscriberFactory())->withEmail('reg-consent@exämple.com')->create();
+
+    $_POST['mailpoet'] = ['tracking_consent' => true];
+    $this->registerWpUser('reg-consent@example.com');
+
+    $this->entityManager->refresh($subscriber);
+    verify($subscriber->getTrackingConsent())->same(SubscriberEntity::TRACKING_CONSENT_UNKNOWN);
+  }
+
   public function testItDoesNotDowngradeAnExistingSubscriber() {
     $this->askEveryone();
     $email = 'reg-existing@example.com';

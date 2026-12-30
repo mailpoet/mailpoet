@@ -237,7 +237,11 @@ class Pages {
     }
 
     $subscriber = $this->subscribersRepository->findOneBy(['email' => $email]);
-    return ($subscriber instanceof SubscriberEntity && $this->linkTokens->verifyToken($subscriber, $token)) ? $subscriber : null;
+    return (
+      $subscriber instanceof SubscriberEntity
+      && $this->subscribersRepository->hasEmail($subscriber, $email)
+      && $this->linkTokens->verifyToken($subscriber, $token)
+    ) ? $subscriber : null;
   }
 
   public function confirm() {
@@ -247,6 +251,11 @@ class Pages {
     }
 
     $subscriberData = json_decode((string)$this->subscriber->getUnconfirmedData(), true);
+    // The stored data can belong to a different address.
+    $storedEmail = is_array($subscriberData) ? ($subscriberData['email'] ?? null) : null;
+    if (is_string($storedEmail) && !$this->subscribersRepository->hasEmail($this->subscriber, $storedEmail)) {
+      $subscriberData = null;
+    }
     $segmentIdsToConfirm = [];
     if (is_array($subscriberData) && array_key_exists(SubscriberActions::SEGMENTS_TO_CONFIRM, $subscriberData)) {
       $segmentIdsToConfirm = SubscriberActions::readSegmentIdsToConfirm($subscriberData);

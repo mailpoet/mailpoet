@@ -125,6 +125,33 @@ class PagesTest extends \MailPoetTest {
     $this->assertTrue(Carbon::parse($confirmedSubscriber->getLastSubscribedAt())->isToday());
   }
 
+  public function testItDoesNotConfirmWhenTheEmailDiffersFromTheFoundSubscriber() {
+    $pages = $this->getPages();
+    $this->testData['email'] = 'jane.doe@exämple.com';
+
+    $result = $pages->init(false, $this->testData, false, false)->confirm();
+
+    $this->entityManager->refresh($this->subscriber);
+    verify($result)->false();
+    verify($this->subscriber->getStatus())->same(SubscriberEntity::STATUS_UNCONFIRMED);
+  }
+
+  public function testItConfirmsWithoutApplyingStoredDataForADifferentEmail() {
+    $this->subscriber->setUnconfirmedData((string)json_encode([
+      'first_name' => 'Second',
+      'email' => 'jane.doe@exämple.com',
+    ]));
+    $this->entityManager->flush();
+
+    $this->getPages()->init(false, $this->testData, false, false)->confirm();
+
+    $this->entityManager->refresh($this->subscriber);
+    verify($this->subscriber->getStatus())->same(SubscriberEntity::STATUS_SUBSCRIBED);
+    verify($this->subscriber->getEmail())->same('jane.doe@example.com');
+    verify($this->subscriber->getFirstName())->same('');
+    verify($this->subscriber->getUnconfirmedData())->null();
+  }
+
   public function testItUpdatesUnconfirmedDataWhenConfirmingSubscription() {
     $customField = (new CustomField())
       ->withName('nickname')

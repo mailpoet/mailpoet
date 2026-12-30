@@ -784,6 +784,24 @@ class ManageTest extends \MailPoetTest {
     verify($ownSubscriber->getFirstName())->equals('Own');
   }
 
+  public function testItRedirectsWithErrorWhenTheEmailDiffersFromTheFoundSubscriber(): void {
+    $redirectParams = null;
+    $this->setUpSavePost(['email' => 'john.doe@exämple.com', 'first_name' => 'Changed'], [
+      'urlHelper' => Stub::make(UrlHelper::class, [
+        'redirectBack' => function($params = []) use (&$redirectParams) {
+          $redirectParams = $params;
+        },
+      ]),
+    ]);
+
+    $this->manage->onSave();
+
+    $this->entityManager->refresh($this->subscriber);
+    verify($redirectParams)->same(['error' => true]);
+    verify($this->subscriber->getEmail())->same('john.doe@example.com');
+    verify($this->subscriber->getFirstName())->same('John');
+  }
+
   private function setUpSavePost(array $data = [], array $overrides = []): void {
     $this->manage = $this->getManageService($overrides);
     $_POST['action'] = 'mailpoet_subscription_update';
