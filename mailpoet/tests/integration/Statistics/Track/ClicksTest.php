@@ -1085,16 +1085,32 @@ class ClicksTest extends \MailPoetTest {
   public function testItRedirectsToHomeWhenAShortcodeValueCompletesAnEntityThatSetsTheHost() {
     // "&#" in the stored URL and "64;" from the value decode to "@" when the resolver rebuilds the
     // URL from its decoded form, so the host would come from the value
-    $cases = [
-      ['https://example.com&#[subscriber:firstname]/p?e=%5Bmailpoet/subscriber-email%5D', '64;example.org'],
-      ['https://example.com&#[subscriber:firstname]', '64;example.org/%5Bmailpoet/subscriber-email%5D'],
+    $this->subscriber->setFirstName('64;example.org');
+    $this->entityManager->flush();
+    $filter = function ($shortcode) {
+      return $shortcode === '[custom:value]' ? '64;example.org/%5Bmailpoet/subscriber-email%5D' : $shortcode;
+    };
+    add_filter('mailpoet_newsletter_shortcode', $filter);
+    $urls = [
+      'https://example.com&#[subscriber:firstname]/p?e=%5Bmailpoet/subscriber-email%5D',
+      'https://example.com&#[custom:value]',
     ];
-    foreach ($cases as [$url, $firstName]) {
-      $this->subscriber->setFirstName($firstName);
-      $this->entityManager->flush();
-      $link = $this->clicks->processUrl($url, $this->newsletter, $this->subscriber, $this->queue, false);
-      verify($link)->equals(home_url());
+    try {
+      foreach ($urls as $url) {
+        $link = $this->clicks->processUrl($url, $this->newsletter, $this->subscriber, $this->queue, false);
+        verify($link)->equals(home_url());
+      }
+    } finally {
+      remove_filter('mailpoet_newsletter_shortcode', $filter);
     }
+  }
+
+  public function testItKeepsTheStoredHostWhenASubscriberValueHasATag() {
+    $this->subscriber->setFirstName('64;example.org/%5Bmailpoet/subscriber-email%5D');
+    $this->entityManager->flush();
+    $link = $this->clicks->processUrl('https://example.com&#[subscriber:firstname]', $this->newsletter, $this->subscriber, $this->queue, false);
+    verify($link)->equals('https://example.com&#64;example.org/%5B%E2%81%A0mailpoet/subscriber-email%5D');
+    verify(wp_parse_url($link, PHP_URL_HOST))->equals('example.com&');
   }
 
   public function testItRedirectsToHomeWhenTheStoredHostIsWhitespace() {

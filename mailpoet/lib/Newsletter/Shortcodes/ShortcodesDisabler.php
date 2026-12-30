@@ -112,12 +112,16 @@ class ShortcodesDisabler {
   }
 
   private function breakBrackets(string $value): string {
-    // "[" or "%5B" followed by a tag name, as in TAG_START_PATTERN, where the name and the character
-    // after it can be percent-encoded. One that already has the word joiner is skipped.
-    $name = '(?:' . self::LINK_NAME_BYTE . '++(?:[:\/]|%3A|%2F)|' . self::DATA_TAG_START . ')';
-    $broken = preg_replace(
-      ['/\[(?!\xE2\x81\xA0)(?=' . $name . ')/i', '/%5B(?!%E2%81%A0|\xE2\x81\xA0)(?=' . $name . ')/i'],
-      ['[' . self::WORD_JOINER, '$0' . self::ENCODED_WORD_JOINER],
+    // "[" or "%5B" and the name after it, which can be percent-encoded, so it is decoded for the check
+    $broken = preg_replace_callback(
+      '/(\[|%5B)(?=(' . self::LINK_NAME_BYTE . '*+(?:[:\/]|%3A|%2F)?))/i',
+      function (array $matches): string {
+        [, $bracket, $name] = $matches;
+        if (preg_match(self::TAG_START_PATTERN, '[' . rawurldecode($name)) === 0) {
+          return $bracket;
+        }
+        return $bracket . ($bracket === '[' ? self::WORD_JOINER : self::ENCODED_WORD_JOINER);
+      },
       $value
     );
     // Only when the regex fails, every bracket is changed

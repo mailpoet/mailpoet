@@ -70,8 +70,11 @@ class ShortcodesDisablerTest extends \MailPoetTest {
     $html = $this->disabler->disable(
       '<a href="https://example.com/?p=%5B%C3%A9t%C3%A9/2024%5D&amp;t=a%2Bb%26c">Link</a>'
       . '<a href="https://example.com/?q=%5Bsubscriber%3Aemail%5D&amp;u=c%26d">Link</a>'
+      . '<a href="https://example.com/?x=%5B%6dailpoet_open_data%5D&amp;v=e%26f">Link</a>'
     );
     $this->assertNoTags($html);
+    verify($html)->stringContainsString('?x=%5B%E2%81%A0%6dailpoet_open_data%5D');
+    verify($html)->stringContainsString('v=e%26f');
     verify($html)->stringContainsString('t=a%2Bb%26c');
     verify($html)->stringContainsString('u=c%26d');
   }
