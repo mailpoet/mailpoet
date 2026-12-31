@@ -163,6 +163,10 @@ class SubscriberCustomFieldsFactory {
     if (!$dateFormat || !$value) {
       return null;
     }
+    // Dates picked on a form or on the subscriber screen are saved as a datetime, whatever the format of the field is.
+    if (preg_match('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/', $value)) {
+      $dateFormat = 'datetime';
+    }
     $dateString = (new DateConverter())->convertDateToDatetime($value, $dateFormat) ?: null;
     return $dateString ? new DateTimeImmutable($dateString, $this->wordPress->wpTimezone()) : null;
   }
