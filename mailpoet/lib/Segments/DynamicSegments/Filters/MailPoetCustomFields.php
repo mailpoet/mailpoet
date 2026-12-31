@@ -15,6 +15,8 @@ use MailPoetVendor\Doctrine\DBAL\Query\QueryBuilder;
 use MailPoetVendor\Doctrine\ORM\EntityManager;
 
 class MailPoetCustomFields implements Filter {
+  private const NUMBER_PATTERN = '^[+-]?([0-9]+([.][0-9]*)?|[.][0-9]+)$';
+
   const TYPE = 'mailpoetCustomField';
 
   /** @var EntityManager */
@@ -156,11 +158,9 @@ class MailPoetCustomFields implements Filter {
       $queryBuilder->orWhere('subscribers_custom_field.value IS NULL');
       $queryBuilder->setParameter($valueParam, $value);
     } elseif ($operator === 'more_than') {
-      $queryBuilder->andWhere("subscribers_custom_field.value > :$valueParam");
-      $queryBuilder->setParameter($valueParam, $value);
+      $this->applyComparison($queryBuilder, '>', $value, $valueParam);
     } elseif ($operator === 'less_than') {
-      $queryBuilder->andWhere("subscribers_custom_field.value < :$valueParam");
-      $queryBuilder->setParameter($valueParam, $value);
+      $this->applyComparison($queryBuilder, '<', $value, $valueParam);
     } elseif ($operator === DynamicSegmentFilterData::IS_BLANK) {
       $queryBuilder->andWhere("subscribers_custom_field.value IS NULL OR subscribers_custom_field.value = ''");
     } elseif ($operator === DynamicSegmentFilterData::IS_NOT_BLANK) {
@@ -174,6 +174,25 @@ class MailPoetCustomFields implements Filter {
     }
 
     return $queryBuilder;
+  }
+
+  /**
+   * Values are stored as text, where "9" is more than "10". When comparing with a number,
+   * only values that are numbers can match, and they are compared as numbers.
+   */
+  private function applyComparison(QueryBuilder $queryBuilder, string $comparison, string $value, string $valueParam): void {
+    $column = 'subscribers_custom_field.value';
+    $number = trim($value);
+    if (preg_match('/' . self::NUMBER_PATTERN . '/D', $number)) {
+      $patternParam = $valueParam . 'Pattern';
+      $queryBuilder->andWhere("TRIM($column) REGEXP :$patternParam");
+      $queryBuilder->andWhere("CAST($column AS DECIMAL(65,30)) $comparison CAST(:$valueParam AS DECIMAL(65,30))");
+      $queryBuilder->setParameter($patternParam, self::NUMBER_PATTERN);
+      $queryBuilder->setParameter($valueParam, $number);
+    } else {
+      $queryBuilder->andWhere("$column $comparison :$valueParam");
+      $queryBuilder->setParameter($valueParam, $value);
+    }
   }
 
   public function getLookupData(DynamicSegmentFilterData $filterData): array {

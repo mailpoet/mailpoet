@@ -123,6 +123,45 @@ class MailPoetCustomFieldsTest extends \MailPoetTest {
     $this->assertEqualsCanonicalizing([$subscriber->getEmail()], $emails);
   }
 
+  /**
+   * @dataProvider dataForNumberComparison
+   * @param string[] $expectedValues
+   */
+  public function testItComparesNumbersInTextFieldsByTheirValue(string $operator, string $value, array $expectedValues): void {
+    $customField = $this->createCustomField(CustomFieldEntity::TYPE_TEXT);
+    $this->entityManager->persist($customField);
+    $emailsByValue = [];
+    foreach (['9', '10', '100', '-5', '10.5', '10.500000000001', '', 'n/a'] as $index => $storedValue) {
+      $subscriber = $this->createSubscriber("number$index@example.com");
+      $this->entityManager->persist(new SubscriberCustomFieldEntity($subscriber, $customField, $storedValue));
+      $emailsByValue[$storedValue] = $subscriber->getEmail();
+    }
+    $this->entityManager->flush();
+    $segmentFilterData = new DynamicSegmentFilterData(DynamicSegmentFilterData::TYPE_USER_ROLE, MailPoetCustomFields::TYPE, [
+      'custom_field_id' => $customField->getId(),
+      'custom_field_type' => CustomFieldEntity::TYPE_TEXT,
+      'operator' => $operator,
+      'value' => $value,
+    ]);
+    $emails = $this->tester->getSubscriberEmailsMatchingDynamicFilter($segmentFilterData, $this->filter);
+    $expectedEmails = array_map(function (string $expectedValue) use ($emailsByValue) {
+      return $emailsByValue[$expectedValue];
+    }, $expectedValues);
+    $this->assertEqualsCanonicalizing($expectedEmails, $emails);
+  }
+
+  public function dataForNumberComparison(): array {
+    return [
+      'more than' => ['more_than', '10', ['100', '10.5', '10.500000000001']],
+      'more than, with many decimals' => ['more_than', '10.5', ['100', '10.500000000001']],
+      'less than' => ['less_than', '10', ['9', '-5']],
+      'more than a decimal' => ['more_than', '9.5', ['10', '100', '10.5', '10.500000000001']],
+      'less than a negative number' => ['less_than', '-4', ['-5']],
+      'text is still compared as text' => ['more_than', 'm', ['n/a']],
+      'spaces count when comparing text' => ['less_than', ' m', ['']],
+    ];
+  }
+
   public function testItFiltersRadio(): void {
     $subscriber = $this->subscribers[1];
     $customField = $this->createCustomField(CustomFieldEntity::TYPE_RADIO);
