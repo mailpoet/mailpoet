@@ -85,7 +85,11 @@ class SubscribersRepository extends Repository {
    * Letter case doesn't matter here.
    */
   public function hasEmail(SubscriberEntity $subscriber, string $email): bool {
-    return mb_strtolower(trim($subscriber->getEmail()), 'UTF-8') === mb_strtolower(trim($email), 'UTF-8');
+    $subscriberEmail = trim($subscriber->getEmail());
+    $email = trim($email);
+    // Comparing in one letter case only isn't exact.
+    return mb_strtolower($subscriberEmail, 'UTF-8') === mb_strtolower($email, 'UTF-8')
+      && mb_strtoupper($subscriberEmail, 'UTF-8') === mb_strtoupper($email, 'UTF-8');
   }
 
   public function getTotalSubscribers(): int {

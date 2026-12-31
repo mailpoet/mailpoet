@@ -582,6 +582,8 @@ class SubscriberActionsTest extends \MailPoetTest {
     return [
       'confirmation on' => [true, 'bob@exämple.com', 'bob@example.com'],
       'confirmation off' => [false, 'bob@example.com', 'bob@exämple.com'],
+      'another first letter, confirmation on' => [true, 'kate@example.com', "\u{212A}ate@example.com"],
+      'another first letter, confirmation off' => [false, 'kate@example.com', "\u{212A}ate@example.com"],
     ];
   }
 
