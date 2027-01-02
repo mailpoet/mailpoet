@@ -86,6 +86,17 @@ class WooCommerceNumberOfReviewsTest extends \MailPoetTest {
     $this->assertFilterReturnsEmails('any', '<', 1, 200, 'inTheLast', ['test1@e.com']);
   }
 
+  public function testItCountsOnlyApprovedReviews(): void {
+    foreach (['approve', 'hold', 'spam', 'trash'] as $status) {
+      $email = "$status@e.com";
+      $customerId = $this->tester->createCustomer($email);
+      $reviewId = $this->tester->createWooProductReview($customerId, $email, $this->productId, 5);
+      wp_set_comment_status($reviewId, $status);
+    }
+    $this->assertFilterReturnsEmails('any', '>', 0, 200, 'inTheLast', ['approve@e.com']);
+    $this->assertFilterReturnsEmails('5', '=', 0, 200, 'inTheLast', ['hold@e.com', 'spam@e.com', 'trash@e.com']);
+  }
+
   public function testFiltersByDifferentRatings(): void {
     $customerOneId = $this->tester->createCustomer('customer-one@test.com');
     $this->tester->createWooProductReview($customerOneId, 'customer-one@test.com', $this->productId, 5);

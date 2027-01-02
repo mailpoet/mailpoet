@@ -49,7 +49,8 @@ class WooCommerceNumberOfReviews implements Filter {
     );
 
     $joinCondition = "$subscribersTable.email = comments.comment_author_email $collation
-      AND comments.comment_type = 'review'";
+      AND comments.comment_type = 'review'
+      AND comments.comment_approved = '1'";
 
     $dateCondition = $this->filterHelper->getDatePeriodCondition($queryBuilder, 'comments.comment_date', $filterData);
     if ($dateCondition !== null) {
