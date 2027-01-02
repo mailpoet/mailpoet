@@ -221,6 +221,104 @@ class SubscriptionTest extends \MailPoetTest {
     verify($automateWooOptin)->equals('On');
   }
 
+  public function testItDoesNotPassTheCheckboxToAutomateWooWhenMailPoetAsksForConfirmation() {
+    $this->settings->set('signup_confirmation', ['enabled' => true]);
+    $this->confirmationEmailMailer->method('sendConfirmationEmailOnce')->willReturn(true);
+    $this->settings->set(Subscription::OPTIN_ENABLED_SETTING_NAME, true);
+    $this->subscriber->setStatus(SubscriberEntity::STATUS_UNSUBSCRIBED);
+    $this->subscribersRepository->flush();
+    $_POST[Subscription::CHECKOUT_OPTIN_INPUT_NAME] = 'on';
+
+    $this->getSubscriptionWithAutomateWoo()->subscribeOnCheckout($this->orderId, ['billing_email' => $this->subscriber->getEmail()]);
+    $automateWooOptin = $_POST['automatewoo_optin'] ?? null;
+    unset($_POST[Subscription::CHECKOUT_OPTIN_INPUT_NAME], $_POST['automatewoo_optin']);
+
+    verify($this->subscriber->getStatus())->equals(SubscriberEntity::STATUS_UNCONFIRMED);
+    verify($automateWooOptin)->null();
+  }
+
+  public function testItPassesTheCheckboxToAutomateWooWhenTheOrderBelongsToAnAccountWithAnotherEmail() {
+    // AutomateWoo opts in the account, MailPoet's confirmation goes to the billing email
+    $this->settings->set('signup_confirmation', ['enabled' => true]);
+    $this->settings->set(Subscription::OPTIN_ENABLED_SETTING_NAME, true);
+    $this->confirmationEmailMailer->method('sendConfirmationEmailOnce')->willReturn(true);
+    $this->subscriber->setStatus(SubscriberEntity::STATUS_UNSUBSCRIBED);
+    $this->subscribersRepository->flush();
+    $order = $this->tester->createWooCommerceOrder(['billing_email' => $this->subscriber->getEmail()]);
+    $order->set_customer_id($this->tester->createCustomer('account@example.com'));
+    $order->save();
+    $_POST[Subscription::CHECKOUT_OPTIN_INPUT_NAME] = 'on';
+
+    $this->getSubscriptionWithAutomateWoo()->subscribeOnCheckout($order->get_id(), ['billing_email' => $this->subscriber->getEmail()]);
+    $automateWooOptin = $_POST['automatewoo_optin'] ?? null;
+    unset($_POST[Subscription::CHECKOUT_OPTIN_INPUT_NAME], $_POST['automatewoo_optin']);
+
+    verify($this->subscriber->getStatus())->equals(SubscriberEntity::STATUS_UNCONFIRMED);
+    verify($automateWooOptin)->equals('On');
+  }
+
+  public function testItForgetsAnEarlierConfirmationInTheSameProcess() {
+    $this->settings->set('signup_confirmation', ['enabled' => true]);
+    $this->confirmationEmailMailer->method('sendConfirmationEmailOnce')->willReturn(true);
+    $this->subscriber->setStatus(SubscriberEntity::STATUS_UNSUBSCRIBED);
+    $this->subscribersRepository->flush();
+    $this->subscription->handleSubscriberOptin($this->subscriber, true);
+    verify($this->subscription->shouldPassOptinToAutomateWoo($this->subscriber, null))->false();
+
+    $this->settings->set('signup_confirmation', ['enabled' => false]);
+    $this->subscription->handleSubscriberOptin($this->subscriber, true);
+    verify($this->subscription->shouldPassOptinToAutomateWoo($this->subscriber, null))->true();
+  }
+
+  public function testItPassesTheCheckboxToAutomateWooWhenMailPoetCouldNotSendTheConfirmation() {
+    // For example after the confirmation email limit: the customer still gets AutomateWoo's
+    $this->settings->set('signup_confirmation', ['enabled' => true]);
+    $this->settings->set(Subscription::OPTIN_ENABLED_SETTING_NAME, true);
+    $this->confirmationEmailMailer->method('sendConfirmationEmailOnce')->willReturn(false);
+    $this->subscriber->setStatus(SubscriberEntity::STATUS_UNSUBSCRIBED);
+    $this->subscribersRepository->flush();
+    $_POST[Subscription::CHECKOUT_OPTIN_INPUT_NAME] = 'on';
+
+    $this->getSubscriptionWithAutomateWoo()->subscribeOnCheckout($this->orderId, ['billing_email' => $this->subscriber->getEmail()]);
+    $automateWooOptin = $_POST['automatewoo_optin'] ?? null;
+    unset($_POST[Subscription::CHECKOUT_OPTIN_INPUT_NAME], $_POST['automatewoo_optin']);
+
+    verify($this->subscriber->getStatus())->equals(SubscriberEntity::STATUS_UNCONFIRMED);
+    verify($automateWooOptin)->equals('On');
+  }
+
+  public function testItDoesNotPassTheCheckboxToAutomateWooWhenTheCustomersListTheyLeftWaitsForConfirmation() {
+    $this->settings->set('signup_confirmation', ['enabled' => true]);
+    $this->settings->set(Subscription::OPTIN_ENABLED_SETTING_NAME, true);
+    $this->confirmationEmailMailer->method('sendConfirmationEmailOnce')->willReturn(true);
+    $this->unsubscribeToSegment($this->subscriber, $this->wcSegment);
+    $this->entityManager->refresh($this->subscriber);
+    $_POST[Subscription::CHECKOUT_OPTIN_INPUT_NAME] = 'on';
+
+    $this->getSubscriptionWithAutomateWoo()->subscribeOnCheckout($this->orderId, ['billing_email' => $this->subscriber->getEmail()]);
+    $automateWooOptin = $_POST['automatewoo_optin'] ?? null;
+    unset($_POST[Subscription::CHECKOUT_OPTIN_INPUT_NAME], $_POST['automatewoo_optin']);
+
+    verify($automateWooOptin)->null();
+  }
+
+  public function testItPassesTheCheckboxToAutomateWooWhenOnlyAnotherListWaitsForConfirmation() {
+    // Confirming that list doesn't touch the WooCommerce Customers list, so AutomateWoo wouldn't hear about it
+    $this->settings->set('signup_confirmation', ['enabled' => true]);
+    $this->settings->set(Subscription::OPTIN_ENABLED_SETTING_NAME, true);
+    $this->confirmationEmailMailer->method('sendConfirmationEmailOnce')->willReturn(true);
+    $newSegment = $this->segmentsRepository->createOrUpdate('Events');
+    $this->settings->set(Subscription::OPTIN_SEGMENTS_SETTING_NAME, [$newSegment->getId()]);
+    $this->subscribeToSegment($this->subscriber, $this->wcSegment);
+    $_POST[Subscription::CHECKOUT_OPTIN_INPUT_NAME] = 'on';
+
+    $this->getSubscriptionWithAutomateWoo()->subscribeOnCheckout($this->orderId, ['billing_email' => $this->subscriber->getEmail()]);
+    $automateWooOptin = $_POST['automatewoo_optin'] ?? null;
+    unset($_POST[Subscription::CHECKOUT_OPTIN_INPUT_NAME], $_POST['automatewoo_optin']);
+
+    verify($automateWooOptin)->equals('On');
+  }
+
   public function testItDoesNotUnsubscribesIfCheckboxIsNotChecked() {
     $this->subscribeToSegment($this->subscriber, $this->wcSegment);
     $this->entityManager->clear();

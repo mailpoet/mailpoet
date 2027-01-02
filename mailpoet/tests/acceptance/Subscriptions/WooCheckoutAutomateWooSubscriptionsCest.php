@@ -2,6 +2,7 @@
 
 namespace MailPoet\Test\Acceptance;
 
+use Codeception\Util\Locator;
 use MailPoet\Config\Hooks;
 use MailPoet\Entities\SubscriberEntity;
 use MailPoet\Test\DataFactories\Settings;
@@ -19,6 +20,7 @@ class WooCheckoutAutomateWooSubscriptionsCest {
 
   const MAILPOET_OPTIN_TEXT = 'Yes, I would like to be added to your mailing list';
   const AUTOMATE_WOO_OPTIN_TEXT = 'I want to receive updates about products and promotions';
+  const AUTOMATE_WOO_CONFIRMATION_SUBJECT = 'Please confirm your subscription';
 
   /** @var Settings */
   private $settingsFactory;
@@ -89,7 +91,18 @@ class WooCheckoutAutomateWooSubscriptionsCest {
     $i->login();
     $i->checkSubscriberStatusAndLists($customerEmail, SubscriberEntity::STATUS_UNCONFIRMED, ['WooCommerce Customers']);
     $i->amOnPage('/wp-admin/admin.php?page=automatewoo-opt-ins');
-    $i->see($customerEmail, '.automatewoo-content');
+    $i->dontSee($customerEmail, '.automatewoo-content');
+
+    // MailPoet's confirmation stands for AutomateWoo too, so AutomateWoo sends none of its own
     $i->seeConfirmationEmailWasReceived();
+    $i->dontSee(self::AUTOMATE_WOO_CONFIRMATION_SUBJECT);
+    $i->click(Locator::contains('span.subject', 'Confirm your subscription to'));
+    $i->switchToIframe('#preview-html');
+    $i->click('Click here to confirm your subscription');
+    $i->switchToNextTab();
+    $i->see('You have subscribed');
+
+    $i->amOnUrl(\AcceptanceTester::WP_URL . '/wp-admin/admin.php?page=automatewoo-opt-ins');
+    $i->see($customerEmail, '.automatewoo-content');
   }
 }

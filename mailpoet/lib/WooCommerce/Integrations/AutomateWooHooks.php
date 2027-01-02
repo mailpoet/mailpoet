@@ -5,6 +5,7 @@ namespace MailPoet\WooCommerce\Integrations;
 use MailPoet\Entities\SegmentEntity;
 use MailPoet\Entities\SubscriberEntity;
 use MailPoet\Entities\SubscriberSegmentEntity;
+use MailPoet\Subscribers\SubscriberActions;
 use MailPoet\Subscribers\SubscribersRepository;
 use MailPoet\WP\Functions as WPFunctions;
 
@@ -38,10 +39,10 @@ class AutomateWooHooks {
   }
 
   /**
-   * Separate from areMethodsAvailable() on purpose: that one gates the existing status
-   * sync, and tightening it would silently switch off working behaviour on an older
-   * AutomateWoo. An AutomateWoo without the companion change simply does not get consent
-   * forwarding, while its status sync keeps working.
+   * Separate from areMethodsAvailable() on purpose: that one gates the opt-in after a
+   * confirmation, and tightening it would silently switch the opt-in off on an older
+   * AutomateWoo. An AutomateWoo without the tracking methods simply does not get consent
+   * forwarding.
    */
   public function areTrackingMethodsAvailable(): bool {
     // method_exists checks guard older AutomateWoo versions that may not ship these methods, even though current stubs declare them.
@@ -58,20 +59,30 @@ class AutomateWooHooks {
   /**
    * @return \AutomateWoo\Customer|false
    */
-  public function getAutomateWooCustomer(string $email) {
+  public function getAutomateWooCustomer(string $email, bool $create = false) {
     // AutomateWoo\Customer_Factory::get_by_email() returns false if customer is not found
-    // Second parameter is set to false to prevent creating new customer if not found
-    $customer = \AutomateWoo\Customer_Factory::get_by_email($email, false);
+    // and $create is false
+    $customer = \AutomateWoo\Customer_Factory::get_by_email($email, $create);
     return $customer instanceof \AutomateWoo\Customer ? $customer : false;
   }
 
   public function setup(): void {
+    if (!$this->isAutomateWooActive()) {
+      return;
+    }
+    // This runs before AutomateWoo loads its classes (plugins_loaded, priority 8), so these
+    // callbacks check that AutomateWoo is ready when they are called.
+    $this->wp->addAction('mailpoet_subscription_confirmed', [$this, 'optInConfirmedSubscriber'], 10, 1);
+    $this->wp->addAction('mailpoet_segment_subscribed', [$this, 'maybeOptInSubscriber'], 10, 1);
+    $this->wp->addAction(SubscriberEntity::HOOK_SUBSCRIBER_TRACKING_CONSENT_CHANGED, [$this, 'syncTrackingConsent'], 10, 3);
+
+    // The status sync is added only when AutomateWoo is already loaded here, which it
+    // normally isn't. Running it everywhere would opt out AutomateWoo customers who are
+    // not in the WooCommerce Customers list, and AutomateWoo then unsubscribes them in MailPoet.
     if (!$this->isAutomateWooReady()) {
       return;
     }
     $this->wp->addAction(SubscriberEntity::HOOK_SUBSCRIBER_STATUS_CHANGED, [$this, 'syncSubscriber'], 10, 1);
-    $this->wp->addAction('mailpoet_segment_subscribed', [$this, 'maybeOptInSubscriber'], 10, 1);
-    $this->wp->addAction(SubscriberEntity::HOOK_SUBSCRIBER_TRACKING_CONSENT_CHANGED, [$this, 'syncTrackingConsent'], 10, 3);
   }
 
   /**
@@ -125,12 +136,24 @@ class AutomateWooHooks {
     $automateWooCustomer->opt_out();
   }
 
-  public function optInSubscriber($subscriber): void {
+  public function optInSubscriber($subscriber, bool $createCustomer = false): void {
     if (!$this->isAutomateWooReady() || !$subscriber) {
       return;
     }
 
     $automateWooCustomer = $this->getAutomateWooCustomer($subscriber->getEmail());
+    if (!$automateWooCustomer && $createCustomer) {
+      $automateWooCustomer = $this->getAutomateWooCustomer($subscriber->getEmail(), true);
+      // syncTrackingConsent() had no customer to update when the subscriber denied tracking.
+      // An existing customer is left alone, they can change the choice in AutomateWoo.
+      if (
+        $automateWooCustomer
+        && $subscriber->getTrackingConsent() === SubscriberEntity::TRACKING_CONSENT_DENIED
+        && $this->areTrackingMethodsAvailable()
+      ) {
+        $automateWooCustomer->opt_out_of_tracking();
+      }
+    }
     if (!$automateWooCustomer) {
       return;
     }
@@ -152,11 +175,32 @@ class AutomateWooHooks {
   }
 
   /**
-   * Opt-In the subscriber in AW only if the subscriber belongs to WooCommerce list.
+   * Opt in the AutomateWoo customer once the subscriber confirms their subscription.
+   * The checkout leaves AutomateWoo's own confirmation out when MailPoet sends one.
+   */
+  public function optInConfirmedSubscriber(SubscriberEntity $subscriber): void {
+    if ($this->isWooCommerceSubscribed($subscriber)) {
+      // The checkout didn't pass the opt-in to AutomateWoo, so it may have no customer yet
+      $this->optInSubscriber($subscriber, true);
+    }
+  }
+
+  /**
+   * Opt in the AutomateWoo customer when a subscriber confirms the WooCommerce Customers
+   * list they had left. Lists wait in the unconfirmed data until then. The list can also be
+   * added without a confirmation, for example at checkout, and AutomateWoo then confirms
+   * the address itself.
    */
   public function maybeOptInSubscriber(SubscriberSegmentEntity $subscriberSegment) {
-    if ($subscriberSegment->getSegment() && $subscriberSegment->getSegment()->getType() === SegmentEntity::TYPE_WC_USERS) {
-      $this->optInSubscriber($subscriberSegment->getSubscriber());
+    $segment = $subscriberSegment->getSegment();
+    $subscriber = $subscriberSegment->getSubscriber();
+    if (!$segment || !$subscriber || $segment->getType() !== SegmentEntity::TYPE_WC_USERS) {
+      return;
+    }
+    $unconfirmedData = json_decode((string)$subscriber->getUnconfirmedData(), true);
+    $segmentIdsToConfirm = is_array($unconfirmedData) ? SubscriberActions::readSegmentIdsToConfirm($unconfirmedData) : [];
+    if (in_array((int)$segment->getId(), $segmentIdsToConfirm, true)) {
+      $this->optInSubscriber($subscriber, true);
     }
   }
 
