@@ -289,6 +289,37 @@ class SubscriberCustomFieldsFactoryTest extends MailPoetTest {
     $this->assertSame(null, $fields['cf-day-empty']->getValue($subscriberPayload)); // not set
   }
 
+  public function testItHandlesDatesSavedAsMonthDayAndYear(): void {
+    $date = ['month' => '05', 'day' => '02', 'year' => '2023'];
+    $dateFields = [
+      'cf-mdy' => ['year_month_day', 'MM/DD/YYYY'],
+      'cf-dmy' => ['year_month_day', 'DD/MM/YYYY'],
+      'cf-ymd' => ['year_month_day', 'YYYY/MM/DD'],
+      'cf-my' => ['year_month', 'MM/YYYY'],
+      'cf-year' => ['year', 'YYYY'],
+      'cf-month' => ['month', 'MM'],
+      'cf-day' => ['day', 'DD'],
+    ];
+    $subscriber = $this->createSubscriber();
+    foreach ($dateFields as $name => [$type, $format]) {
+      $customField = $this->createCustomField($name, CustomFieldEntity::TYPE_DATE, ['date_type' => $type, 'date_format' => $format]);
+      $this->addSubscriberField($subscriber, $customField, $date);
+    }
+
+    $subscriberPayload = new SubscriberPayload($subscriber);
+    $fields = $this->getFieldsMap();
+
+    $timezone = $this->diContainer->get(WordPress::class)->wpTimezone();
+    $expected = new DateTimeImmutable('2023-05-02 00:00:00', $timezone);
+    $this->assertEquals($expected, $fields['cf-mdy']->getValue($subscriberPayload));
+    $this->assertEquals($expected, $fields['cf-dmy']->getValue($subscriberPayload));
+    $this->assertEquals($expected, $fields['cf-ymd']->getValue($subscriberPayload));
+    $this->assertEquals(new DateTimeImmutable('2023-05-01 00:00:00', $timezone), $fields['cf-my']->getValue($subscriberPayload));
+    $this->assertSame(2023, $fields['cf-year']->getValue($subscriberPayload));
+    $this->assertSame(5, $fields['cf-month']->getValue($subscriberPayload));
+    $this->assertSame(2, $fields['cf-day']->getValue($subscriberPayload));
+  }
+
   private function createCustomField(string $name, string $type, array $params = []): CustomFieldEntity {
     $customField = new CustomFieldEntity();
     $customField->setType($type);

@@ -3,11 +3,11 @@
 namespace MailPoet\Automation\Integrations\WordPress\Subjects;
 
 use DateTimeImmutable;
+use DateTimeZone;
 use MailPoet\Automation\Engine\Data\Field;
 use MailPoet\Automation\Engine\Data\Subject as SubjectData;
 use MailPoet\Automation\Engine\Integration\Payload;
 use MailPoet\Automation\Engine\Integration\Subject;
-use MailPoet\Automation\Engine\WordPress;
 use MailPoet\Automation\Integrations\WordPress\Payloads\UserPayload;
 use MailPoet\Validator\Builder;
 use MailPoet\Validator\Schema\ObjectSchema;
@@ -18,15 +18,6 @@ use WP_User;
  */
 class UserSubject implements Subject {
   const KEY = 'wordpress:user';
-
-  /** @var WordPress */
-  private $wordPress;
-
-  public function __construct(
-    WordPress $wordPress
-  ) {
-    $this->wordPress = $wordPress;
-  }
 
   public function getName(): string {
     // translators: automation subject (entity entering automation) title
@@ -78,8 +69,9 @@ class UserSubject implements Subject {
         Field::TYPE_DATETIME,
         __('Registered date', 'mailpoet'),
         function (UserPayload $payload) {
+          // WordPress saves the registration date in UTC.
           $date = $payload->getUser()->user_registered;
-          return $date ? new DateTimeImmutable($date, $this->wordPress->wpTimezone()) : null;
+          return $date ? new DateTimeImmutable($date, new DateTimeZone('UTC')) : null;
         }
       ),
       new Field(

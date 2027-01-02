@@ -2,6 +2,8 @@
 
 namespace integration\Automation\Integrations\WordPress\Fields;
 
+use DateTimeImmutable;
+use DateTimeZone;
 use MailPoet\Automation\Engine\Data\Field;
 use MailPoet\Automation\Engine\WordPress;
 use MailPoet\Automation\Integrations\WordPress\Payloads\CommentPayload;
@@ -125,12 +127,12 @@ class CommentFieldsTest extends \MailPoetTest {
     $this->assertSame([], $field->getArgs());
     $this->assertNull($field->getValue(new CommentPayload(0, $this->wp)));
 
-    $commentId = wp_insert_comment([]);
+    $commentId = wp_insert_comment(['comment_date_gmt' => '2023-06-01 14:03:27']);
     $this->assertNotFalse($commentId);
-
-    $comment = \WP_Comment::get_instance($commentId);
-    $this->assertNotFalse($comment);
-    $this->assertSame($comment->comment_date_gmt, $field->getValue(new CommentPayload($commentId, $this->wp))); //phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
+    $this->assertEquals(
+      new DateTimeImmutable('2023-06-01 14:03:27', new DateTimeZone('UTC')),
+      $field->getValue(new CommentPayload($commentId, $this->wp))
+    );
   }
 
   public function testStatusField() {

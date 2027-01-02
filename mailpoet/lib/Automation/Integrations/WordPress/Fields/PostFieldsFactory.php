@@ -2,6 +2,8 @@
 
 namespace MailPoet\Automation\Integrations\WordPress\Fields;
 
+use DateTimeImmutable;
+use DateTimeZone;
 use MailPoet\Automation\Engine\Data\Field;
 use MailPoet\Automation\Engine\WordPress;
 use MailPoet\Automation\Integrations\WordPress\Payloads\PostPayload;
@@ -83,7 +85,7 @@ class PostFieldsFactory {
         function (PostPayload $payload) {
           $post = $payload->getPost();
           //phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
-          return $post ? $post->post_date_gmt : null;
+          return $post ? $this->getDateFromGmt((string)$post->post_date_gmt) : null;
         }
       ),
       new Field(
@@ -93,7 +95,7 @@ class PostFieldsFactory {
         function (PostPayload $payload) {
           $post = $payload->getPost();
           //phpcs:ignore Squiz.NamingConventions.ValidVariableName.MemberNotCamelCaps
-          return $post ? $post->post_modified_gmt : null;
+          return $post ? $this->getDateFromGmt((string)$post->post_modified_gmt) : null;
         }
       ),
       new Field(
@@ -239,5 +241,12 @@ class PostFieldsFactory {
         }
       )
     ));
+  }
+
+  private function getDateFromGmt(string $date): ?DateTimeImmutable {
+    if (!$date || $date === '0000-00-00 00:00:00') {
+      return null;
+    }
+    return new DateTimeImmutable($date, new DateTimeZone('UTC'));
   }
 }
